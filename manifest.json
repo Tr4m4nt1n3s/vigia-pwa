@@ -2,10 +2,13 @@
   "name": "Vigía",
   "short_name": "Vigía",
   "description": "Analiza URLs, correos, apps móviles y SMS en busca de señales de riesgo.",
+  "lang": "es",
+  "dir": "ltr",
   "start_url": ".",
+  "scope": ".",
   "display": "standalone",
-  "background_color": "#0A0F1A",
-  "theme_color": "#0A0F1A",
+  "background_color": "#F8F7F2",
+  "theme_color": "#F8F7F2",
   "icons": [
     {
       "src": "icons/icon-192.png",
@@ -45,12 +48,13 @@
     }
   ],
   "share_target": {
-    "action": ".",
-    "method": "GET",
+    "action": "share-target",
+    "method": "POST",
+    "enctype": "application/x-www-form-urlencoded",
     "params": {
-      "title": "share_title",
-      "text": "share_text",
-      "url": "share_url"
+      "title": "title",
+      "text": "text",
+      "url": "url"
     }
   }
 }
