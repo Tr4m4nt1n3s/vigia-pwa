@@ -1,10 +1,10 @@
-/* Service Worker de Vigía — v207 (PWA Security & Privacy Hardening).
+/* Service Worker de Vigía — v208 (Core Security Hardening; sin cambios de lógica respecto a v207).
 
    Sube este archivo a GitHub en la MISMA carpeta que el .html (index.html o
    vigia-analisis-amenazas.html), manifest.json y la carpeta icons/.
 
    IMPORTANTE al publicar una versión nueva del .html: sube también este archivo
-   con CACHE_VERSION incrementado (v207 -> v208 -> ...). El navegador solo
+   con CACHE_VERSION incrementado (v208 -> v209 -> ...). El navegador solo
    reinstala el Service Worker cuando sw.js cambia byte a byte; cambiar
    CACHE_VERSION es la forma de forzarlo y de que se purguen las cachés viejas.
 
@@ -20,7 +20,7 @@
      peticiones a otros orígenes, ni respuestas con Cache-Control: no-store.
    - Cada ámbito (scope) usa su propia caché; limpiar una no toca las de otras apps del
      mismo origen. */
-const CACHE_VERSION = 'vigia-shell-v207';
+const CACHE_VERSION = 'vigia-shell-v208';
 const CACHE_PREFIX  = 'vigia-shell-';
 
 const SCOPE_URL  = new URL(self.registration.scope);      // p. ej. https://host/vigia-pwa/
@@ -128,7 +128,7 @@ self.addEventListener('activate', e => {
   e.waitUntil((async () => {
     const names = await caches.keys();
     // Se borra toda caché de Vigía que no sea la actual y que sea de este ámbito o de formato antiguo (sin ámbito).
-    // Las cachés antiguas (v206 y anteriores) podían contener documentos con parámetros de consulta (p. ej. contenido
+    // Las cachés antiguas (v207 y anteriores) podían contener documentos con parámetros de consulta (p. ej. contenido
     // compartido en ?share_text=…): purgarlas es parte de esta versión. Las cachés con ámbito de OTRA ruta no se tocan.
     await Promise.all(names
       .filter(n => n.startsWith(CACHE_PREFIX) && n !== CACHE_NAME && (!n.includes('@') || n.endsWith('@' + SCOPE_PATH)))

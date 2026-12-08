@@ -45,7 +45,32 @@
        como "truncado"/"formato desconocido", un síntoma del bloqueo, no un problema de la captura).
        Se añade ÚNICAMENTE a connect-src, no a script-src/worker-src/style-src/frame-src: permite que
        el propio código recupere ese recurso interno, no que se ejecute como script ni como worker. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self' https: data:; object-src 'none'; base-uri 'none'; form-action 'self' https://formspree.io; frame-ancestors 'self';">
+<!-- v208 — endurecimiento de la CSP (verificado en Chromium real, no solo leído):
+     - SE RETIRA frame-ancestors: los navegadores la IGNORAN en una etiqueta <meta> (Chromium lo avisa en consola:
+       «The Content Security Policy directive 'frame-ancestors' is ignored when delivered via a <meta> element»),
+       así que daba una falsa sensación de protección contra clickjacking. Solo funciona como cabecera HTTP. La defensa
+       real que sí es posible desde el propio HTML es el script anti-incrustación de justo debajo.
+     - SE AÑADE script-src-attr 'none': la app NO usa ningún manejador inline (onclick=…; comprobado por búsqueda y en
+       ejecución), así que se prohíben todos. Es la defensa más útil contra un posible XSS por inyección de HTML
+       (<img onerror=…>), incluso con 'unsafe-inline' en script-src.
+     - SE AÑADE frame-src 'none' (la app no incrusta ningún marco), manifest-src 'self' y upgrade-insecure-requests.
+     - Límites que SIGUEN siendo reales y no se ocultan: script-src conserva 'unsafe-inline' (un único .html sin servidor
+       que genere nonces; una CSP con hashes obligaría a recalcularlos tras CUALQUIER edición de un bloque de script y,
+       si se olvida, la app dejaría de arrancar: no se adopta en esta versión); connect-src conserva https: (RDAP redirige
+       a registros que no se pueden enumerar); los recursos que Tesseract.js descarga en su Worker (worker, núcleo WASM y
+       datos de idioma) NO pueden llevar SRI (importScripts/fetch no lo admiten).
+     - Alojamiento: en GitHub Pages NO se pueden fijar cabeceras HTTP. Si algún día se aloja donde sí (Netlify/Cloudflare
+       Pages _headers, Vercel, nginx...), añadir como cabeceras: Content-Security-Policy con la misma política MÁS
+       frame-ancestors 'none'; X-Content-Type-Options: nosniff; Referrer-Policy: no-referrer;
+       Permissions-Policy: camera=(self), microphone=(), geolocation=(), payment=(); Cross-Origin-Opener-Policy: same-origin;
+       Strict-Transport-Security (si es dominio propio). Ninguna de ellas puede aplicarse desde <meta>. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; script-src-attr 'none'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self' https: data:; object-src 'none'; frame-src 'none'; manifest-src 'self'; base-uri 'none'; form-action 'self' https://formspree.io; upgrade-insecure-requests;">
+<meta name="referrer" content="no-referrer">
+<script>
+/* v208 — anti-incrustación (clickjacking). frame-ancestors no funciona desde <meta>; si otra página origen distinto
+   incrusta Vigía en un marco, se oculta el documento. Una incrustación del mismo origen sigue permitida. */
+(function(){ try{ if(window.top === window.self) return; var same = false; try{ same = window.top.location.origin === window.location.origin; }catch(e){ same = false; } if(!same){ document.documentElement.style.display = 'none'; } }catch(e){ document.documentElement.style.display = 'none'; } })();
+</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Vigía">
 <meta name="apple-mobile-web-app-status-bar-style" content="default" id="apple-status-bar-meta">
@@ -4320,7 +4345,7 @@ function pdfSafeText(str){
     .replace(/\u2192/g, '->')
     .replace(/\u2194/g, '<->')
     .replace(/[\u2190-\u2BFF\u{1F000}-\u{1FFFF}\uFE0F\u200D\u20E3]/gu, '')
-    .replace(/[ \t]*\n[ \t]*/g, '\n')
+    .replace(/[ \t]{0,100}\n[ \t]{0,100}/g, '\n')
     .replace(/[ \t]{2,}/g, ' ')
     .trim();
 }
@@ -5348,7 +5373,7 @@ function analyzeTlsCertificates(derList, hostname, now){
 async function dnsAdvQuery(name, type, o){
   o = o || {}; const q = `https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(name)}&type=${type}&do=1${o.cd ? '&cd=1' : ''}`; const entry = { host:DNS_ADV.resolver, name, type, cd:!!o.cd, purpose:o.purpose || '', ok:false, status:null };
   if(o.log) o.log.push(entry); const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), DNS_ADV.timeoutMs);
-  try{ const res = await fetch(q, { headers:{ accept:'application/dns-json' }, signal:ctl.signal }); if(!res.ok) throw new Error('HTTP ' + res.status); const j = await res.json(); entry.ok = true; entry.status = j.Status; return j; }
+  try{ const j = validateDohResponse(await fetchExternalJson(q, { headers:{ accept:'application/dns-json' }, signal:ctl.signal, timeoutMs: DNS_ADV.timeoutMs })); entry.ok = true; entry.status = j.Status; return j; }
   catch(e){ entry.error = String(e && e.message || e).slice(0, 60); return null; } finally { clearTimeout(tm); }
 }
 async function runDnsAdvanced(domain, opts){
@@ -5371,15 +5396,105 @@ async function runDnsAdvanced(domain, opts){
   return { findings:F, log };
 }
 
+/* =========================================================================
+   v208 — Acceso seguro a respuestas EXTERNAS (DoH, RDAP, crt.sh, urlscan, redirectcheck, ipify, ipapi, binlist, iTunes).
+   Antes cada consulta hacía fetch(...).json() sin tiempo máximo, sin tope de tamaño y confiando en la forma del JSON.
+   Ahora TODAS pasan por fetchExternalJson()/fetchExternalText():
+   - solo https:, también tras redirecciones (una redirección a http: se rechaza);
+   - sin cookies ni credenciales, sin Referer, con tiempo máximo y tope de bytes leídos (se corta la lectura al superarlo);
+   - el JSON se copia a datos planos (sanitizeExternalData): tope de profundidad/nodos/longitud de cadena/elementos de
+     array y descarte de las claves __proto__/constructor/prototype (Object.assign con una clave __proto__ propia del
+     JSON cambiaría el prototipo del objeto destino);
+   - cada proveedor además valida SU forma esperada (validateDohResponse, sanitizeRedirectCheck, ...): lo que no encaja
+     se descarta o se rechaza, nunca se interpola tal cual en HTML.
+   Una respuesta externa es un DATO: jamás una instrucción ni HTML. */
+/* v208 — límites de ENTRADA pegada (los archivos ya tenían límite de tamaño desde v194). Medido en Chromium real con entradas
+   hostiles: una línea de 100 KB de base64 en un correo tardaba ~32 s (regex cuadrática), una lista de 100 000 URL o de
+   100 000 IP no terminaba en 20 s, un «host» de 1 MB de etiquetas tampoco. Ahora se acota lo que se procesa y se AVISA de
+   lo que queda fuera (nunca en silencio: lo no analizado no puede interpretarse como «sin hallazgos»). */
+const INPUT_LIMITS = { urlChars:500000, urlLines:200, urlLineChars:8192, smsChars:20000, ipChars:100000, ipLines:200, netlogChars:2000000, emailChars:3000000 };
+function inputTruncatedFinding(kind, original, kept){
+  return { sev:'low', dim:'threat', id: kind + '.input_truncated', confidence:1, evidence:{ original_chars:original, analyzed_chars:kept }, title:'Texto demasiado largo: solo se ha analizado una parte',
+    desc:`Vigía limita lo que analiza de una vez para no bloquearse con entradas enormes (que además pueden ser hostiles). Se han analizado los primeros ${kept} de ${original} caracteres. Lo que queda fuera NO se ha examinado: la ausencia de hallazgos no cubre esa parte.` };
+}
+const EXT_LIMITS = { timeoutMs:15000, maxBytes:2*1024*1024, maxString:20000, maxArray:2000, maxDepth:14, maxNodes:60000 };
+function extError(code, message, extra){ const e = new Error(message); e.extCode = code; if(extra) Object.assign(e, extra); return e; }
+function sanitizeExternalData(value, limits){
+  const L = Object.assign({}, EXT_LIMITS, limits || {}); const st = { nodes:0, truncated:false };
+  const walk = (v, depth) => {
+    if(++st.nodes > L.maxNodes){ st.truncated = true; return null; }
+    if(v === null || typeof v === 'boolean') return v;
+    if(typeof v === 'number') return Number.isFinite(v) ? v : null;
+    if(typeof v === 'string'){ if(v.length > L.maxString){ st.truncated = true; return v.slice(0, L.maxString); } return v; }
+    if(depth >= L.maxDepth){ st.truncated = true; return null; }
+    if(Array.isArray(v)){ if(v.length > L.maxArray){ st.truncated = true; v = v.slice(0, L.maxArray); } return v.map(x => walk(x, depth + 1)); }
+    if(typeof v === 'object'){ const out = {}; for(const k of Object.keys(v)){ if(k === '__proto__' || k === 'constructor' || k === 'prototype') continue; out[k] = walk(v[k], depth + 1); } return out; }
+    return null;
+  };
+  return { data: walk(value, 0), truncated: st.truncated };
+}
+async function fetchExternalText(url, opts){
+  opts = opts || {};
+  let u; try{ u = new URL(url); }catch(_){ throw extError('invalid_url', 'URL de consulta no válida'); }
+  if(u.protocol !== 'https:') throw extError('insecure_protocol', 'Solo se permiten consultas HTTPS');
+  const max = opts.maxBytes || EXT_LIMITS.maxBytes;
+  const ctl = new AbortController(); let timedOut = false;
+  const timer = setTimeout(() => { timedOut = true; ctl.abort(); }, opts.timeoutMs || EXT_LIMITS.timeoutMs);
+  if(opts.signal){ if(opts.signal.aborted) ctl.abort(); else opts.signal.addEventListener('abort', () => ctl.abort(), { once:true }); }
+  try{
+    const res = await fetch(u.href, { method: opts.method || 'GET', headers: opts.headers, body: opts.body, signal: ctl.signal, credentials:'omit', referrerPolicy:'no-referrer', redirect:'follow' });
+    if(res.url){ let ru = null; try{ ru = new URL(res.url); }catch(_){ ru = null; } if(!ru || ru.protocol !== 'https:') throw extError('insecure_redirect', 'La respuesta procede de un destino no HTTPS'); }
+    if(!res.ok) throw extError('http', 'HTTP ' + res.status + ((opts.statusHints && opts.statusHints[res.status]) || ''), { status: res.status });
+    const cl = Number(res.headers.get('content-length')); if(Number.isFinite(cl) && cl > max) throw extError('too_large', 'La respuesta supera el tamaño máximo admitido');
+    if(res.body && res.body.getReader){
+      const reader = res.body.getReader(); const dec = new TextDecoder('utf-8'); let size = 0, text = '';
+      for(;;){ const { done, value } = await reader.read(); if(done) break; size += value.byteLength; if(size > max){ try{ await reader.cancel(); }catch(_){} throw extError('too_large', 'La respuesta supera el tamaño máximo admitido'); } text += dec.decode(value, { stream:true }); }
+      return text + dec.decode();
+    }
+    const text = await res.text(); if(text.length > max) throw extError('too_large', 'La respuesta supera el tamaño máximo admitido'); return text;
+  }catch(err){
+    if(err && err.name === 'AbortError'){ const e = new Error(timedOut ? 'tiempo de espera agotado' : 'consulta cancelada'); e.name = 'AbortError'; e.extCode = timedOut ? 'timeout' : 'aborted'; throw e; }
+    throw err;
+  }finally{ clearTimeout(timer); }
+}
+async function fetchExternalJson(url, opts){
+  const text = await fetchExternalText(url, opts);
+  let parsed; try{ parsed = JSON.parse(text); }catch(_){ throw extError('not_json', 'La respuesta no es JSON válido'); }
+  if(parsed === null || typeof parsed !== 'object') throw extError('unexpected_shape', 'La respuesta tiene una forma inesperada');
+  return sanitizeExternalData(parsed, opts && opts.limits).data;
+}
+/* Enlace http(s) seguro para usar en un href: devuelve la URL normalizada o null. Rechaza cualquier otro esquema
+   (javascript:, data:, intent:...), credenciales incrustadas, caracteres de control y, si se indica, hosts no previstos. */
+function safeHttpUrl(value, opts){
+  opts = opts || {};
+  if(typeof value !== 'string') return null;
+  const s = value.trim(); if(!s || s.length > 2048 || /[\u0000-\u001f\u007f\s]/.test(s)) return null;
+  let u; try{ u = new URL(s); }catch(_){ return null; }
+  if(u.protocol !== 'https:' && !(opts.allowHttp && u.protocol === 'http:')) return null;
+  if(u.username || u.password) return null;
+  if(opts.hosts && !opts.hosts.some(x => u.hostname === x || u.hostname.endsWith('.' + x))) return null;
+  return u.href;
+}
+function pickScalars(obj, maxLen){
+  const out = {}; if(!obj || typeof obj !== 'object' || Array.isArray(obj)) return out;
+  for(const k of Object.keys(obj)){ if(k === '__proto__' || k === 'constructor' || k === 'prototype') continue; const v = obj[k];
+    if(typeof v === 'string') out[k] = v.slice(0, maxLen || 300); else if(typeof v === 'number' && Number.isFinite(v)) out[k] = v; else if(typeof v === 'boolean') out[k] = v; }
+  return out;
+}
+/* Respuesta DNS-over-HTTPS (formato JSON de Cloudflare): Status entero válido; Answer/Authority solo con registros
+   bien formados (type entero, data cadena); banderas booleanas reales. Lo demás se descarta. */
+function validateDohResponse(j){
+  if(!j || typeof j !== 'object' || Array.isArray(j) || !Number.isInteger(j.Status) || j.Status < 0 || j.Status > 23) throw extError('bad_dns_shape', 'Respuesta DNS no válida');
+  const rrs = a => Array.isArray(a) ? a.filter(r => r && typeof r === 'object' && Number.isInteger(r.type) && typeof r.data === 'string').map(r => ({ name: typeof r.name === 'string' ? r.name : '', type: r.type, TTL: Number.isFinite(r.TTL) ? r.TTL : 0, data: r.data })) : [];
+  const out = { Status: j.Status, TC: j.TC === true, RD: j.RD === true, RA: j.RA === true, AD: j.AD === true, CD: j.CD === true, Answer: rrs(j.Answer), Authority: rrs(j.Authority) };
+  if(typeof j.Comment === 'string') out.Comment = j.Comment.slice(0, 500); else if(Array.isArray(j.Comment)) out.Comment = j.Comment.filter(x => typeof x === 'string').slice(0, 10).map(x => x.slice(0, 500));
+  return out;
+}
 async function lookupDnsRecordType(domain, type){
-  const res = await fetch(`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(domain)}&type=${type}`, { headers:{ accept:'application/dns-json' } });
-  if(!res.ok) throw new Error('HTTP ' + res.status);
-  return res.json();
+  return validateDohResponse(await fetchExternalJson(`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(domain)}&type=${type}`, { headers:{ accept:'application/dns-json' } }));
 }
 async function lookupRdap(domain){
-  const res = await fetch(`https://rdap.org/domain/${encodeURIComponent(domain)}`);
-  if(!res.ok) throw new Error('HTTP ' + res.status + (res.status===404 ? ' (dominio no encontrado en RDAP)' : ''));
-  return res.json();
+  return fetchExternalJson(`https://rdap.org/domain/${encodeURIComponent(domain)}`, { statusHints:{ 404:' (dominio no encontrado en RDAP)' } });
 }
 /* Auditoría del experto (IP, punto D): "abuse contact / WHOIS de IP" como enriquecimiento real, no
    solo enlaces manuales. RDAP para bloques de IP funciona igual que para dominios: rdap.org hace de
@@ -5387,9 +5502,7 @@ async function lookupRdap(domain){
    AFRINIC) según a quién pertenezca el bloque — mismo mecanismo keyless ya usado para RDAP de
    dominios, sin necesidad de saber de antemano qué RIR consultar. */
 async function lookupIpRdap(ip){
-  const res = await fetch(`https://rdap.org/ip/${encodeURIComponent(ip)}`);
-  if(!res.ok) throw new Error('HTTP ' + res.status + (res.status===404 ? ' (bloque no encontrado en RDAP)' : ''));
-  return res.json();
+  return fetchExternalJson(`https://rdap.org/ip/${encodeURIComponent(ip)}`, { statusHints:{ 404:' (bloque no encontrado en RDAP)' } });
 }
 function extractVcardNameEmail(entity){
   if(!entity) return null;
@@ -5465,17 +5578,20 @@ function parseRdapResponse(data){
    existen, qué nombres (SANs) cubren, subdominios descubiertos, recencia del más reciente, y si
    algún nombre descubierto imita a una marca conocida. */
 async function lookupCrtSh(query, signal){
-  const res = await fetch(`https://crt.sh/?q=${encodeURIComponent(query)}&output=json`, signal?{signal}:{});
-  if(!res.ok) throw new Error('HTTP ' + res.status);
-  const text = await res.text();
+  // v208: lectura acotada (25 MB; crt.sh devuelve respuestas grandes para marcas populares) y con tiempo máximo.
+  const text = await fetchExternalText(`https://crt.sh/?q=${encodeURIComponent(query)}&output=json`, { signal, maxBytes: 25*1024*1024, timeoutMs: 60000 });
   // crt.sh puede devolver el cuerpo vacío cuando no hay resultados, y en respuestas muy grandes a
   // veces concatena objetos sin el separador de array — se parsea de forma tolerante en ambos casos.
   if(!text.trim()) return [];
-  try{ return JSON.parse(text); }
+  let parsed;
+  try{ parsed = JSON.parse(text); }
   catch(e){
-    try{ return JSON.parse('['+text.trim().replace(/}\s*{/g,'},{')+']'); }
+    try{ parsed = JSON.parse('['+text.trim().replace(/}\s*{/g,'},{')+']'); }
     catch(e2){ throw new Error('respuesta de crt.sh no interpretable'); }
   }
+  if(!Array.isArray(parsed)) throw new Error('respuesta de crt.sh con forma inesperada');
+  const clean = sanitizeExternalData(parsed, { maxArray: 50000, maxString: 8000, maxNodes: 900000, maxDepth: 4 }).data;
+  return clean.filter(e => e && typeof e === 'object' && !Array.isArray(e));
 }
 function parseCrtShEntries(rawEntries){
   const certs = [];
@@ -5599,42 +5715,104 @@ function analyzeSiblingDomains(brand, siblings){
    Códigos de retorno DNSBL: se interpreta solo "listado sí/no" con fiabilidad; el significado exacto
    del último octeto varía de una lista a otra (spam/phishing/malware/botnet...), así que se muestra
    el código bruto en vez de adivinar una categoría concreta que podría ser incorrecta. */
+/* v208 — interpretación DNSBL en CUATRO estados, no dos:
+   listed         → la lista devolvió un código A de listado (127.0.0.0/8) que no es una respuesta operativa.
+   not_listed     → NXDOMAIN (o NOERROR sin registros): la lista no contiene el nombre/IP consultado.
+   indeterminate  → hubo respuesta pero NO se puede leer como listado ni como no listado: código operativo del proveedor
+                    (consulta rechazada, resolutor público bloqueado, límite superado), dirección fuera de 127.0.0.0/8
+                    (resolutor con redirección o lista no estándar), sin registro A interpretable, o un «no listado»
+                    que no se puede avalar porque la lista no contestó a su entrada de prueba.
+   error          → fallo del resolutor (SERVFAIL, REFUSED...), red, tiempo agotado o respuesta mal formada.
+   Hasta v207 CUALQUIER respuesta A se contaba como «listado» (severidad alta) y cualquier Status distinto de 0 (incluidos
+   SERVFAIL/REFUSED) como «no listado». Spamhaus documenta que responde 127.255.255.254 a las consultas hechas a través
+   de resolutores públicos (Cloudflare incluido) y 127.255.255.255 al superar el límite: eso NO es un listado.
+   Proveedores: SORBS se ELIMINA (servicio dado de baja; sus consultas ya no significan nada). Spamhaus ZEN/DBL se
+   mantienen pero, vía un resolutor público, lo esperable es «no concluyente» (se muestra tal cual, sin fingir). SURBL multi
+   se mantiene. «Activo» se comprueba en cada consulta con una ENTRADA DE PRUEBA fija de la propia lista (sin datos del
+   usuario) solo cuando el resultado habría sido «no listado» (un «no listado» de una zona caída sería un falso
+   negativo); si la lista no tiene entrada de prueba conocida, el «no listado» se muestra como NO avalado.
+   No se verificó contra red real en este entorno: lo documentado aquí es el comportamiento de los proveedores según su
+   documentación; el código lo trata de forma conservadora (ante la duda, no concluyente). Códigos de retorno: se muestran
+   en bruto; el significado del último octeto varía entre listas. */
 const DNSBL_LISTS = [
-  { name:'Spamhaus ZEN', suffix:'zen.spamhaus.org', type:'ip' },
-  { name:'SORBS', suffix:'dnsbl.sorbs.net', type:'ip' },
-  { name:'Spamhaus DBL', suffix:'dbl.spamhaus.org', type:'domain' },
-  { name:'SURBL multi', suffix:'multi.surbl.org', type:'domain' },
+  { name:'Spamhaus ZEN', suffix:'zen.spamhaus.org', type:'ip',     refusalPrefixes:['127.255.255.'], refusalCodes:[],              canary:{ name:'2.0.0.127.zen.spamhaus.org', expect:/^127\.0\.0\.\d{1,3}$/ } },
+  { name:'Spamhaus DBL', suffix:'dbl.spamhaus.org', type:'domain', refusalPrefixes:['127.255.255.'], refusalCodes:['127.0.1.255'], canary:{ name:'dbltest.com.dbl.spamhaus.org', expect:/^127\.0\.1\.\d{1,3}$/ } },
+  { name:'SURBL multi',  suffix:'multi.surbl.org',  type:'domain', refusalPrefixes:[],               refusalCodes:['127.0.0.1'],   canary:null },
 ];
+function interpretDnsblResponse(list, res){
+  if(!res || typeof res !== 'object' || !Number.isInteger(res.Status)) return { state:'error', codes:[], reason:'respuesta DNS no válida' };
+  if(res.Status === 3) return { state:'not_listed', codes:[], reason:'NXDOMAIN' };
+  if(res.Status !== 0) return { state:'error', codes:[], reason:'el resolutor DNS respondió con el código ' + res.Status };
+  const rrs = Array.isArray(res.Answer) ? res.Answer : [];
+  if(!rrs.length) return { state:'not_listed', codes:[], reason:'NODATA' };
+  const codes = [...new Set(rrs.filter(a => a && a.type === 1 && typeof a.data === 'string').map(a => a.data.trim()))];
+  if(!codes.length) return { state:'indeterminate', codes:[], reason:'la respuesta no contiene ningún registro A interpretable' };
+  const outside = codes.filter(c => !isValidIPv4(c) || c.split('.')[0] !== '127');
+  if(outside.length) return { state:'indeterminate', codes, reason:'respuesta fuera de 127.0.0.0/8 (' + outside.slice(0,3).join(', ') + '): un listado DNSBL siempre responde dentro de ese rango, así que puede ser un resolutor que redirige o una lista no estándar' };
+  const refused = codes.filter(c => (list.refusalCodes || []).includes(c) || (list.refusalPrefixes || []).some(p => c.startsWith(p)));
+  if(refused.length) return { state:'indeterminate', codes, reason:'código operativo del proveedor (' + refused.join(', ') + '), no un listado: el proveedor rechazó la consulta (resolutor público, límite de consultas o consulta mal formada)' };
+  return { state:'listed', codes, reason:'' };
+}
 async function checkDnsblLists(host){
-  const isIp = isValidIPv4(host);
-  const checks = DNSBL_LISTS.filter(l => (l.type==='ip') === isIp);
-  return Promise.all(checks.map(async list=>{
-    const query = list.type==='ip' ? host.split('.').reverse().join('.')+'.'+list.suffix : host+'.'+list.suffix;
+  const h = String(host || '').trim().toLowerCase().replace(/\.$/, '').replace(/^\[|\]$/g, '');
+  const skip = reason => [{ list:'Listas DNSBL', listType:'none', state:'indeterminate', codes:[], reason, queried:null }];
+  if(!h) return skip('no hay nombre ni IP que consultar');
+  if(h.includes(':')) return skip('estas listas solo cubren direcciones IPv4 y nombres de dominio, no IPv6');
+  const isIp = isValidIPv4(h);
+  if(isIp){ const priv = matchPrivateIpRangeName(h); if(priv) return skip('dirección privada o reservada (' + priv + '): no se consulta ni se envía fuera'); }
+  let target = h;
+  if(!isIp){
+    const parts = getRegistrableDomainParts(h);
+    if(!h.includes('.') || parts.isPublicSuffix || !parts.registrable) return skip('el nombre no es un dominio registrable');
+    target = String(parts.registrable).toLowerCase();
+  }
+  const checks = DNSBL_LISTS.filter(l => (l.type === 'ip') === isIp);
+  return Promise.all(checks.map(async list => {
+    const queried = list.type === 'ip' ? target.split('.').reverse().join('.') + '.' + list.suffix : target + '.' + list.suffix;
+    const base = { list:list.name, listType:list.type, queried, target };
     try{
-      const res = await lookupDnsRecordType(query, 'A');
-      const answers = res && res.Status===0 ? (res.Answer||[]).filter(a=>a.type===1).map(a=>a.data) : [];
-      return { list:list.name, listed: answers.length>0, codes: answers };
+      let v = interpretDnsblResponse(list, await lookupDnsRecordType(queried, 'A'));
+      if(v.state === 'not_listed'){
+        if(list.canary){
+          let alive = false, why = '';
+          try{ const cr = await lookupDnsRecordType(list.canary.name, 'A'); const ca = cr.Status === 0 ? cr.Answer.filter(a => a.type === 1).map(a => a.data) : []; alive = ca.some(c => list.canary.expect.test(c)); if(!alive) why = ca.length ? 'respondió ' + ca.slice(0,2).join(', ') : 'no respondió'; }
+          catch(e){ why = 'falló la consulta de prueba'; }
+          v = alive ? Object.assign(v, { providerVerified:true }) : { state:'indeterminate', codes:[], providerVerified:false, reason:'un «no listado» no es fiable: la lista ' + why + ' en su entrada de prueba, así que no se puede confirmar que esté activa ni que acepte esta consulta' };
+        } else { v.providerVerified = false; }
+      }
+      return Object.assign(base, v);
     }catch(err){
-      return { list:list.name, listed:null, error: err.message||'error de red' };
+      return Object.assign(base, { state:'error', codes:[], reason: (err && err.message) || 'error de red' });
     }
   }));
 }
 async function lookupUrlscanHistory(domain){
-  const res = await fetch(`https://urlscan.io/api/v1/search/?q=domain:${encodeURIComponent(domain)}`);
-  if(!res.ok) throw new Error('HTTP ' + res.status);
-  return res.json();
+  const data = await fetchExternalJson(`https://urlscan.io/api/v1/search/?q=domain:${encodeURIComponent(domain)}`, { maxBytes: 4*1024*1024 });
+  /* v208: forma validada — solo se conservan, como cadenas acotadas, la fecha de la tarea y el enlace del informe. */
+  const results = Array.isArray(data.results) ? data.results.slice(0, 100).filter(r => r && typeof r === 'object').map(r => ({
+    task: { time: (r.task && typeof r.task.time === 'string') ? r.task.time.slice(0, 40) : null },
+    result: typeof r.result === 'string' ? r.result.slice(0, 300) : null
+  })) : [];
+  return { results };
 }
 function analyzeReputationEvidence(dnsblResults, urlscanData){
   const findings = [];
+  const dnsblTypeLabel = t => t === 'ip' ? 'esta IP' : 'este dominio';
   dnsblResults.forEach(r=>{
-    if(r.listed===true){
-      findings.push({sev:'high', dim:'threat', id:'reputation.dnsbl_listed', confidence:0.75, evidence:{list:r.list, codes:r.codes}, title:`Listado en ${r.list}`, basic:`Esta lista de bloqueo pública (${r.list}) tiene ${DNSBL_LISTS.find(l=>l.name===r.list).type==='ip'?'esta IP':'esta web'} registrada en este momento.`, eli5:'Es como aparecer en la lista negra de un portero de discoteca: no dice exactamente por qué, pero confirma que alguien más ya lo marcó como problemático antes que tú.', desc:`Código(s) de retorno: ${r.codes.join(', ')}. El significado exacto varía según la lista (spam, phishing, malware, red de bots...); esto es evidencia EXTERNA de un tercero (${r.list}), no un patrón calculado por Vigía.`});
-    } else if(r.listed===false){
-      findings.push({sev:'ok', dim:'threat', id:'reputation.dnsbl_clean', confidence:0.5, evidence:{list:r.list}, title:`Sin listar en ${r.list}`, desc:`No aparece en esta lista de bloqueo pública en este momento. No es una garantía de nada (las listas cambian constantemente y no todo lo malicioso llega a aparecer en ellas), solo evidencia externa puntual.`});
+    const q = r.queried ? ` Nombre consultado: ${r.queried}.` : '';
+    if(r.state === 'listed'){
+      findings.push({sev:'high', dim:'threat', id:'reputation.dnsbl_listed', confidence:0.75, evidence:{list:r.list, state:'listed', codes:r.codes, queried:r.queried||null}, title:`Listado en ${r.list}`, basic:`Esta lista de bloqueo pública (${r.list}) tiene ${dnsblTypeLabel(r.listType)} registrado en este momento.`, eli5:'Es como aparecer en la lista negra de un portero de discoteca: no dice exactamente por qué, pero confirma que alguien más ya lo marcó como problemático antes que tú.', desc:`Código(s) de retorno: ${r.codes.join(', ')}.${q} El significado exacto varía según la lista (spam, phishing, malware, red de bots...); esto es evidencia EXTERNA de un tercero (${r.list}), no un patrón calculado por Vigía.`});
+    } else if(r.state === 'not_listed'){
+      findings.push({sev:'ok', dim:'threat', id:'reputation.dnsbl_not_listed', confidence:0.5, evidence:{list:r.list, state:'not_listed', providerVerified:r.providerVerified===true, queried:r.queried||null}, title:`Sin listar en ${r.list}`, desc:`No aparece en esta lista de bloqueo pública en este momento.${q} ${r.providerVerified===true ? 'La lista respondió a su entrada de prueba, así que estaba activa al consultarla.' : 'Vigía no dispone de una entrada de prueba para esta lista, así que no puede confirmar que estuviera activa: este «no listado» está sin avalar.'} No es una garantía de nada (las listas cambian constantemente y no todo lo malicioso llega a aparecer en ellas), solo evidencia externa puntual.`});
+    } else if(r.state === 'indeterminate'){
+      findings.push({sev:'low', dim:'threat', id:'reputation.dnsbl_indeterminate', confidence:0.2, evidence:{list:r.list, state:'indeterminate', codes:r.codes||[], reason:r.reason||null, queried:r.queried||null}, title:`${r.list}: resultado no concluyente`, desc:`${r.reason || 'La respuesta no permite concluir nada.'}${q} Esto NO significa que esté listado ni que no lo esté: la consulta no ha servido para decidirlo.`});
     } else {
-      findings.push({sev:'low', dim:'threat', id:'reputation.dnsbl_error', confidence:0.2, evidence:{list:r.list, error:r.error}, title:`${r.list} no disponible ahora mismo`, desc: r.error||'Error de red al consultar esta lista.'});
+      findings.push({sev:'low', dim:'threat', id:'reputation.dnsbl_error', confidence:0.2, evidence:{list:r.list, state:'error', error:r.reason||null}, title:`${r.list} no disponible ahora mismo`, desc: r.reason || 'Error de red al consultar esta lista.'});
     }
   });
+  if(dnsblResults.length && dnsblResults.every(r => r.state === 'indeterminate' || r.state === 'error')){
+    findings.push({sev:'low', dim:'threat', id:'reputation.dnsbl_inconclusive', confidence:0.3, evidence:{state:'indeterminate', lists:dnsblResults.map(r=>r.list)}, title:'Ninguna lista DNSBL ha dado una respuesta concluyente', desc:'Ninguna de las listas consultadas ha devuelto un resultado interpretable (listado o no listado). Eso es una limitación de esta consulta, no una señal sobre el dominio ni la IP: puedes comprobarlo manualmente con los enlaces de más abajo.'});
+  }
   if(urlscanData){
     const results = urlscanData.results || [];
     if(results.length){
@@ -6175,7 +6353,7 @@ function analyzeEffectiveUrl(u, findings, ctx){
   // — visible para un humano solo si decodifica mentalmente %2F=/, %3A=:, %40=@, %2E=.
   if(/%(2F|3A|40|2E)/i.test(rawPathAndQuery)){
     const decoded = safeDecode(rawPathAndQuery);
-    if(decoded !== rawPathAndQuery && (/:\/\//i.test(decoded) || /[a-z0-9-]+\.[a-z]{2,}@/i.test(decoded))){
+    if(decoded !== rawPathAndQuery && (/:\/\//i.test(decoded) || /[a-z0-9-]{1,63}\.[a-z]{2,24}@/i.test(decoded))){
       findings.push({sev:'high', dim:'threat', id:'url.encoded_content_hidden', confidence:0.85, evidence:{decodedSample:maskedSample(decoded,200)}, title:'Contenido codificado que oculta otra URL o un patrón "@"', basic:'Parte del enlace está codificado de una forma que, al descifrarla, esconde otra dirección web completa, o usa el símbolo "@" para camuflar la dirección real.', eli5:'Es como un mensaje escrito con un código sencillo: a simple vista no se lee nada raro, pero si lo descifras aparece otra dirección completamente distinta escondida dentro.', desc:`Al decodificar el percent-encoding (%2F=/, %3A=:, %40=@, %2E=.) de la ruta o los parámetros, aparece: "${escapeHtml(maskedSample(decoded,200))}". Esta técnica se usa tanto para evadir filtros simples como para confundir visualmente a quien lee la URL.`});
     }
   }
@@ -6209,8 +6387,52 @@ function analyzeEffectiveUrl(u, findings, ctx){
   // siguen siendo las comprobaciones reales para homógrafos de dominio.
 }
 
+/* v208 — protocolos. Vigía solo analiza como URL web los enlaces http: y https:. Antes, un texto como «javascript:alert(1)»
+   se normalizaba a «https://javascript:alert(1)» y fallaba con «No se pudo interpretar como URL» (sin decir qué era),
+   y un «ftp://», «file://» o «intent://» se analizaba como si fuese una web, sin avisar de que no lo es. Ahora:
+   - esquemas sin autoridad que no son una web (javascript:, vbscript:, data:, blob:, file:, about:, view-source:, jar:,
+     mailto:, tel:, sms:, smsto:) se explican y NO se analizan como URL web (error:true, con un hallazgo claro);
+   - esquemas con «://» distintos de http/https se analizan como hasta ahora y llevan además el hallazgo url.non_web_scheme.
+   Vigía nunca abre ni ejecuta estos enlaces. */
+const NON_WEB_SCHEMES = {
+  javascript:{ sev:'high', kind:'script', block:true }, vbscript:{ sev:'high', kind:'script', block:true },
+  data:{ sev:'high', kind:'inline', block:true }, blob:{ sev:'high', kind:'inline', block:true },
+  file:{ sev:'med', kind:'local', block:true }, about:{ sev:'med', kind:'local', block:true }, 'view-source':{ sev:'med', kind:'local', block:true }, jar:{ sev:'med', kind:'local', block:true },
+  mailto:{ sev:'low', kind:'contact', block:true }, tel:{ sev:'low', kind:'contact', block:true }, sms:{ sev:'low', kind:'contact', block:true }, smsto:{ sev:'low', kind:'contact', block:true },
+  ftp:{ sev:'med', kind:'cleartext' }, ws:{ sev:'med', kind:'cleartext' }, telnet:{ sev:'med', kind:'cleartext' }, wss:{ sev:'low', kind:'socket' }, ftps:{ sev:'low', kind:'socket' }, sftp:{ sev:'low', kind:'socket' }, ssh:{ sev:'low', kind:'socket' },
+  intent:{ sev:'med', kind:'app' }, market:{ sev:'med', kind:'app' }, 'android-app':{ sev:'med', kind:'app' }, content:{ sev:'med', kind:'app' }, 'itms-apps':{ sev:'low', kind:'app' },
+  'itms-services':{ sev:'high', kind:'install' }
+};
+function detectNonWebScheme(raw){
+  if(typeof raw !== 'string') return null;
+  const m = /^\s*([a-z][a-z0-9+.-]*)\s*:/i.exec(raw); if(!m) return null;
+  const scheme = m[1].toLowerCase(); const meta = NON_WEB_SCHEMES[scheme]; if(!meta || !meta.block) return null;
+  if(!['tel','sms','smsto','mailto','javascript','vbscript'].includes(scheme) && /^\s*[a-z][a-z0-9+.-]*:\d/i.test(raw)) return null; // «host:puerto», no un esquema
+  return { scheme, blocking:true };
+}
+function buildNonWebSchemeFinding(info){
+  const s = String(info.scheme || '').toLowerCase().slice(0, 30); const meta = NON_WEB_SCHEMES[s] || { sev:'med', kind:'other' };
+  const KIND = {
+    script:{ basic:'No es una dirección web: es código que un navegador ejecutaría en la página en la que lo abras.', eli5:'Es como si en vez de una dirección te dieran una orden escrita para que la cumplas tú mismo.', desc:'Un enlace con este esquema no lleva a ningún sitio: contiene instrucciones que el navegador ejecuta en la página actual. Es una técnica clásica de ataque; en un mensaje recibido no tiene motivo legítimo. Vigía no lo ejecuta ni lo analiza como URL. No lo pegues en la barra de direcciones ni lo abras.' },
+    inline:{ basic:'El contenido va dentro del propio enlace (por ejemplo, una página entera) en lugar de apuntar a un sitio.', eli5:'Es como recibir la página impresa dentro del sobre en vez de la dirección donde verla.', desc:'Estos enlaces incrustan el contenido en sí, y se usan para ocultar páginas de phishing que no existen en ningún servidor que se pueda revisar. Vigía no lo abre ni lo analiza como URL web.' },
+    local:{ basic:'Apunta a un archivo local o a una página interna del navegador, no a un sitio web.', eli5:'Es como una dirección que solo existe dentro de tu propia casa.', desc:'Un enlace local en un mensaje recibido no tiene motivo legítimo y puede intentar abrir o mostrar archivos de tu dispositivo. Vigía no lo abre ni lo analiza como URL web.' },
+    contact:{ basic:'Abre una acción de correo, llamada o mensaje, no una web.', eli5:'Es un atajo para escribir o llamar, no una dirección de internet.', desc:'No es un enlace web. Comprueba el destinatario o el número antes de enviar o llamar; Vigía no lo abre.' },
+    cleartext:{ basic:'Protocolo distinto de la web y sin cifrar.', eli5:'Es como enviar una postal por un canal que cualquiera puede leer.', desc:'No es http/https y los datos viajarían sin cifrar. Vigía lo analiza igualmente como dirección (dominio, marca, etc.) pero no se conecta.' },
+    socket:{ basic:'Protocolo de conexión directa distinto de la web.', eli5:'Es una puerta de servicio, no la entrada principal de una web.', desc:'No es una web http/https. Vigía lo analiza como dirección pero no se conecta.' },
+    app:{ basic:'Abre una app del dispositivo en lugar de una web.', eli5:'Es un atajo que le dice al móvil que abra un programa concreto.', desc:'Este tipo de enlace lanza una aplicación (o una instalación) en el dispositivo y puede saltarse la revisión de una web normal. Vigía lo analiza como dirección pero no lo abre.' },
+    install:{ basic:'Instala una app iOS fuera de la App Store.', eli5:'Es como instalar un programa que no ha pasado por la tienda oficial.', desc:'itms-services:// instala aplicaciones de distribución empresarial sin pasar por la revisión de la App Store; es un vector conocido de malware en iOS. Vigía lo analiza como dirección pero no lo abre.' },
+    other:{ basic:'Esquema poco habitual que no es http ni https.', eli5:'No es una dirección web normal.', desc:'No es un enlace web http/https. Vigía lo analiza como dirección pero no se conecta.' }
+  }[meta.kind] || {};
+  return { sev:meta.sev, dim:'threat', id:'url.non_web_scheme', confidence:1, evidence:{ scheme:s, kind:meta.kind, handled: info.blocking ? 'not_analyzed_as_web_url' : 'host_analyzed_too' }, title:`El enlace usa el esquema «${s}:», que no es una web (http/https)`, basic:KIND.basic, eli5:KIND.eli5, desc:KIND.desc };
+}
 function analyzeSingleUrl(raw, depth=0){
   const findings = [];
+  if(typeof raw === 'string' && raw.length > INPUT_LIMITS.urlLineChars){
+    findings.push({ sev:'low', dim:'threat', id:'url.too_long_truncated', confidence:1, evidence:{ original_chars:raw.length, analyzed_chars:INPUT_LIMITS.urlLineChars }, title:'URL extraordinariamente larga: solo se ha analizado el principio', desc:`Esta URL tiene ${raw.length} caracteres (lo normal son menos de 2.000). Vigía analiza solo los primeros ${INPUT_LIMITS.urlLineChars}; el resto NO se ha examinado. Una URL así de larga es poco habitual y puede servir para ocultar el destino real o para colapsar herramientas de análisis.` });
+    raw = raw.slice(0, INPUT_LIMITS.urlLineChars);
+  }
+  const schemeHit = detectNonWebScheme(raw);
+  if(schemeHit) return { raw, error:true, scheme:schemeHit.scheme, findings:[buildNonWebSchemeFinding(schemeHit)] };
   const nc = normalizeCandidate(raw);
   const normalized = nc ? nc.normalized : null;
   let u;
@@ -6240,11 +6462,13 @@ function analyzeSingleUrl(raw, depth=0){
     findings.push({sev:'med', dim:'threat', id:'url.was_fully_percent_encoded', confidence:0.8, evidence:{originalSample: safeUrlSample(raw,200)}, title:'La URL estaba codificada por completo antes de poder analizarla', basic:'El texto pegado no era una dirección web reconocible directamente: solo al descifrar su codificación (percent-encoding) apareció la URL real que se ha analizado a continuación.', eli5:'Es como recibir un mensaje escrito en un código sencillo en vez de en texto normal: hay que descifrarlo primero para poder leer la dirección real a la que apunta.', desc:`El texto original no tenía forma de URL reconocible ("${escapeHtml(safeUrlSample(raw,120))}"); solo al decodificar su percent-encoding apareció una URL con esquema y dominio válidos, que es la que se ha analizado a continuación. Codificar así una URL completa es una técnica habitual para evadir filtros simples de texto.`});
   }
 
+  // v208: esquema distinto de http/https con «://» (ftp:, ws:, intent:...): se avisa además de analizar el host.
+  if(u.protocol !== 'http:' && u.protocol !== 'https:') findings.push(buildNonWebSchemeFinding({ scheme: u.protocol.replace(/:$/, ''), blocking:false }));
   // 1. Protocolo sin cifrar
   if(u.protocol === 'http:'){
     findings.push({sev:'med', id:'url.insecure_http', confidence:1, evidence:{protocol:u.protocol}, title:'Conexión sin cifrar (HTTP)', basic:'La conexión no está cifrada (no usa HTTPS). Por sí sola no es una prueba de que el sitio sea falso, pero significa que los datos viajarían sin proteger.', eli5:'Es como enviar una postal en vez de una carta cerrada: cualquiera que esté en el camino podría leer lo que escribes, incluidas contraseñas.', desc:'El sitio no usa HTTPS, por lo que los datos viajarían sin cifrar. Legítimo en muy pocos casos hoy en día.'});
   } else if(u.protocol === 'https:'){
-    findings.push({sev:'ok', id:'url.https_ok', confidence:1, evidence:{protocol:u.protocol}, title:'HTTPS válido', desc:'La conexión con este dominio va cifrada. Esto protege los datos en tránsito, pero no dice nada sobre si el propio sitio es de confianza. Un sitio de phishing también puede tener HTTPS.'});
+    findings.push({sev:'ok', id:'url.https_ok', confidence:1, evidence:{protocol:u.protocol, scheme_only:true, tls_certificate_verified:false}, title:'El enlace usa el esquema https://', desc:'El enlace empieza por https://, así que el navegador intentaría cifrar la conexión. Vigía NO se conecta al sitio, por lo que no ha verificado su certificado TLS (que sea válido, que no esté caducado, que corresponda a este dominio ni quién lo emitió): solo ha leído el esquema escrito en el enlace. Un sitio de phishing también puede usar HTTPS con un certificado perfectamente válido, así que esto no dice nada sobre si el sitio es de confianza.'});
   }
 
   // 2. Host como dirección IP literal
@@ -6570,7 +6794,7 @@ function renderUrlResult(res){
     </div>
     <div class="result-block only-avanzado">
       <h3>Evidencia externa (reputación)</h3>
-      <p class="hint">Con tu permiso, se consultan listas de bloqueo públicas (DNSBL, sin necesidad de clave de API) y el historial público de escaneos de urlscan.io. VirusTotal, Google Safe Browsing y AbuseIPDB no se consultan automáticamente porque requieren una clave de API que Vigía no pide ni guarda — se dejan como enlaces manuales más abajo. El resultado se muestra siempre por separado, como evidencia de terceros, sin mezclarse con el veredicto calculado arriba.</p>
+      <p class="hint">Con tu permiso, se consultan listas de bloqueo públicas (DNSBL, sin necesidad de clave de API; vía cloudflare-dns.com se envía el nombre de dominio —o la IP, invertida— y, si la lista da «no listado», una entrada de prueba fija de la propia lista, sin datos tuyos) y el historial público de escaneos de urlscan.io. Un resultado puede ser listado, no listado, error o no concluyente: este último no significa ni lo uno ni lo otro. VirusTotal, Google Safe Browsing y AbuseIPDB no se consultan automáticamente porque requieren una clave de API que Vigía no pide ni guarda — se dejan como enlaces manuales más abajo. El resultado se muestra siempre por separado, como evidencia de terceros, sin mezclarse con el veredicto calculado arriba.</p>
       <div class="row mt"><button class="btn ghost reputation-evidence-btn" data-host="${encodeURIComponent(res.host)}" data-target="rep-${intelUid}">Consultar reputación externa</button></div>
       <div id="rep-${intelUid}" class="mt"></div>
     </div>
@@ -6590,12 +6814,16 @@ function renderUrlResult(res){
 }
 
 document.getElementById('url-analyze-btn').addEventListener('click', ()=>{
-  const raw = document.getElementById('url-input').value;
-  const lines = raw.split('\n').map(l=>l.trim()).filter(Boolean);
+  const rawFull = document.getElementById('url-input').value;
+  const raw = rawFull.length > INPUT_LIMITS.urlChars ? rawFull.slice(0, INPUT_LIMITS.urlChars) : rawFull;
+  let lines = raw.split('\n').map(l=>l.trim()).filter(Boolean);
   const out = document.getElementById('url-results');
   if(!lines.length){ out.innerHTML = '<p class="hint">Pega al menos una URL o dominio.</p>'; return; }
+  const batchNotes = [];
+  if(raw.length < rawFull.length) batchNotes.push(`El texto pegado tiene ${rawFull.length} caracteres; solo se han leído los primeros ${INPUT_LIMITS.urlChars}.`);
+  if(lines.length > INPUT_LIMITS.urlLines){ batchNotes.push(`Hay ${lines.length} líneas; solo se analizan las primeras ${INPUT_LIMITS.urlLines}. Pega el resto en otra tanda: lo que queda fuera NO se ha examinado.`); lines = lines.slice(0, INPUT_LIMITS.urlLines); }
   const results = lines.map(l=>analyzeSingleUrl(l));
-  out.innerHTML = results.map(renderUrlResult).join('');
+  out.innerHTML = (batchNotes.length ? `<p class="hint" role="status">⚠ ${batchNotes.map(escapeHtml).join(' ')}</p>` : '') + results.map(renderUrlResult).join('');
   document.getElementById('url-count-hint').textContent = `${lines.length} URL(s) analizada(s)`;
   const uids = [...out.querySelectorAll('.export-pdf-btn[data-uid]')].map(b=>b.dataset.uid);
   if(uids.length > 1){
@@ -6620,13 +6848,26 @@ document.getElementById('url-clear-btn').addEventListener('click', ()=>{
    los enlaces que aparecen dentro de los módulos de correo y SMS.
    --------------------------------------------------------------------- */
 async function resolveRedirectChain(url){
-  const res = await fetch('https://www.redirectcheck.org/api/check', {
+  const data = await fetchExternalJson('https://www.redirectcheck.org/api/check', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ url, followMetaRefresh: true, maxHops: 20 })
+    body: JSON.stringify({ url, followMetaRefresh: true, maxHops: 20 }),
+    timeoutMs: 30000, maxBytes: 512 * 1024
   });
-  if(!res.ok) throw new Error('HTTP ' + res.status);
-  return res.json();
+  return sanitizeRedirectCheck(data);
+}
+/* v208 — forma esperada de la respuesta de redirectcheck.org. Todo lo que luego se pinta (códigos, tipos, URL) llega ya
+   con tipo comprobado: códigos HTTP enteros 100-599 (o null), tipo de salto limitado a [a-z_-], URLs como cadenas
+   acotadas, máximo 50 saltos. Hasta v207 status_code y type se interpolaban SIN escapar en renderChainHops(). */
+function sanitizeRedirectCheck(d){
+  if(!d || typeof d !== 'object' || Array.isArray(d)) throw extError('unexpected_shape', 'respuesta del servicio de redirecciones no válida');
+  const str = (v, max) => typeof v === 'string' ? v.slice(0, max || 2048) : null;
+  const code = v => (Number.isInteger(v) && v >= 100 && v <= 599) ? v : null;
+  const out = { error: !!d.error, error_type: (typeof d.error_type === 'string' && /^[\w .:-]{1,40}$/.test(d.error_type)) ? d.error_type : null, url: str(d.url), redirects: null, final_result: null, loop: null };
+  if(Array.isArray(d.redirects)) out.redirects = d.redirects.slice(0, 50).filter(x => x && typeof x === 'object').map(x => ({ from: str(x.from) || '', status_code: code(x.status_code), type: (typeof x.type === 'string' && /^[a-z_-]{1,24}$/i.test(x.type)) ? x.type : 'http' }));
+  if(d.final_result && typeof d.final_result === 'object' && !Array.isArray(d.final_result)) out.final_result = { final_url: str(d.final_result.final_url), status_code: code(d.final_result.status_code) };
+  if(d.loop && typeof d.loop === 'object') out.loop = { detected: d.loop.detected === true };
+  return out;
 }
 
 function renderChainHops(data){
@@ -6640,17 +6881,17 @@ function renderChainHops(data){
     return `<p class="hint"><b>Redirección NO verificada.</b> El servicio externo respondió, pero sin una cadena de saltos ni un destino final interpretables, así que no se puede afirmar ni que haya redirecciones ni que no las haya. Esto no afecta al análisis de patrones de la URL de más arriba.</p>`;
   }
   const finalUrl = data.final_result ? data.final_result.final_url : data.url;
-  let chainHtml = `<p class="hint" style="margin-bottom:6px;"><b>Cadena verificada por el servicio externo redirectcheck.org</b> (no por Vigía)${hops ? `: ${hops.length} salto(s)` : ''}.</p><div style="font-family:var(--mono);font-size:calc(12px * var(--fs-scale));line-height:2;word-break:break-all;">`;
+  let chainHtml = `<p class="hint" style="margin-bottom:6px;"><b>Cadena verificada por el servicio externo redirectcheck.org</b> (no por Vigía)${hops ? `: ${escapeHtml(String(hops.length))} salto(s)` : ''}.</p><div style="font-family:var(--mono);font-size:calc(12px * var(--fs-scale));line-height:2;word-break:break-all;">`;
   if(hops && hops.length===0){
     chainHtml += `<span class="hint">Sin redirecciones: el servicio comprobó el enlace y ya apunta directamente a su destino.</span>`;
   } else if(!hops){
     chainHtml += `<span class="hint">El servicio devolvió el destino final, pero no el detalle de los saltos intermedios.</span>`;
   } else {
     hops.forEach((h,i)=>{
-      chainHtml += `<div>${i+1}. ${escapeHtml(h.from)} <span style="color:var(--warn);">: ${h.status_code||'?'} (${h.type||'http'}) →</span></div>`;
+      chainHtml += `<div>${i+1}. ${escapeHtml(h.from)} <span style="color:var(--warn);">: ${escapeHtml(String(h.status_code||'?'))} (${escapeHtml(String(h.type||'http'))}) →</span></div>`;
     });
   }
-  chainHtml += `<div class="mt" style="color:var(--signal);font-weight:600;">➜ Destino final: ${escapeHtml(finalUrl||'desconocido')} ${data.final_result?`(HTTP ${data.final_result.status_code})`:''}</div>`;
+  chainHtml += `<div class="mt" style="color:var(--signal);font-weight:600;">➜ Destino final: ${escapeHtml(finalUrl||'desconocido')} ${data.final_result?`(HTTP ${escapeHtml(String(data.final_result.status_code==null?'?':data.final_result.status_code))})`:''}</div>`;
   chainHtml += '</div>';
 
   let loopWarning = '';
@@ -6716,9 +6957,7 @@ document.getElementById('myip-detect-btn').addEventListener('click', async ()=>{
   btn.disabled = true;
   out.innerHTML = '<span class="spinner"></span> detectando…';
   try{
-    const res = await fetch('https://api.ipify.org?format=json');
-    if(!res.ok) throw new Error('HTTP ' + res.status);
-    const data = await res.json();
+    const data = sanitizeIpifyResponse(await fetchExternalJson('https://api.ipify.org?format=json', { maxBytes: 4096, timeoutMs: 10000 }));
     out.textContent = 'Tu IP pública actual: ' + data.ip;
     linkWrap.style.display = '';
   }catch(err){
@@ -6953,11 +7192,16 @@ function analyzeIpAddress(raw){
   return { ip, isV4, isV6, error:false, findings };
 }
 
+/* v208: ipify debe devolver {ip} con una IPv4/IPv6 sintácticamente válida; cualquier otra cosa se rechaza. */
+function sanitizeIpifyResponse(d){
+  const ip = d && typeof d.ip === 'string' ? d.ip.trim() : '';
+  if(!(isValidIPv4(ip) || (ip.length <= 45 && isPlausibleIPv6(ip)))) throw extError('unexpected_shape', 'respuesta de ipify no válida');
+  return { ip };
+}
 async function lookupIpGeoInfo(ip){
-  const res = await fetch(`https://ipapi.co/${encodeURIComponent(ip)}/json/`);
-  if(!res.ok) throw new Error('HTTP ' + res.status);
-  const data = await res.json();
-  if(data.error) throw new Error(data.reason || 'la IP no admite geolocalización');
+  // v208: solo se conservan los campos escalares (cadenas acotadas a 200, números, booleanos); ningún objeto anidado.
+  const data = pickScalars(await fetchExternalJson(`https://ipapi.co/${encodeURIComponent(ip)}/json/`, { maxBytes: 64 * 1024 }), 200);
+  if(data.error) throw new Error(typeof data.reason === 'string' && data.reason ? data.reason : 'la IP no admite geolocalización');
   return data;
 }
 
@@ -7078,12 +7322,16 @@ document.addEventListener('click', async (e)=>{
 });
 
 document.getElementById('ip-analyze-btn').addEventListener('click', ()=>{
-  const raw = document.getElementById('ip-input').value;
-  const lines = raw.split('\n').map(l=>l.trim()).filter(Boolean);
+  const rawFull = document.getElementById('ip-input').value;
+  const raw = rawFull.length > INPUT_LIMITS.ipChars ? rawFull.slice(0, INPUT_LIMITS.ipChars) : rawFull;
+  let lines = raw.split('\n').map(l=>l.trim()).filter(Boolean);
   const out = document.getElementById('url-results');
   if(!lines.length){ out.innerHTML = '<p class="hint">Escribe al menos una dirección IP.</p>'; return; }
-  const results = lines.map(l=>analyzeIpAddress(l));
-  out.innerHTML = results.map(renderIpResult).join('');
+  const ipNotes = [];
+  if(raw.length < rawFull.length) ipNotes.push(`El texto pegado tiene ${rawFull.length} caracteres; solo se han leído los primeros ${INPUT_LIMITS.ipChars}.`);
+  if(lines.length > INPUT_LIMITS.ipLines){ ipNotes.push(`Hay ${lines.length} líneas; solo se analizan las primeras ${INPUT_LIMITS.ipLines}. Lo que queda fuera NO se ha examinado.`); lines = lines.slice(0, INPUT_LIMITS.ipLines); }
+  const results = lines.map(l=>analyzeIpAddress(l.slice(0, 200)));
+  out.innerHTML = (ipNotes.length ? `<p class="hint" role="status">⚠ ${ipNotes.map(escapeHtml).join(' ')}</p>` : '') + results.map(renderIpResult).join('');
   // Se colorea el ECG con la señal más grave del lote, no la última pegada
   const maxScore = Math.max(0, ...results.map(r=>r.error?0:computeScore(r.findings)));
   pulseSignal(maxScore);
@@ -7149,7 +7397,7 @@ document.getElementById('webrtc-leak-btn').addEventListener('click', async ()=>{
   try{
     const [webrtc, httpIpRes] = await Promise.all([
       gatherWebrtcCandidates(4000),
-      fetch('https://api.ipify.org?format=json').then(r=>r.ok?r.json():null).catch(()=>null)
+      fetchExternalJson('https://api.ipify.org?format=json', { maxBytes: 4096, timeoutMs: 10000 }).then(sanitizeIpifyResponse).catch(()=>null)
     ]);
     const httpIp = httpIpRes ? httpIpRes.ip : null;
     const findings = [];
@@ -7240,7 +7488,7 @@ function extractEmailAddr(headerVal){
   const h = String(headerVal || ''); const ang = [...h.matchAll(/<\s*([^<>\s,;]+@[^<>\s,;]+)\s*>/g)];
   if(ang.length) return ang[0][1].replace(/[>,;]+$/, '');
   const stripped = h.replace(/"(?:[^"\\]|\\.)*"/g, ' ').replace(/=\?[^?\s]+\?[bBqQ]\?[^?\s]*\?=/g, ' ').replace(/\([^)]*\)/g, ' ');
-  const m = stripped.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
+  const m = stripped.match(/[a-zA-Z0-9._%+-]{1,64}@[a-zA-Z0-9.-]{1,255}\.[a-zA-Z]{2,24}/);
   return m ? m[0] : '';
 }
 function extractUrls(text){
@@ -7785,9 +8033,7 @@ function parseArcChain(headers){
 
 /* ---------------- Verificación SPF/DKIM/DMARC bajo petición (consulta DNS real vía DoH + criptografía real para DKIM) ---------------- */
 async function fetchTxtRecords(name){
-  const res = await fetch(`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(name)}&type=TXT`, { headers: { accept: 'application/dns-json' } });
-  if(!res.ok) throw new Error('HTTP ' + res.status);
-  const data = await res.json();
+  const data = await lookupDnsRecordType(name, 'TXT'); // v208: respuesta validada (validateDohResponse) con tiempo y tamaño máximos
   // v197: NXDOMAIN (3) = "no hay registro"; cualquier otro fallo del resolutor (SERVFAIL, REFUSED...) NO es "no existe": se propaga como error.
   if(data.Status === 3) return [];
   if(typeof data.Status === 'number' && data.Status !== 0) throw new Error('el resolutor DNS respondió con el código ' + data.Status);
@@ -8615,7 +8861,7 @@ function flattenMimeTree(node, out){
 }
 
 function extractHtmlLinks(html){
-  const re = /<a\b[^>]*\bhref\s*=\s*["']([^"']+)["']/gi;
+  const re = /<a\b[^>]{0,2000}\bhref\s{0,20}=\s{0,20}["']([^"']{1,8192})["']/gi;
   const out = []; let m;
   while((m = re.exec(html))){ const href=m[1].trim(); if(/^https?:\/\//i.test(href)) out.push(href); }
   return [...new Set(out)];
@@ -8959,7 +9205,7 @@ function analyzeDisplayNameImpersonation(ctx){
   // 1) Unicode engañoso en el propio nombre (se reutiliza el motor de texto de la fase 5)
   const uni = analyzeUnicodeText(display); const uniBad = uni.findings.filter(f => f.sev === 'high' || f.sev === 'med');
   // 2) dirección o dominio incrustado en el nombre
-  const emb = display.match(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}|\b(?:[a-z0-9-]+\.)+(?:com|net|org|es|io|co|eu|info|app|dev|uk|de|fr|it|ru|cn)\b/gi) || [];
+  const emb = display.match(/[a-z0-9._%+-]{1,64}@[a-z0-9.-]{1,255}\.[a-z]{2,24}|\b(?:[a-z0-9-]{1,63}\.){1,40}(?:com|net|org|es|io|co|eu|info|app|dev|uk|de|fr|it|ru|cn)\b/gi) || [];
   const embDomains = [...new Set(emb.map(e => e.includes('@') ? e.split('@')[1].toLowerCase() : e.toLowerCase()))];
   const embMismatch = embDomains.filter(d => { try{ return getRegistrableDomainParts(d).registrable !== getRegistrableDomainParts(fromDomain).registrable; }catch(_){ return d !== fromDomain; } });
   const mention = dnBrandMention(display); const embRel = embMismatch.map(d => ({ d, rel: classifyDomainBrandRelationship(d) })).find(x => x.rel && (x.rel.state === 'OFFICIAL_DOMAIN' || x.rel.state === 'OFFICIAL_SUBDOMAIN'));
@@ -9082,11 +9328,11 @@ function analyzeEmailSource(source){
   // Respaldo para texto sin estructura MIME real (pegado a mano, sin cabeceras completas): si el
   // árbol no encontró NINGÚN adjunto real, se mantiene la detección débil por texto de siempre.
   if(mimeFlat.attachments.length===0){
-    const riskyAttach = source.match(/\b[\w-]+\.(exe|scr|bat|vbs|jar|msi|ps1|cmd|pif|lnk|hta|wsf)\b/gi) || [];
+    const riskyAttach = source.match(/\b[\w-]{1,255}\.(exe|scr|bat|vbs|jar|msi|ps1|cmd|pif|lnk|hta|wsf)\b/gi) || [];
     if(riskyAttach.length){
       findings.push({sev:'high', dim:'threat', id:'email.mentioned_executable_attachment', confidence:0.6, evidence:{names:[...new Set(riskyAttach)]}, title:'Se menciona un archivo adjunto de tipo ejecutable', basic:'Menciona un archivo adjunto que, al abrirlo, instalaría un programa en tu dispositivo.', eli5:'No es un documento para leer, es más parecido a una caja que instala algo nuevo en tu ordenador o móvil en cuanto la abres — por eso nunca conviene abrir uno que no esperabas.', desc:`Nombre(s) detectado(s): ${[...new Set(riskyAttach)].join(', ')}. Los ejecutables por correo son una vía clásica de instalación de malware; nunca los abras si no esperabas ese archivo.`});
     }
-    const doubleExt = source.match(/[\w.-]+\.(pdf|doc|jpg|png)\.(exe|scr|js|bat)\b/gi) || [];
+    const doubleExt = source.match(/[\w.-]{1,255}\.(pdf|doc|jpg|png)\.(exe|scr|js|bat)\b/gi) || [];
     if(doubleExt.length){
       findings.push({sev:'high', dim:'threat', id:'email.mentioned_double_extension', confidence:0.6, evidence:{}, title:'Adjunto con doble extensión', basic:'El nombre del archivo adjunto está disfrazado para parecer un documento, pero en realidad es un programa.', eli5:'Es como un caramelo envuelto en el papel de otro distinto: "factura.pdf.exe" parece un PDF a simple vista, pero el final real ".exe" es el que manda, y ese es el que instala algo en tu dispositivo.', desc:'Un nombre como "factura.pdf.exe" oculta la extensión real tras una falsa. Es una técnica clásica para camuflar ejecutables como documentos.'});
     }
@@ -9403,10 +9649,12 @@ document.getElementById('eml-file').addEventListener('change', async (e)=>{
 });
 
 document.getElementById('eml-analyze-btn').addEventListener('click', ()=>{
-  const source = document.getElementById('eml-text').value;
+  const sourceFull = document.getElementById('eml-text').value;
+  const source = sourceFull.length > INPUT_LIMITS.emailChars ? sourceFull.slice(0, INPUT_LIMITS.emailChars) : sourceFull;
   const out = document.getElementById('email-results');
   if(!source.trim()){ out.innerHTML = '<p class="hint">Importa un .eml o pega el contenido del correo.</p>'; return; }
   const res = analyzeEmailSource(source);
+  if(source.length < sourceFull.length) res.findings.push(inputTruncatedFinding('email', sourceFull.length, source.length));
   const brand = extractBrandTag(res.findings);
   checkDomainBrandCorrelation(res.fromDomain, brand, 'email', res.findings);
   const score = computeScore(res.findings);
@@ -9483,11 +9731,7 @@ function analyzeSenderAddress(addr){
 }
 
 async function checkDomainHasMX(domain){
-  const res = await fetch(`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(domain)}&type=MX`, {
-    headers: { 'accept': 'application/dns-json' }
-  });
-  if(!res.ok) throw new Error('HTTP '+res.status);
-  return res.json();
+  return lookupDnsRecordType(domain, 'MX'); // v208: respuesta validada, con tiempo y tamaño máximos
 }
 
 document.getElementById('sender-analyze-btn').addEventListener('click', ()=>{
@@ -10754,7 +10998,7 @@ const COMMON_TLDS = new Set(['com','net','org','io','co','app','dev','info','biz
   // TLDs habituales en servicios acortadores de enlaces (bit.ly, goo.gl, is.gd, rb.gy, shorte.st...)
   'ly','gl','gd','gy','ink','st','ml','ga','cf','gq']);
 function extractDomains(text){
-  const re = /\b(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}\b/gi;
+  const re = /\b(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.){1,40}[a-z]{2,24}\b/gi;
   const found = new Set();
   let m;
   while((m = re.exec(text))){
@@ -13071,10 +13315,22 @@ async function lookupIosApp(parsed){
   const base = parsed.appId
     ? `https://itunes.apple.com/lookup?id=${encodeURIComponent(parsed.appId)}&country=es`
     : `https://itunes.apple.com/search?term=${encodeURIComponent(parsed.term)}&country=es&entity=software&limit=5`;
-  const res = await fetch(CORS_PROXY + encodeURIComponent(base));
-  if(!res.ok) throw new Error('HTTP ' + res.status);
-  const data = await res.json();
-  return data.results || [];
+  const data = await fetchExternalJson(CORS_PROXY + encodeURIComponent(base), { maxBytes: 1024 * 1024 });
+  return sanitizeItunesResults(data.results);
+}
+/* v208 — la respuesta llega a través de un proxy CORS público (allorigins.win), es decir, de un intermediario ajeno:
+   se tratan como NO fiables los campos de iTunes. Solo escalares acotados; valoración numérica 0-5 y recuento entero;
+   trackViewUrl solo si es un https:// de apple.com sin credenciales (antes se ponía tal cual en un href: un valor
+   javascript: habría ejecutado código al pulsarlo, porque la CSP conserva 'unsafe-inline'). */
+function sanitizeItunesResults(results){
+  if(!Array.isArray(results)) return [];
+  return results.slice(0, 10).filter(r => r && typeof r === 'object' && !Array.isArray(r)).map(r => {
+    const app = pickScalars(r, 500);
+    const rating = Number(app.averageUserRating); app.averageUserRating = Number.isFinite(rating) && rating >= 0 && rating <= 5 ? rating : 0;
+    const cnt = Number(app.userRatingCount); app.userRatingCount = Number.isInteger(cnt) && cnt >= 0 ? cnt : 0;
+    app.trackViewUrl = safeHttpUrl(app.trackViewUrl, { hosts:['apple.com'] });
+    return app;
+  });
 }
 
 function renderIosResult(app){
@@ -13127,7 +13383,7 @@ function renderIosResult(app){
       <h3>Dónde ver los permisos y el rastreo reales</h3>
       <p class="hint">Apple no publica los permisos/rastreadores por API. Ábrelo en la ficha oficial y revisa la sección "Privacidad de la app":</p>
       <div class="manual-links">
-        <a href="${app.trackViewUrl}" target="_blank" rel="noopener noreferrer">Ficha oficial en App Store ↗</a>
+        ${app.trackViewUrl && safeHttpUrl(app.trackViewUrl, { hosts:['apple.com'] }) ? `<a href="${escapeHtml(safeHttpUrl(app.trackViewUrl, { hosts:['apple.com'] }))}" target="_blank" rel="noopener noreferrer">Ficha oficial en App Store ↗</a>` : '<span class="hint">Apple no ha devuelto un enlace verificable a la ficha oficial: búscala manualmente en la App Store.</span>'}
       </div>
     </div>
     <div class="row mt">
@@ -13469,6 +13725,7 @@ document.getElementById('netlog-analyze-btn').addEventListener('click', ()=>{
   const raw = document.getElementById('netlog-text').value;
   const out = document.getElementById('apps-results');
   if(!raw.trim()){ out.innerHTML = '<p class="hint">Pega al menos un dominio o IP.</p>'; return; }
+  if(raw.length > INPUT_LIMITS.netlogChars){ out.innerHTML = `<p class="hint" role="status">⚠ El texto pegado tiene ${raw.length} caracteres y el máximo es ${INPUT_LIMITS.netlogChars}. No se ha analizado nada: divídelo en partes más pequeñas.</p>`; return; }
 
   const { results, trackerCount, categoryCounts, summary, total } = analyzeConnectionLog(appName, raw, ownDomain);
   const allFindings = results.flatMap(r=>r.findings);
@@ -13641,9 +13898,10 @@ function classifyBinNetwork(bin){
   return null;
 }
 async function lookupBinInfo(bin){
-  const res = await fetch(`https://lookup.binlist.net/${encodeURIComponent(bin)}`);
-  if(!res.ok) throw new Error('HTTP ' + res.status + (res.status===429 ? ' (límite de consultas del servicio alcanzado, prueba en un rato)' : ''));
-  return res.json();
+  const d = await fetchExternalJson(`https://lookup.binlist.net/${encodeURIComponent(bin)}`, { maxBytes: 64 * 1024, statusHints:{ 429:' (límite de consultas del servicio alcanzado, prueba en un rato)' } });
+  // v208: forma validada — solo cadenas acotadas en los campos que se muestran.
+  const s = v => typeof v === 'string' ? v.slice(0, 120) : null;
+  return { scheme: s(d.scheme), brand: s(d.brand), type: s(d.type), country: { name: d.country && typeof d.country === 'object' ? s(d.country.name) : null }, bank: { name: d.bank && typeof d.bank === 'object' ? s(d.bank.name) : null } };
 }
 
 // extractUrls() exige "http(s)://" delante. Muchos SMS reales omiten el protocolo para
@@ -13651,7 +13909,7 @@ async function lookupBinInfo(bin){
 // no se detectaban en absoluto y nunca llegaban a pasar por el motor completo de URLs,
 // aunque el mismo texto pegado directamente en el módulo de URLs sí se analizaba bien.
 function extractBareLinksFromText(text){
-  const re = /\b((?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24})(\/[^\s"'<>()]*)?/gi;
+  const re = /\b((?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.){1,40}[a-z]{2,24})(\/[^\s"'<>()]{0,2048})?/gi;
   const found = [];
   let m;
   while((m = re.exec(text))){
@@ -13827,7 +14085,7 @@ function uniClassOf(cp){
   if((cp < 0x20 && cp !== 9 && cp !== 10 && cp !== 13) || (cp >= 0x7f && cp <= 0x9f)) return 'control';
   return null;
 }
-const UNI_DOMAIN_TOKEN_RE = /[\p{L}\p{N}\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF\u00AD._%\/:@-]*[\p{L}\p{N}]\.[\p{L}\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF\u00AD]{2,}[\p{L}\p{N}\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF\u00AD._%\/:@?=&#-]*/gu;
+const UNI_DOMAIN_TOKEN_RE = /[\p{L}\p{N}\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF\u00AD._%\/:@-]{0,255}[\p{L}\p{N}]\.[\p{L}\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF\u00AD]{2,63}[\p{L}\p{N}\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF\u00AD._%\/:@?=&#-]{0,2048}/gu;
 // reordenación visual mínima de un override: lo que queda entre LRO/RLO y su PDF (o fin) se muestra invertido en RLO
 function uniVisualOrder(s){
   let out = '', i = 0; const chars = Array.from(s);
@@ -14021,10 +14279,12 @@ document.addEventListener('click', async (e)=>{
 
 document.getElementById('sms-analyze-btn').addEventListener('click', ()=>{
   const sender = document.getElementById('sms-sender').value;
-  const text = document.getElementById('sms-text').value;
+  const textFull = document.getElementById('sms-text').value;
+  const text = textFull.length > INPUT_LIMITS.smsChars ? textFull.slice(0, INPUT_LIMITS.smsChars) : textFull;
   const out = document.getElementById('sms-results');
   if(!text.trim()){ out.innerHTML = '<p class="hint">Pega el texto del SMS.</p>'; return; }
-  const res = analyzeSmsText(sender, text);
+  const res = analyzeSmsText(sender.slice(0, 200), text);
+  if(text.length < textFull.length) res.findings.push(inputTruncatedFinding('sms', textFull.length, text.length));
   const brand = extractBrandTag(res.findings);
   checkDomainBrandCorrelation(null, brand, 'sms', res.findings);
   const score = computeScore(res.findings);
@@ -15412,7 +15672,7 @@ function analyzeOcrText(text, meta){
       desc: valid ? `País ${i.country}, longitud y comprobación mod 97 correctas. ${pay && (urgent || brand) ? 'El texto además pide realizar un pago/ingreso' + (urgent ? ' con urgencia' : '') + (brand ? ' invocando a «' + brand + '»' : '') + ': patrón de fraude de transferencia. ' : 'Que sea un IBAN válido no dice de quién es la cuenta: verifícalo por un canal oficial antes de pagar. '}Mostrado enmascarado.` : `${i.knownCountry ? (i.lengthOk ? '' : 'Longitud incorrecta para ' + i.country + '. ') : 'País no reconocido. '}${i.checksumOk ? '' : 'La comprobación mod 97 falla. '}Con OCR es habitual confundir 0/O o 1/I: comprueba la imagen original.` }));
   }
   // 4) Correos del texto frente a marcas
-  const emails = [...new Set((t.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g) || []).map(e => e.toLowerCase()))].slice(0, 8);
+  const emails = [...new Set((t.match(/[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,255}\.[A-Za-z]{2,24}/g) || []).map(e => e.toLowerCase()))].slice(0, 8);
   if(emails.length){ const bad = []; for(const e of emails){ const dom = e.split('@')[1]; let rel = null; try{ rel = classifyDomainBrandRelationship(dom); }catch(_){ rel = null; } const free = DN_FREEMAIL.has(dom); const official = brand && isKnownOfficialDomain(dom, brand);
       let urlHigh = null; if(!official && !free){ try{ const ur = analyzeSingleUrl('https://' + dom); const hf = ur && !ur.error ? ur.findings.find(f => f.sev === 'high') : null; if(hf) urlHigh = hf.title; }catch(_){ urlHigh = null; } }
       if(rel && ['CONFUSABLE_SKELETON_MATCH','LOOKALIKE_DOMAIN','THIRD_PARTY_DOMAIN'].includes(rel.state) && !official) bad.push({ e, why:`el dominio imita a ${brandName(rel.brand)} (${rel.state})`, sev:'high' }); else if(brand && urlHigh) bad.push({ e, why:`el motor de URL marca el dominio como sospechoso: ${urlHigh}`, sev:'high' }); else if(brand && free && !official) bad.push({ e, why:`correo gratuito (${dom}) mientras el texto se presenta como «${brand}»`, sev:'med' }); }
@@ -16197,7 +16457,7 @@ async function analyzeOoxmlDeep(zip, names, ctx){
   const macroSheets = names.filter(n => /^xl\/macrosheets\/sheet\d+\.xml$/i.test(n));
   if(macroSheets.length){ out.state.xlm.presence = true; const wb = await readStr('xl/workbook.xml'); const hidden = []; let autoOpen = false; if(wb){ for(const m of wb.matchAll(/<sheet\b[^>]*>/gi)){ const st = xmlAttr(m[0], 'state'); if(st && /hidden/i.test(st)) hidden.push([xmlAttr(m[0], 'name'), st]); } autoOpen = /<definedName\b[^>]*name\s*=\s*"(?:_xlnm\.)?Auto_Open"/i.test(wb); }
     const XLM_FN = /\b(EXEC|CALL|REGISTER|RUN|FORMULA\.FILL|FORMULA|HALT|URLDownloadToFile\w*|GET\.WORKSPACE|ALERT|WAIT|ECHO|OPEN|SAVE\.AS)\s*\(/gi; const fnHits = {}; let formulas = 0; let urls = new Set(); const exeStrings = [];
-    for(const n of macroSheets.slice(0, 10)){ const xml = await readStr(n); if(!xml) continue; for(const fm of xml.matchAll(/<f\b[^>]*>([\s\S]*?)<\/f>/gi)){ if(++formulas > CFB_LIMITS.maxFormulasPerSheet) break; const f = fm[1].replace(/&quot;/g, '"').replace(/&amp;/g, '&'); for(const hm of f.matchAll(XLM_FN)){ const k = hm[1].toUpperCase().replace(/\w*DownloadToFile\w*/i, 'URLDownloadToFile'); fnHits[k] = (fnHits[k] || 0) + 1; } extractUrls(f).slice(0, 3).forEach(u => urls.add(u)); if(/\.(exe|dll|bat|vbs|ps1)\b/i.test(f)) exeStrings.push(f.slice(0, 80)); } }
+    for(const n of macroSheets.slice(0, 10)){ const xml = await readStr(n); if(!xml) continue; for(const fm of xml.matchAll(/<f\b[^>]*>([\s\S]*?)<\/f>/gi)){ if(++formulas > CFB_LIMITS.maxFormulasPerSheet) break; const f = fm[1].replace(/&quot;/g, '"').replace(/&amp;/g, '&'); for(const hm of f.matchAll(XLM_FN)){ const k = hm[1].toUpperCase().replace(/\w{0,64}DownloadToFile\w{0,64}/i, 'URLDownloadToFile'); fnHits[k] = (fnHits[k] || 0) + 1; } extractUrls(f).slice(0, 3).forEach(u => urls.add(u)); if(/\.(exe|dll|bat|vbs|ps1)\b/i.test(f)) exeStrings.push(f.slice(0, 80)); } }
     const danger = ['EXEC','CALL','REGISTER','URLDownloadToFile','RUN'].filter(k => fnHits[k]); const behavior = danger.length >= 1 && (fnHits.EXEC || fnHits.CALL || fnHits.URLDownloadToFile);
     out.state.xlm = { presence:true, sheets:macroSheets.length, hidden:hidden.length, autoOpen, formulas, fnHits };
     F.push({ sev: (autoOpen && behavior) ? 'high' : (behavior || hidden.length ? 'high' : 'med'), dim:'threat', id:'ooxml.xlm_macrosheets', confidence: behavior ? 0.85 : 0.65, evidenceGroup:group, evidence:{ state:'detected', levels:{ presence:true, extraction: formulas > 0 ? 'parsed' : 'empty', autoexec: autoOpen ? 'defined_name_Auto_Open' : 'not_found', behavior: danger }, sheets:macroSheets.length, hiddenSheets:hidden.slice(0, 5), formulas, functions:fnHits, urls:[...urls].slice(0, 5) },
@@ -16671,7 +16931,7 @@ function qrSsidBrandMention(ssid){
 // (vCard/MECARD/MATMSG), nunca inventa un valor que no esté literalmente en el texto.
 function parseWifiQrFields(body){
   const fields = {};
-  const re = /([A-Za-z0-9]+):((?:\\.|[^\\;])*);/g;
+  const re = /([A-Za-z0-9]{1,32}):((?:\\.|[^\\;]){0,3000});/g;
   let m;
   while((m = re.exec(body))){
     fields[m[1].toUpperCase()] = m[2].replace(/\\(.)/g, '$1');
@@ -19330,7 +19590,13 @@ async function analyzeArchiveFile(file){
    ejecutables, comprimidos) sin duplicarlos, respetando tamaño máximo, profundidad y ciclos por hash.
    No ejecuta nada del archivo, no sigue URLs, no instala nada. Lo no soportado se declara «No analizado».
    ========================================================================= */
-const VIGIA_BUILD = 'v207'; // versión de esta compilación; el nombre de caché del Service Worker (vigia-shell-v207) debe coincidir
+/* v208 — Core Security Hardening: DNSBL en cuatro estados (listado/no listado/no concluyente/error) y SORBS eliminado;
+   capa común fetchExternalJson (solo https, tiempo y tamaño máximos, datos planos, validación por proveedor);
+   renderChainHops y el enlace de App Store ya no interpolan datos externos sin escapar/validar; esquemas no web
+   (javascript:, data:, file:, ftp:...) explicados en vez de «URL no válida»/analizados como web; «HTTPS válido» pasa a
+   «usa el esquema https://» (el certificado TLS no se verifica); CSP: sin frame-ancestors (inútil en <meta>), con
+   script-src-attr 'none', frame-src 'none', upgrade-insecure-requests y script anti-incrustación; ver comentarios en <head>. */
+const VIGIA_BUILD = 'v208'; // versión de esta compilación; el nombre de caché del Service Worker (vigia-shell-v208) debe coincidir
 try{ const vEl = document.getElementById('vigia-version'); if(vEl) vEl.textContent = 'Vigía ' + VIGIA_BUILD; }catch(_){ /* sin pie */ }
 const ARTIFACT_EXT_KINDS = Object.freeze({
   png:'image', jpg:'image', jpeg:'image', gif:'image', bmp:'image', webp:'image', svg:'image',
