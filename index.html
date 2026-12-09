@@ -270,6 +270,43 @@ a{color:var(--signal);}
 .status-chip .dot{width:6px;height:6px;border-radius:50%;background:var(--safe);}
 button.status-chip{background:var(--panel);font:inherit;}
 .private-chip{border-color:var(--signal);color:var(--signal);font-size:calc(11.5px * var(--fs-scale));}
+/* v209 — Centro de privacidad y diálogos de consentimiento */
+.vg-modal-overlay{position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(10,14,22,.62);}
+.vg-modal{background:var(--card,#fff);color:var(--text);border:1px solid var(--line);border-radius:14px;max-width:560px;width:100%;max-height:calc(100vh - 32px);overflow:auto;padding:20px 22px;box-shadow:0 18px 50px rgba(0,0,0,.35);}
+.vg-modal-title{font-family:var(--sans);font-size:calc(17px * var(--fs-scale));margin:0 0 10px;color:var(--text);}
+.vg-modal-body{font-size:calc(14px * var(--fs-scale));line-height:1.5;color:var(--text);}
+.vg-modal-body p{margin:0 0 10px;}
+.vg-prov{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0 0 10px;}
+.vg-prov h3{font-size:calc(14px * var(--fs-scale));margin:0 0 6px;font-family:var(--sans);color:var(--text);}
+.vg-prov h3 code,.pc-dl code{font-family:var(--mono);font-size:.9em;color:var(--text-dim);word-break:break-all;}
+.vg-prov dl,.pc-dl{margin:0;display:grid;grid-template-columns:max-content 1fr;gap:4px 12px;}
+.vg-prov dt,.pc-dl dt{font-weight:600;color:var(--text-dim);}
+.vg-prov dd,.pc-dl dd{margin:0;}
+.vg-now{background:var(--input-bg);border:1px dashed var(--line);border-radius:8px;padding:8px 10px;margin:0 0 10px;}
+.vg-now pre{margin:4px 0 0;white-space:pre-wrap;word-break:break-all;font-family:var(--mono);font-size:calc(12.5px * var(--fs-scale));}
+.vg-warn{margin:0 0 10px;padding:8px 10px 8px 26px;border-left:3px solid var(--warn-fill);background:rgba(var(--warn-fill-rgb),.10);border-radius:6px;}
+.vg-small{font-size:calc(12.5px * var(--fs-scale));color:var(--text-dim);}
+.vg-modal-checks{margin:10px 0 0;}
+.vg-check,.pc-check{display:flex;align-items:flex-start;gap:8px;cursor:pointer;font-size:calc(13px * var(--fs-scale));color:var(--text);}
+.vg-check input,.pc-check input{width:16px;height:16px;margin-top:2px;accent-color:var(--signal);cursor:pointer;flex:none;}
+.vg-modal-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:16px;position:sticky;bottom:-20px;background:var(--card,#fff);padding:10px 0 2px;}
+.vg-danger{color:var(--danger) !important;border-color:var(--danger) !important;}
+.pc-section{border-top:1px dashed var(--line);margin-top:16px;padding-top:14px;}
+.pc-h{font-family:var(--sans);font-size:calc(14px * var(--fs-scale));margin:0 0 6px;color:var(--text);}
+.pc-h5{font-family:var(--sans);font-size:calc(12.5px * var(--fs-scale));margin:12px 0 6px;color:var(--text-dim);text-transform:uppercase;letter-spacing:.03em;}
+.pc-prov{border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin:0 0 8px;}
+.pc-prov summary{cursor:pointer;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;font-size:calc(13px * var(--fs-scale));}
+.pc-prov .pc-dl{margin:8px 0;font-size:calc(13px * var(--fs-scale));}
+.pc-badge{font-size:calc(11.5px * var(--fs-scale));border:1px solid var(--line);border-radius:999px;padding:2px 8px;color:var(--text-dim);}
+.pc-badge.pc-allowed{color:var(--signal);border-color:var(--signal);}
+.pc-badge.pc-blocked{color:var(--danger);border-color:var(--danger);}
+.pc-field{display:flex;flex-direction:column;gap:4px;font-size:calc(12.5px * var(--fs-scale));color:var(--text-dim);}
+.pc-field select{background:var(--input-bg);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:7px 8px;font-size:calc(13px * var(--fs-scale));}
+.pc-log{margin:0 0 8px;padding-left:18px;font-size:calc(12.5px * var(--fs-scale));line-height:1.6;}
+.pc-log code{font-family:var(--mono);word-break:break-all;}
+.pc-log-t{color:var(--text-dim);font-family:var(--mono);}
+@media (max-width:520px){.vg-prov dl,.pc-dl{grid-template-columns:1fr;}.vg-modal-actions .btn{flex:1 1 100%;}}
+
 .theme-toggle-btn{
   font-size:calc(16px * var(--fs-scale));line-height:1;border:1px solid var(--line);background:var(--panel);
   border-radius:20px;padding:6px 10px;cursor:pointer;color:var(--text);
@@ -1353,7 +1390,11 @@ footer .credits .license-line{letter-spacing:0.01em;}
     <button type="button" id="theme-toggle-btn" class="theme-toggle-btn" aria-label="Cambiar a modo oscuro" title="Cambiar a modo oscuro"><svg aria-hidden="true"><use href="#icon-sun"></use></svg></button>
     <button type="button" id="private-mode-chip" class="status-chip private-chip dash-goto-tab" data-tab="ajustes" style="display:none;cursor:pointer;" title="Toca para gestionarlo en ajustes">
       <svg aria-hidden="true" style="width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:1.6;"><use href="#icon-lock"></use></svg>
-      <span>Modo privado</span>
+      <span>Sin historial</span>
+    </button>
+    <button type="button" id="local-only-chip" class="status-chip private-chip dash-goto-tab" data-tab="ajustes" style="display:none;cursor:pointer;" title="Modo exclusivamente local: sin consultas externas. Toca para gestionarlo en ajustes">
+      <svg aria-hidden="true" style="width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:1.6;"><use href="#icon-lock"></use></svg>
+      <span>Solo local</span>
     </button>
     <div class="status-chip conn-status-chip"><span class="dot" id="conn-dot"></span><span id="conn-status">en línea</span></div>
   </div>
@@ -1625,7 +1666,7 @@ footer .credits .license-line{letter-spacing:0.01em;}
       <div style="background:rgba(0,229,255,.06);border:1px solid rgba(0,229,255,.25);border-radius:10px;padding:14px 16px;margin-bottom:16px;">
         <h3 style="font-family:var(--sans);font-size:calc(13px * var(--fs-scale));color:var(--text);margin:0 0 8px;"><svg aria-hidden="true" style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.4;vertical-align:-2px;margin-right:5px;"><use href="#icon-desktop"></use></svg>Tu información permanece en tu dispositivo</h3>
         <p class="hint" style="margin:0 0 6px;color:var(--text);">Tus mensajes, correos y archivos no se envían a ningún sitio de forma automática. Todo el análisis ocurre aquí mismo, en tu propio navegador.</p>
-        <p class="hint" style="margin:0;">Solo unas pocas comprobaciones opcionales necesitan preguntarle a un servicio externo, y siempre te lo pedirán antes con un botón concreto — nunca ocurre sin que tú lo decidas.</p>
+        <p class="hint" style="margin:0;">Solo unas pocas comprobaciones opcionales necesitan preguntarle a un servicio externo. Siempre las inicias tú con un botón concreto y, antes de enviar nada, Vigía te muestra a quién, para qué y qué datos — nunca ocurre sin que tú lo decidas. Aquí abajo puedes gestionarlo todo: permisos, historial y borrado.</p>
       </div>
 
       <details class="eli5-details" style="margin:0 0 16px;">
@@ -1638,6 +1679,7 @@ footer .credits .license-line{letter-spacing:0.01em;}
           <li>Ver el país y el proveedor asociados a una IP.</li>
           <li>Verificar la autenticidad del remitente de un correo <span class="only-avanzado">(SPF/DKIM/DMARC)</span>.</li>
           <li>Buscar una app en la tienda oficial para comprobar quién la publica de verdad.</li>
+          <li>Descargar, solo la primera vez que los necesitas, los componentes para exportar PDF, leer archivos comprimidos/APK o hacer OCR y leer QR.</li>
           <li>Consultar el banco emisor a partir de los primeros dígitos de una tarjeta (nunca la tarjeta completa).</li>
           <li>Enviar el formulario de contacto, si decides escribirnos.</li>
         </ul>
@@ -1646,9 +1688,16 @@ footer .credits .license-line{letter-spacing:0.01em;}
       <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:calc(13px * var(--fs-scale));color:var(--text);">
         <input type="checkbox" id="private-mode-toggle" style="width:16px;height:16px;accent-color:var(--signal);cursor:pointer;">
         <svg aria-hidden="true" style="width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.4;vertical-align:-3px;margin-right:2px;flex:none;"><use href="#icon-eye-off"></use></svg>
-        Modo privado: no guardar nuevos análisis en el historial
+        No guardar historial: no guardar nuevos análisis en el historial
       </label>
-      <p class="hint" style="margin:6px 0 0 24px;">Los resultados se te siguen mostrando en pantalla igual que siempre, solo se deja de escribir aquí. Útil si estás investigando algo que prefieres que no quede ni siquiera en este navegador.</p>
+      <p class="hint" style="margin:6px 0 0 24px;">Los resultados se te siguen mostrando en pantalla igual que siempre, solo se deja de escribir aquí. Esto <b style="color:var(--text);">no</b> impide las consultas externas que tú inicies: para eso está el modo siguiente.</p>
+
+      <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:calc(13px * var(--fs-scale));color:var(--text);margin-top:16px;">
+        <input type="checkbox" id="local-only-toggle" style="width:16px;height:16px;accent-color:var(--signal);cursor:pointer;">
+        <svg aria-hidden="true" style="width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.4;vertical-align:-3px;margin-right:2px;flex:none;"><use href="#icon-lock"></use></svg>
+        Modo exclusivamente local: no hacer ninguna consulta externa
+      </label>
+      <p class="hint" style="margin:6px 0 0 24px;">Vigía no contactará con ningún servicio ni descargará componentes: solo funciona lo que ya está dentro de la app. Las comprobaciones opcionales, el formulario de contacto y funciones que cargan componentes externos (exportar PDF, OCR, leer APK/ZIP, lector de QR de respaldo) mostrarán un aviso. Es independiente de «No guardar historial».</p>
 
       <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:calc(13px * var(--fs-scale));color:var(--text);margin-top:16px;">
         <input type="checkbox" id="cross-correlation-toggle" style="width:16px;height:16px;accent-color:var(--signal);cursor:pointer;">
@@ -1656,6 +1705,8 @@ footer .credits .license-line{letter-spacing:0.01em;}
         Avisarme si un archivo ya lo analicé antes (aunque fuera de otra forma)
       </label>
       <p class="hint" style="margin:6px 0 0 24px;">Desactivado por defecto. Si lo activas, Vigía compara el hash de cada archivo nuevo con tu propio historial guardado en este dispositivo — por ejemplo, para avisarte si un archivo que hoy te llega por correo es exactamente el mismo (mismos bytes) que ya analizaste antes como una app o una descarga distinta. Esta comparación ocurre siempre en tu propio navegador: tu historial nunca sale de aquí, no se envía a ningún sitio, y puedes desactivarlo en cualquier momento.</p>
+      <div id="privacy-center-root"></div>
+      <p id="pc-status" class="hint" role="status" aria-live="polite" style="margin:10px 0 0;min-height:1.2em;"></p>
       <div style="border-top:1px dashed var(--line);margin:18px 0 14px;"></div>
       <p class="hint" style="margin:0 0 10px;">Tu historial se guarda solo en este dispositivo <span class="only-avanzado">(localStorage)</span>, nunca en un servidor de Vigía. Puedes revisarlo o borrarlo del todo desde <b style="color:var(--text);">Análisis</b>.</p>
       <button class="btn ghost dash-goto-tab" data-tab="historial" data-submode="anteriores">Ver y gestionar mi historial →</button>
@@ -2767,6 +2818,732 @@ if(!navigator.onLine){
 
 <script>
 /* =========================================================================
+   v209 — CENTRO DE PRIVACIDAD (núcleo)
+   Un único punto de decisión para todo lo que puede salir del dispositivo y para lo que se guarda en él.
+   - Registro cerrado de servicios externos (EXTERNAL_PROVIDERS): proveedor, dominio, finalidad y datos que se envían.
+   - requestExternalConsent(): TODA consulta externa (fetchExternalText), descarga de componentes (CDN), STUN de WebRTC y el
+     formulario de contacto pasan por aquí. Un destino que no esté en el registro se rechaza.
+   - Modo exclusivamente local (no hace NINGUNA consulta externa) separado de «no guardar historial».
+   - Redacción de URLs antes de enviarlas fuera (usuario:contraseña@, valores sensibles de la query, fragmento).
+   - Historial: saneado antes de persistir, retención configurable, borrado por tramos y borrado total.
+   - Datos temporales: URLs de objeto (blob:), informes en memoria y cachés de correo se liberan cuando dejan de usarse.
+   - Exportación anonimizada (reglas automáticas: NO garantizan anonimato completo; la interfaz lo dice).
+   Todo el estado nuevo vive en localStorage con prefijo «vigia_» (solo ajustes, nunca contenido analizado) o en memoria. */
+
+const PRIV_KEYS = Object.freeze({
+  privateMode:'vigia_private_mode', localOnly:'vigia_local_only', blocked:'vigia_blocked_providers',
+  retentionDays:'vigia_retention_days', historyMax:'vigia_history_max', history:'vigia_history'
+});
+const PRIV_RETENTION_OPTIONS = Object.freeze([[0,'Sin límite de tiempo'],[1,'1 día'],[7,'7 días'],[30,'30 días'],[90,'90 días'],[365,'1 año']]);
+const PRIV_HISTORY_MAX_OPTIONS = Object.freeze([50,100,300]);
+const PRIV_CONSENT_WINDOW_MS = 120000;   // «Permitir esta vez»: cubre las varias peticiones de UNA comprobación completa
+const PRIV_REPORT_GRACE_MS = 20000;      // un informe recién registrado no se poda aunque aún no esté pintado
+const PRIV_REPORT_MAX = 60;
+
+function privGet(k){ try{ return localStorage.getItem(k); }catch(_){ return null; } }
+function privSet(k, v){ try{ localStorage.setItem(k, v); return true; }catch(_){ return false; } }
+function privRemove(k){ try{ localStorage.removeItem(k); }catch(_){ /* sin almacenamiento */ } }
+function privEsc(s){ return (typeof escapeHtml === 'function') ? escapeHtml(s) : String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function privError(code, msg){
+  if(typeof extError === 'function') return extError(code, msg);
+  const e = new Error(msg); e.extCode = code; return e;
+}
+const PRIV_BLOCK_CODES = Object.freeze(['local_only','blocked','consent_denied','unknown_provider']);
+/* Para los .catch() que convierten un fallo de red en «sin datos»: un error de PRIVACIDAD (sin permiso, bloqueado, modo local) no es un fallo
+   de red ni «no hay resultados»; se propaga para que la pantalla diga que NO se ha consultado. */
+function extSwallow(fallback){ return e => { if(isPrivacyBlockError(e)) throw e; return fallback; }; }
+function isPrivacyBlockError(err){ return !!(err && PRIV_BLOCK_CODES.indexOf(err.extCode) >= 0); }
+
+function isLocalOnlyMode(){ return privGet(PRIV_KEYS.localOnly) === '1'; }
+
+/* ---------------------------- Registro de proveedores ---------------------------- */
+const EXTERNAL_PROVIDERS = Object.freeze({
+  cloudflare_doh: { kind:'query', name:'Cloudflare · DNS sobre HTTPS', hosts:['cloudflare-dns.com'],
+    purpose:'Resolver registros DNS (A, AAAA, MX, TXT, DNSSEC…) y comprobar listas de bloqueo públicas (DNSBL) del dominio o la IP analizados.',
+    sends:'El nombre que se consulta (el dominio, o la IP invertida junto al nombre de cada lista DNSBL) y el tipo de registro.',
+    notes:'Cloudflare ve también tu dirección IP, como cualquier sitio web al que te conectas.' },
+  rdap: { kind:'query', name:'rdap.org · registro WHOIS (RDAP)', hosts:['rdap.org'],
+    purpose:'Ver quién registró un dominio o a quién pertenece un bloque de IP (contacto de abuso, fechas).',
+    sends:'El dominio o la IP consultados.',
+    notes:'rdap.org redirige tu consulta al registro autoritativo (Verisign, RIPE, ARIN, un registrador…), que recibe también ese dominio o IP y tu dirección IP.' },
+  crtsh: { kind:'query', name:'crt.sh · Certificate Transparency', hosts:['crt.sh'],
+    purpose:'Contar los certificados TLS emitidos para un dominio y buscar dominios con nombres parecidos a una marca.',
+    sends:'El dominio, o el nombre de marca que se busca entre los certificados.', notes:'' },
+  urlscan: { kind:'query', name:'urlscan.io · búsqueda de análisis públicos', hosts:['urlscan.io'],
+    purpose:'Buscar si el dominio ya aparece en análisis públicos previos (solo consulta; no se lanza ningún escaneo).',
+    sends:'El dominio buscado.', notes:'' },
+  redirectcheck: { kind:'query', name:'redirectcheck.org · trazado de redirecciones', hosts:['redirectcheck.org'],
+    purpose:'Seguir la cadena de redirecciones de un enlace acortado hasta su destino final.',
+    sends:'La dirección completa del enlace, SIN usuario:contraseña@, SIN el fragmento (#…) y con los valores sensibles de los parámetros sustituidos por «REDACTED».',
+    notes:'Para seguir las redirecciones, SU servidor visita el enlace: el sitio de destino verá una visita desde ese servicio. Con enlaces de un solo uso (restablecer contraseña, confirmar cuenta) eso podría gastarlos; con los valores sensibles eliminados el resultado también puede diferir del real.' },
+  ipify: { kind:'query', name:'ipify.org · tu IP pública', hosts:['api.ipify.org'],
+    purpose:'Averiguar qué dirección IP pública ve internet cuando te conectas.',
+    sends:'Ningún dato tuyo, salvo el hecho de conectarte (el servicio responde con la IP desde la que le llega la petición).', notes:'' },
+  ipapi: { kind:'query', name:'ipapi.co · geolocalización de una IP', hosts:['ipapi.co'],
+    purpose:'Ver el país, la ciudad aproximada y la organización asociados a una IP.',
+    sends:'La IP consultada.', notes:'' },
+  binlist: { kind:'query', name:'binlist.net · banco emisor (BIN)', hosts:['lookup.binlist.net','binlist.net'],
+    purpose:'Identificar el banco y el tipo de una tarjeta a partir de sus primeros dígitos.',
+    sends:'Solo los primeros dígitos (BIN) de la tarjeta; nunca el número completo.', notes:'' },
+  itunes_proxy: { kind:'query', name:'allorigins.win (proxy) → Apple iTunes · buscar una app', hosts:['api.allorigins.win'],
+    purpose:'Buscar una app de iOS en la tienda oficial para comprobar quién la publica de verdad.',
+    sends:'El identificador de la app o el texto de búsqueda que has escrito.',
+    notes:'La petición pasa por un proxy público (allorigins.win), que la ve entera, y llega a Apple a través de él.' },
+  formspree: { kind:'query', name:'Formspree · formulario de contacto', hosts:['formspree.io'],
+    purpose:'Enviar el mensaje que escribes en el formulario de contacto.',
+    sends:'Los campos del formulario tal como los has escrito (nombre, correo si lo indicas, mensaje).',
+    notes:'No pegues aquí contraseñas, códigos, tokens ni datos bancarios.' },
+  webrtc_stun: { kind:'query', name:'Google · servidor STUN (WebRTC)', hosts:['stun.l.google.com'],
+    purpose:'Descubrir con qué direcciones IP sale tu navegador a internet, para ver si una videollamada (WebRTC) las revela.',
+    sends:'Una solicitud STUN estándar (UDP, puerto 19302); el servidor ve tu IP pública y responde con ella.', notes:'' },
+  cdn_cdnjs: { kind:'library', name:'cdnjs · componentes de la app', hosts:['cdnjs.cloudflare.com'],
+    purpose:'Descargar un componente que Vigía carga solo cuando lo necesitas: jsPDF (exportar PDF), JSZip (leer APK/IPA/ZIP/Office) o Tesseract.js (OCR).',
+    sends:'No se envía nada de lo que analizas. El servidor ve tu IP, tu navegador y que has pedido ese componente.', notes:'Se comprueba con SRI (integridad) cuando el navegador lo permite.' },
+  cdn_jsdelivr: { kind:'library', name:'jsDelivr · componentes de la app', hosts:['cdn.jsdelivr.net'],
+    purpose:'Descargar jsQR (lector de QR de respaldo) y, para el OCR, el worker, el núcleo WebAssembly y los datos de idioma de Tesseract.js.',
+    sends:'No se envía nada de lo que analizas. El servidor ve tu IP, tu navegador y que has pedido esos componentes.', notes:'Los recursos que Tesseract.js descarga dentro de su worker no pueden llevar SRI (limitación del navegador).' }
+});
+const PRIV_PROVIDER_IDS = Object.freeze(Object.keys(EXTERNAL_PROVIDERS));
+
+function privHostMatches(host, patterns){
+  host = String(host).toLowerCase();
+  return patterns.some(p => host === p || host.endsWith('.' + p));
+}
+/* Deduce el proveedor por el DOMINIO de destino (https obligatorio). Un destino fuera del registro → null y se rechaza. */
+function providerForUrl(url){
+  let u; try{ u = new URL(url); }catch(_){ return null; }
+  if(u.protocol !== 'https:') return null;
+  for(const id of PRIV_PROVIDER_IDS){
+    const p = EXTERNAL_PROVIDERS[id];
+    if(p.kind === 'query' && id !== 'webrtc_stun' && id !== 'formspree' && privHostMatches(u.hostname, p.hosts)) return id;
+  }
+  return null;
+}
+/* Descripción legible (y acotada) de lo que se va a enviar ahora, para el diálogo y el registro. */
+function describeExternalRequest(id, url, opts){
+  let u = null; try{ u = new URL(url); }catch(_){ /* nada */ }
+  const g = k => (u && u.searchParams.get(k)) || '';
+  let t = '';
+  try{
+    if(opts && opts.consent && opts.consent.preview) t = opts.consent.preview;
+    else if(id === 'cloudflare_doh') t = 'Nombre «' + g('name') + '», registro ' + (g('type') || '?');
+    else if(id === 'rdap') t = decodeURIComponent(u.pathname.replace(/^\//,''));
+    else if(id === 'crtsh') t = 'Búsqueda «' + g('q') + '»';
+    else if(id === 'urlscan') t = 'Búsqueda «' + g('q') + '»';
+    else if(id === 'ipify') t = '(sin datos tuyos: devuelve la IP desde la que te conectas)';
+    else if(id === 'ipapi') t = decodeURIComponent(u.pathname.replace(/^\//,''));
+    else if(id === 'binlist') t = 'BIN ' + decodeURIComponent(u.pathname.replace(/^\//,''));
+    else if(id === 'itunes_proxy'){
+      const inner = new URL(g('url'));
+      t = inner.hostname + ' · ' + (inner.searchParams.get('term') ? 'búsqueda «' + inner.searchParams.get('term') + '»' : 'app ' + (inner.searchParams.get('id') || '?'));
+    }
+  }catch(_){ t = ''; }
+  return String(t || (u ? u.hostname : '')).slice(0, 300);
+}
+
+/* ------------------------------ Permisos y bloqueos ------------------------------ */
+const _privGrants = new Map();          // id -> { until, session }
+const _privPending = new Map();         // clave de proveedores -> Promise del diálogo
+const _privExtLog = [];                 // registro SOLO en memoria (se pierde al recargar)
+function privGrantActive(id){
+  const g = _privGrants.get(id);
+  if(!g) return false;
+  if(g.until < Date.now()){ _privGrants.delete(id); return false; }
+  return true;
+}
+function privGrantState(id){
+  if(!privGrantActive(id)) return null;
+  return _privGrants.get(id).session ? 'session' : 'window';
+}
+function getBlockedProviders(){
+  try{ const a = JSON.parse(privGet(PRIV_KEYS.blocked) || '[]'); return new Set(Array.isArray(a) ? a.filter(x => EXTERNAL_PROVIDERS[x]) : []); }
+  catch(_){ return new Set(); }
+}
+function setProviderBlocked(id, blocked){
+  if(!EXTERNAL_PROVIDERS[id]) return;
+  const s = getBlockedProviders();
+  if(blocked){ s.add(id); _privGrants.delete(id); } else s.delete(id);
+  if(s.size) privSet(PRIV_KEYS.blocked, JSON.stringify([...s])); else privRemove(PRIV_KEYS.blocked);
+}
+function privLogExternal(id, what, allowed){
+  _privExtLog.unshift({ ts: Date.now(), id, what: String(what || '').slice(0, 300), allowed: allowed !== false });
+  if(_privExtLog.length > 100) _privExtLog.length = 100;
+  privRefreshSoon();
+}
+
+/* -------------------------------- Diálogo accesible -------------------------------- */
+let _vgDlgQueue = Promise.resolve();
+let _vgDlgSeq = 0;
+function vgDialog(cfg){
+  const task = () => new Promise(resolve => {
+    const prevFocus = document.activeElement;
+    const n = ++_vgDlgSeq, tid = 'vg-dlg-t' + n, bid = 'vg-dlg-b' + n;
+    const overlay = document.createElement('div'); overlay.className = 'vg-modal-overlay';
+    const box = document.createElement('div'); box.className = 'vg-modal';
+    box.setAttribute('role', cfg.alert ? 'alertdialog' : 'dialog'); box.setAttribute('aria-modal', 'true');
+    box.setAttribute('aria-labelledby', tid); box.setAttribute('aria-describedby', bid);
+    const checks = (cfg.checks || []).map((c, i) => `<label class="vg-check"><input type="checkbox" data-chk="${privEsc(c.id)}"${c.checked ? ' checked' : ''}> <span>${privEsc(c.label)}</span></label>`).join('');
+    const buttons = (cfg.buttons || []).map(b => `<button type="button" class="btn${b.primary ? '' : ' ghost'}${b.danger ? ' vg-danger' : ''}" data-act="${privEsc(b.id)}"${b.focus ? ' data-focus="1"' : ''}>${privEsc(b.label)}</button>`).join('');
+    box.innerHTML = `<h2 id="${tid}" class="vg-modal-title">${privEsc(cfg.title)}</h2><div id="${bid}" class="vg-modal-body">${cfg.bodyHtml || ''}</div>${checks ? '<div class="vg-modal-checks">' + checks + '</div>' : ''}<div class="vg-modal-actions">${buttons}</div>`;
+    overlay.appendChild(box);
+    // El resto de la página queda fuera del orden de tabulación y de los lectores de pantalla mientras el diálogo está abierto.
+    const inerted = [];
+    [...document.body.children].forEach(el => { if(el !== overlay && el.tagName !== 'SCRIPT' && !el.inert){ el.inert = true; inerted.push(el); } });
+    const prevOverflow = document.body.style.overflow; document.body.style.overflow = 'hidden';
+    document.body.appendChild(overlay);
+    let done = false;
+    const finish = act => {
+      if(done) return; done = true;
+      const chk = {}; box.querySelectorAll('[data-chk]').forEach(i => { chk[i.dataset.chk] = i.checked; });
+      document.removeEventListener('keydown', onKey, true);
+      overlay.remove(); inerted.forEach(el => { el.inert = false; }); document.body.style.overflow = prevOverflow;
+      try{ if(prevFocus && prevFocus.focus && document.contains(prevFocus)) prevFocus.focus(); }catch(_){ /* nada */ }
+      resolve({ act, checks: chk });
+    };
+    const onKey = e => {
+      if(e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); finish('cancel'); return; }
+      if(e.key !== 'Tab') return;
+      const f = [...box.querySelectorAll('button, input, a[href], summary, [tabindex]:not([tabindex="-1"])')].filter(x => !x.disabled && x.offsetParent !== null);
+      if(!f.length) return;
+      const first = f[0], last = f[f.length - 1];
+      if(!box.contains(document.activeElement)){ e.preventDefault(); first.focus(); }
+      else if(e.shiftKey && document.activeElement === first){ e.preventDefault(); last.focus(); }
+      else if(!e.shiftKey && document.activeElement === last){ e.preventDefault(); first.focus(); }
+    };
+    document.addEventListener('keydown', onKey, true);
+    box.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if(b) finish(b.dataset.act); });
+    const f0 = box.querySelector('[data-focus="1"]') || box.querySelector('button');
+    if(f0) f0.focus({ preventScroll: true });
+    box.scrollTop = 0; // el diálogo se abre mostrando el título, aunque el foco inicial esté en un botón del final
+  });
+  const p = _vgDlgQueue.then(task, task);
+  _vgDlgQueue = p.then(() => {}, () => {});
+  return p;
+}
+
+function privConsentBody(ids, details){
+  details = details || {};
+  const allLib = ids.every(id => EXTERNAL_PROVIDERS[id].kind === 'library');
+  const intro = allLib
+    ? 'Vigía necesita descargar un componente de un servidor externo para esta función. No se envía nada de lo que analizas.'
+    : 'Vigía va a enviar datos a un servicio externo porque has pulsado el botón correspondiente. Nada se envía sin tu permiso.';
+  const provs = ids.map(id => {
+    const p = EXTERNAL_PROVIDERS[id];
+    return `<section class="vg-prov"><h3>${privEsc(p.name)} <code>${privEsc(p.hosts[0])}</code></h3><dl>
+      <dt>Finalidad</dt><dd>${privEsc(p.purpose)}</dd>
+      <dt>Qué se envía</dt><dd>${privEsc(p.sends)}</dd>${p.notes ? '<dt>Ten en cuenta</dt><dd>' + privEsc(p.notes) + '</dd>' : ''}</dl></section>`;
+  }).join('');
+  const now = details.preview ? `<div class="vg-now"><b>Ahora mismo se enviaría:</b><pre>${privEsc(details.preview)}</pre></div>` : '';
+  const warn = (details.warnings && details.warnings.length) ? `<ul class="vg-warn">${details.warnings.map(w => '<li>' + privEsc(w) + '</li>').join('')}</ul>` : '';
+  return `<p>${privEsc(intro)}</p>${provs}${now}${warn}<p class="vg-small">«Permitir esta vez» vale unos 2 minutos para este servicio (lo que tarda una comprobación completa). Si prefieres que Vigía no consulte nunca nada fuera, activa «Modo exclusivamente local» en Ajustes → Privacidad.</p>`;
+}
+
+/* Punto único de decisión. Lanza un error con extCode (local_only | blocked | consent_denied | unknown_provider) si no hay permiso. */
+async function requestExternalConsent(ids, details){
+  ids = [].concat(ids);
+  details = details || {};
+  for(const id of ids){ if(!EXTERNAL_PROVIDERS[id]){ privLogExternal(id, details.preview, false); throw privError('unknown_provider', 'Destino no permitido por el Centro de privacidad'); } }
+  if(isLocalOnlyMode()){
+    privLogExternal(ids[0], details.preview, false);
+    throw privError('local_only', 'Modo exclusivamente local activado: Vigía no hace consultas externas (puedes desactivarlo en Ajustes → Privacidad)');
+  }
+  const blocked = getBlockedProviders();
+  const b = ids.find(id => blocked.has(id));
+  if(b){
+    privLogExternal(b, details.preview, false);
+    throw privError('blocked', 'Has bloqueado «' + EXTERNAL_PROVIDERS[b].name + '» en Ajustes → Privacidad');
+  }
+  const needed = ids.filter(id => !privGrantActive(id));
+  if(needed.length){
+    const key = needed.slice().sort().join('+');
+    let p = _privPending.get(key);
+    if(!p){
+      p = vgDialog({
+        title: needed.every(id => EXTERNAL_PROVIDERS[id].kind === 'library') ? 'Descargar un componente externo' : 'Consulta a un servicio externo',
+        bodyHtml: privConsentBody(needed, details),
+        buttons: [
+          { id:'cancel', label:'Cancelar', focus:true },
+          { id:'once', label:'Permitir esta vez', primary:true },
+          { id:'session', label:'Permitir en esta sesión', primary:true },
+          { id:'block', label:'Bloquear este servicio', danger:true }
+        ]
+      }).then(r => r.act).finally(() => _privPending.delete(key));
+      _privPending.set(key, p);
+    }
+    const act = await p;
+    if(act === 'block'){ needed.forEach(id => setProviderBlocked(id, true)); privRefreshSoon(); }
+    if(act !== 'once' && act !== 'session'){
+      privLogExternal(needed[0], details.preview, false);
+      throw privError('consent_denied', 'Consulta cancelada: no has dado permiso para enviar datos a «' + EXTERNAL_PROVIDERS[needed[0]].name + '»');
+    }
+    needed.forEach(id => _privGrants.set(id, act === 'session' ? { until: Infinity, session: true } : { until: Date.now() + PRIV_CONSENT_WINDOW_MS, session: false }));
+  }
+  ids.forEach(id => privLogExternal(id, details.preview, true));
+  return true;
+}
+/* Llamada desde fetchExternalText(): deduce el proveedor por el dominio y exige permiso. */
+async function guardExternalRequest(url, opts){
+  const id = providerForUrl(url);
+  if(!id) throw privError('unknown_provider', 'Destino no permitido por el Centro de privacidad');
+  const details = Object.assign({}, (opts && opts.consent) || {});
+  details.preview = describeExternalRequest(id, url, opts);
+  await requestExternalConsent(id, details);
+  return id;
+}
+function privRevokeAllGrants(){ _privGrants.clear(); }
+
+/* -------------------- Protección de tokens y credenciales en URLs -------------------- */
+/* Devuelve la URL tal como debe salir fuera del dispositivo: sin usuario:contraseña@, sin fragmento y con los valores sensibles
+   de la query (también dentro de URLs anidadas) sustituidos por «REDACTED». Si no hay nada que cambiar, devuelve el texto original. */
+function privRedactUrl(raw, depth){
+  const original = String(raw == null ? '' : raw).trim();
+  const d = depth || 0;
+  let u; try{ u = new URL(original); }catch(_){ return { url: original, redactions: [], changed: false, valid: false }; }
+  const redactions = [];
+  let changed = false;
+  if(u.username || u.password){ redactions.push({ part:'usuario', name:'usuario:contraseña@', label:'credenciales dentro de la dirección' }); u.username = ''; u.password = ''; changed = true; }
+  const pairs = [...u.searchParams];
+  if(pairs.length){
+    const sp = new URLSearchParams(); let qChanged = false;
+    pairs.forEach(([k, v]) => {
+      let c = null; try{ c = classifySensitiveParam(k, v); }catch(_){ c = null; }
+      if(c){ redactions.push({ part:'query', name:String(k).slice(0, 40), label:c.label }); sp.append(k, 'REDACTED'); qChanged = true; return; }
+      if(d < 2 && /^https?:\/\//i.test(v)){
+        const inner = privRedactUrl(v, d + 1);
+        if(inner.changed){ inner.redactions.forEach(r => redactions.push(r)); sp.append(k, inner.url); qChanged = true; return; }
+      }
+      sp.append(k, v);
+    });
+    if(qChanged){ u.search = sp.toString(); changed = true; }
+  }
+  if(u.hash && u.hash.length > 1){
+    let frag = []; try{ frag = (typeof fragmentPairs === 'function') ? fragmentPairs(u.hash.slice(1)) : []; }catch(_){ frag = []; }
+    frag.forEach(([k, v]) => { let c = null; try{ c = classifySensitiveParam(k, v); }catch(_){ c = null; } if(c) redactions.push({ part:'fragmento', name:String(k || '(fragmento)').slice(0, 40), label:c.label }); });
+    u.hash = ''; changed = true;
+  }
+  return { url: changed ? u.href : original, redactions, changed, valid: true };
+}
+function privRedactionWarnings(redactions){
+  if(!redactions || !redactions.length) return [];
+  const names = redactions.map(r => (r.part === 'usuario' ? 'usuario:contraseña@' : r.part + ' «' + r.name + '» (' + r.label + ')')).slice(0, 8);
+  return ['Se han eliminado antes de enviar: ' + names.join('; ') + (redactions.length > 8 ? '…' : '') + '. Estos valores no salen del dispositivo.'];
+}
+/* Busca datos que parecen sensibles dentro de un texto libre (para avisar antes de enviarlo). Devuelve solo ETIQUETAS, nunca valores. */
+function privDetectSensitiveText(text){
+  const s = String(text == null ? '' : text).slice(0, 20000);
+  const found = new Set();
+  s.split(/[\s,;"'<>()]+/).forEach(w => {
+    if(w.length < 8) return;
+    try{
+      if(parseJwtShape(w)) found.add('un token JWT');
+      else if(SECRET_VALUE_FORMATS.some(f => f.re.test(w))) found.add('una clave o token de servicio');
+      if(/^https?:\/\//i.test(w) && privRedactUrl(w).redactions.length) found.add('una dirección con parámetros sensibles');
+    }catch(_){ /* nada */ }
+  });
+  s.replace(/\b(?:\d[ -]?){13,19}\b/g, m => { const dg = m.replace(/\D/g, ''); if(dg.length >= 13 && dg.length <= 19){ try{ if(luhnValid(dg)) found.add('un número de tarjeta'); }catch(_){ /* nada */ } } return m; });
+  s.replace(/\b[A-Za-z]{2}\d{2}(?:[ ]?[A-Za-z0-9]{4}){2,7}(?:[ ]?[A-Za-z0-9]{1,4})?\b/g, m => { try{ if(ibanValid(m)) found.add('un IBAN'); }catch(_){ /* nada */ } return m; });
+  if(/\b(contrase[ñn]a|password|passwd|pwd)\s*[:=]\s*\S+/i.test(s)) found.add('una contraseña');
+  return [...found];
+}
+
+/* ------------------------------- Historial: saneado ------------------------------- */
+function sanitizeHistorySubject(kind, subject){
+  let s = String(subject == null ? '' : subject).slice(0, 400);
+  s = s.replace(/https?:\/\/[^\s<>"'`]+/gi, m => { try{ return maskSensitiveInUrlString(m); }catch(_){ return m; } });
+  s = s.replace(/\b(?:\d[ -]?){13,19}\b/g, m => { const dg = m.replace(/\D/g, ''); try{ return (dg.length >= 13 && dg.length <= 19 && luhnValid(dg)) ? '•••• •••• •••• ' + dg.slice(-4) : m; }catch(_){ return m; } });
+  s = s.replace(/\b[A-Za-z]{2}\d{2}(?:[ ]?[A-Za-z0-9]{4}){2,7}(?:[ ]?[A-Za-z0-9]{1,4})?\b/g, m => { try{ return ibanValid(m) ? m.replace(/\s/g, '').slice(0, 2) + '••••••••••' : m; }catch(_){ return m; } });
+  if(kind === 'email') s = (typeof redactSecretsForHistory === 'function') ? redactSecretsForHistory(s) : s;
+  return s;
+}
+
+/* -------------------------- Historial: retención y borrado -------------------------- */
+function getRetentionDays(){
+  const n = parseInt(privGet(PRIV_KEYS.retentionDays) || '0', 10);
+  return PRIV_RETENTION_OPTIONS.some(o => o[0] === n) ? n : 0;
+}
+function getHistoryMax(){
+  const n = parseInt(privGet(PRIV_KEYS.historyMax) || '300', 10);
+  return PRIV_HISTORY_MAX_OPTIONS.indexOf(n) >= 0 ? n : 300;
+}
+function privReadHistory(){
+  try{ const a = JSON.parse(privGet(PRIV_KEYS.history) || '[]'); return Array.isArray(a) ? a : []; }catch(_){ return []; }
+}
+function pruneHistoryList(list, days, max){
+  days = (days == null) ? getRetentionDays() : days;
+  max = (max == null) ? getHistoryMax() : max;
+  const cutoff = days > 0 ? Date.now() - days * 86400000 : 0;
+  return list.filter(h => h && (days === 0 || (Number.isFinite(h.ts) && h.ts >= cutoff))).slice(0, max);
+}
+function privHistoryAffectedCount(days, max){
+  const list = privReadHistory();
+  return list.length - pruneHistoryList(list, days, max).length;
+}
+function privWriteHistory(list){
+  if(list.length) return privSet(PRIV_KEYS.history, JSON.stringify(list));
+  privRemove(PRIV_KEYS.history); return true;
+}
+function privRefreshHistoryViews(){
+  try{ if(typeof renderHistory === 'function') renderHistory(); }catch(_){ /* nada */ }
+  try{ if(typeof renderDashboard === 'function') renderDashboard(); }catch(_){ /* nada */ }
+}
+function purgeExpiredHistory(){
+  try{
+    const list = privReadHistory();
+    const out = pruneHistoryList(list);
+    if(out.length !== list.length){ privWriteHistory(out); return list.length - out.length; }
+  }catch(_){ /* nada */ }
+  return 0;
+}
+/* since: solo se borran los análisis posteriores a esa fecha (ms); sin valor, se borra todo. */
+function privDeleteHistory(sinceMs){
+  const list = privReadHistory();
+  const keep = sinceMs ? list.filter(h => !(h && Number.isFinite(h.ts) && h.ts >= sinceMs)) : [];
+  privWriteHistory(keep);
+  return list.length - keep.length;
+}
+function privCountHistorySince(sinceMs){ return privReadHistory().filter(h => h && Number.isFinite(h.ts) && h.ts >= sinceMs).length; }
+
+/* ------------------------------ Datos temporales ------------------------------ */
+const _privTempUrls = new Set();
+function trackObjectUrl(url){ _privTempUrls.add(url); return url; }
+function releaseObjectUrl(url){
+  if(!url) return;
+  try{ URL.revokeObjectURL(url); }catch(_){ /* nada */ }
+  _privTempUrls.delete(url);
+}
+/* Vista previa de un archivo en un <img>: la URL blob: existe solo mientras la imagen carga (después el navegador ya la tiene
+   decodificada) y se revoca también al sustituirla o al cerrar la página. */
+function previewFromFile(imgEl, file){
+  if(imgEl._vgUrl){ releaseObjectUrl(imgEl._vgUrl); imgEl._vgUrl = null; }
+  if(!file){ imgEl.removeAttribute('src'); imgEl.style.display = 'none'; return; }
+  const url = trackObjectUrl(URL.createObjectURL(file));
+  imgEl._vgUrl = url;
+  const done = () => { releaseObjectUrl(url); if(imgEl._vgUrl === url) imgEl._vgUrl = null; };
+  imgEl.addEventListener('load', done, { once: true });
+  imgEl.addEventListener('error', done, { once: true });
+  imgEl.src = url; imgEl.style.display = 'block';
+}
+function privUidIsLive(uid){
+  try{
+    const q = CSS.escape(uid);
+    return !!(document.querySelector('[data-uid="' + q + '"]') || document.querySelector('[data-uids*="' + q + '"]'));
+  }catch(_){ return true; }
+}
+/* Libera informes en memoria y cachés de correo que ya no tienen nada en pantalla que los use. opts.all: sin comprobar la pantalla. */
+function privFreeTemporaryData(opts){
+  opts = opts || {};
+  const now = Date.now(); let freed = 0;
+  const sweep = (store, tsOf) => {
+    if(!store) return;
+    Object.keys(store).forEach(uid => {
+      const ts = tsOf(store[uid]);
+      if(!opts.all && now - ts < PRIV_REPORT_GRACE_MS) return;
+      if(opts.all || !privUidIsLive(uid)){ delete store[uid]; freed++; }
+    });
+  };
+  try{ sweep(typeof reportStore !== 'undefined' ? reportStore : null, r => (r && r.ts) || 0); }catch(_){ /* nada */ }
+  try{ sweep(typeof emailAuthCache !== 'undefined' ? emailAuthCache : null, () => 0); }catch(_){ /* nada */ }
+  try{
+    if(typeof reportStore !== 'undefined'){
+      const keys = Object.keys(reportStore);
+      if(keys.length > PRIV_REPORT_MAX){
+        keys.sort((a, b) => ((reportStore[a] && reportStore[a].ts) || 0) - ((reportStore[b] && reportStore[b].ts) || 0))
+          .slice(0, keys.length - PRIV_REPORT_MAX).forEach(k => { delete reportStore[k]; freed++; });
+      }
+    }
+  }catch(_){ /* nada */ }
+  if(opts.all || opts.revokeUrls){
+    document.querySelectorAll('img').forEach(i => { if(i._vgUrl){ releaseObjectUrl(i._vgUrl); i._vgUrl = null; } });
+    [..._privTempUrls].forEach(u => { releaseObjectUrl(u); freed++; });
+  }
+  return freed;
+}
+function privTempStats(){
+  let reports = 0, mail = 0;
+  try{ reports = Object.keys(reportStore).length; }catch(_){ /* nada */ }
+  try{ mail = Object.keys(emailAuthCache).length; }catch(_){ /* nada */ }
+  return { reports, mail, urls: _privTempUrls.size };
+}
+
+/* Borrado total de lo que Vigía guarda en este dispositivo (ajustes, historial, datos temporales; opcionalmente la copia sin conexión). */
+async function privWipeAll(includeCaches){
+  try{ Object.keys(localStorage).forEach(k => { if(/^vigia/i.test(k)) localStorage.removeItem(k); }); }catch(_){ /* nada */ }
+  try{ Object.keys(sessionStorage).forEach(k => { if(/^vigia/i.test(k)) sessionStorage.removeItem(k); }); }catch(_){ /* nada */ }
+  privFreeTemporaryData({ all: true });
+  privRevokeAllGrants(); _privExtLog.length = 0;
+  document.querySelectorAll('.export-pdf-btn, .export-pdf-all-btn').forEach(b => { b.disabled = true; });
+  let cachesDeleted = 0;
+  if(includeCaches && window.caches){
+    try{
+      const scope = new URL('./', location.href).pathname;
+      const names = await caches.keys();
+      const mine = names.filter(n => n.indexOf('vigia-shell-') === 0 && (n.indexOf('@') < 0 || n.endsWith('@' + scope)));
+      await Promise.all(mine.map(n => caches.delete(n)));
+      cachesDeleted = mine.length;
+    }catch(_){ /* nada */ }
+  }
+  return { cachesDeleted };
+}
+
+/* ------------------------------ Exportación anonimizada ------------------------------ */
+function privIsPrivateIPv4(ip){
+  const p = ip.split('.').map(Number);
+  return p[0] === 10 || p[0] === 127 || (p[0] === 172 && p[1] >= 16 && p[1] <= 31) || (p[0] === 192 && p[1] === 168) || (p[0] === 169 && p[1] === 254) || p[0] === 0;
+}
+function privAnonymizeText(input, ctx){
+  ctx = ctx || { maps: { email: new Map(), phone: new Map(), ip: new Map(), mac: new Map() } };
+  let s = String(input == null ? '' : input).slice(0, 50000);
+  const pseudo = (kind, val, label) => { const m = ctx.maps[kind]; if(!m.has(val)) m.set(val, m.size + 1); return '[' + label + '-' + m.get(val) + ']'; };
+  // 1) direcciones: se conserva el dominio (es lo analizado); se omiten usuario, ruta, parámetros y fragmento
+  s = s.replace(/\b(?:https?|ftp):\/\/[^\s<>"'`]+/gi, m => {
+    const t = m.replace(/[.,;:)\]]+$/, ''), tail = m.slice(t.length);
+    try{ const u = new URL(t); return u.protocol + '//' + u.host + ((u.pathname.length > 1 || u.search || u.hash) ? '/[ruta y parámetros omitidos]' : '') + tail; }
+    catch(_){ return '[dirección omitida]' + tail; }
+  });
+  // 2) rutas de archivo con nombre de usuario
+  s = s.replace(/\b([A-Za-z]:\\Users\\)[^\\\s]+/g, '$1[usuario]').replace(/(\/(?:home|Users)\/)[^\/\s]+/g, '$1[usuario]');
+  // 3) secretos: JWT, formatos conocidos, Bearer, «contraseña: …»
+  s = s.replace(/\beyJ[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]*/g, '[token JWT]');
+  try{ SECRET_VALUE_FORMATS.forEach(f => { const src = f.re.source.replace(/^\^/, '\\b').replace(/\$$/, '\\b'); s = s.replace(new RegExp(src, 'g'), '[clave o token]'); }); }catch(_){ /* nada */ }
+  s = s.replace(/\bBearer\s+[A-Za-z0-9._~+\/=-]{8,}/gi, 'Bearer [token]');
+  s = s.replace(/\b(contrase[ñn]a|password|passwd|pwd|secret|token|clave|api[_-]?key)(\s*[:=]\s*)\S+/gi, '$1$2[oculto]');
+  // 4) correos: se conserva solo el dominio
+  s = s.replace(/[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)/g, (m, dom) => pseudo('email', m.toLowerCase(), 'correo') + '@' + dom);
+  // 5) documentos y medios de pago válidos
+  s = s.replace(/\b(?:\d[ -]?){13,19}\b/g, m => { const dg = m.replace(/\D/g, ''); try{ return (dg.length >= 13 && dg.length <= 19 && luhnValid(dg)) ? '[tarjeta]' : m; }catch(_){ return m; } });
+  s = s.replace(/\b[A-Za-z]{2}\d{2}(?:[ ]?[A-Za-z0-9]{4}){2,7}(?:[ ]?[A-Za-z0-9]{1,4})?\b/g, m => { try{ return ibanValid(m) ? '[IBAN]' : m; }catch(_){ return m; } });
+  s = s.replace(/\b(?:\d{8}[A-Za-z]|[XYZxyz]\d{7}[A-Za-z])\b/g, m => { try{ return dniNieValid(m) ? '[documento]' : m; }catch(_){ return m; } });
+  // 6) códigos de un solo uso cerca de su palabra clave
+  s = s.replace(/\b(c[oó]digo|code|otp|pin|verificaci[oó]n|clave)(\D{0,20}?)(\d{4,8})\b/gi, (m, a, b, c) => a + b + '•'.repeat(c.length));
+  // 7) direcciones MAC e IP
+  s = s.replace(/\b[0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2}){5}\b/g, m => pseudo('mac', m.toLowerCase(), 'MAC'));
+  s = s.replace(/\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b/g, m => privIsPrivateIPv4(m) ? '[IP-privada]' : pseudo('ip', m, 'IP'));
+  s = s.replace(/\b(?:[0-9A-Fa-f]{1,4}:){2,7}[0-9A-Fa-f]{0,4}\b/g, m => (/::/.test(m) || /[A-Fa-f]/.test(m)) && m.split(':').length >= 4 ? pseudo('ip', m.toLowerCase(), 'IP') : m);
+  // 8) teléfonos (internacional con «+», o móvil/fijo español de 9 cifras)
+  s = s.replace(/\+\d{1,3}[\s.-]?(?:\(?\d{1,4}\)?[\s.-]?){2,5}\d/g, m => (m.replace(/\D/g, '').length >= 8 ? pseudo('phone', m.replace(/\D/g, ''), 'teléfono') : m));
+  s = s.replace(/\b[6-9]\d{2}[\s.-]?\d{3}[\s.-]?\d{3}\b/g, m => pseudo('phone', m.replace(/\D/g, ''), 'teléfono'));
+  return s;
+}
+const PRIV_FILE_EXTS = Object.freeze(['pdf','doc','docx','docm','xls','xlsx','xlsm','ppt','pptx','rtf','odt','ods','apk','ipa','exe','dll','msi','zip','rar','7z','gz','tar','eml','msg','png','jpg','jpeg','gif','bmp','webp','svg','txt','js','vbs','ps1','bat','cmd','sh','jar','dmg','iso','lnk','hta']);
+const PRIV_ANON_NOTE = 'Informe anonimizado con reglas automáticas: se han ocultado correos (se conserva el dominio), teléfonos, IP, rutas y parámetros de direcciones, tarjetas, IBAN, documentos de identidad, códigos y tokens detectados. Se conservan los dominios analizados. Puede quedar información personal sin detectar (nombres, direcciones postales, nombres de archivo…): revísalo antes de compartirlo.';
+function privAnonymizeReport(r){
+  const ctx = { maps: { email: new Map(), phone: new Map(), ip: new Map(), mac: new Map() } };
+  const A = t => privAnonymizeText(t, ctx);
+  let subject = r.subject ? String(r.subject) : r.subject;
+  const fm = subject && !/^[a-z]+:\/\//i.test(subject) ? /^[^\/\\]{1,200}\.([A-Za-z0-9]{1,5})$/.exec(subject) : null;
+  if(fm && PRIV_FILE_EXTS.indexOf(fm[1].toLowerCase()) >= 0) subject = '[archivo].' + fm[1];
+  return {
+    anonymized: true, kind: r.kind, ts: r.ts, score: r.score,
+    title: A(r.title), subject: subject ? A(subject) : subject,
+    findings: (r.findings || []).map(f => ({ sev: f.sev, title: A(f.title), desc: A(f.desc) })),
+    extraTitle: r.extraTitle ? A(r.extraTitle) : r.extraTitle, extraText: r.extraText ? A(r.extraText) : r.extraText,
+    disclaimer: r.disclaimer ? A(r.disclaimer) : r.disclaimer
+  };
+}
+
+/* ------------------------------ Centro de privacidad: interfaz ------------------------------ */
+let _privRefreshTimer = null;
+function privRefreshSoon(){
+  if(_privRefreshTimer) return;
+  _privRefreshTimer = setTimeout(() => { _privRefreshTimer = null; try{ privRenderCenter(); }catch(_){ /* nada */ } }, 60);
+}
+function privStatus(msg){
+  const el = document.getElementById('pc-status');
+  if(el) el.textContent = msg || '';
+}
+function privTimeLabel(ts){ try{ return new Date(ts).toLocaleTimeString('es-ES'); }catch(_){ return ''; } }
+function privPlural(n, one, many){ return n + ' ' + (n === 1 ? one : many); }
+
+function privUpdateChips(){
+  const pm = document.getElementById('private-mode-chip');
+  if(pm) pm.style.display = isPrivateMode() ? 'flex' : 'none';
+  const lo = document.getElementById('local-only-chip');
+  if(lo) lo.style.display = isLocalOnlyMode() ? 'flex' : 'none';
+  const t1 = document.getElementById('private-mode-toggle'); if(t1) t1.checked = isPrivateMode();
+  const t2 = document.getElementById('local-only-toggle'); if(t2) t2.checked = isLocalOnlyMode();
+}
+
+function privProviderStatus(id){
+  if(isLocalOnlyMode()) return { text: 'Bloqueado (modo exclusivamente local)', cls: 'blocked' };
+  if(getBlockedProviders().has(id)) return { text: 'Bloqueado por ti', cls: 'blocked' };
+  const g = privGrantState(id);
+  if(g === 'session') return { text: 'Permitido en esta sesión', cls: 'allowed' };
+  if(g === 'window') return { text: 'Permitido unos minutos', cls: 'allowed' };
+  return { text: 'Pregunta antes de usarse', cls: 'ask' };
+}
+
+function privRenderCenter(){
+  const root = document.getElementById('privacy-center-root');
+  if(!root) return;
+  const active = document.activeElement;
+  const focusKey = active && root.contains(active) ? (active.getAttribute('data-pc-focus') || '') : '';
+  const statusEl = document.getElementById('pc-status');
+  const statusText = statusEl ? statusEl.textContent : '';
+  const blocked = getBlockedProviders();
+  const localOnly = isLocalOnlyMode();
+  const provRow = id => {
+    const p = EXTERNAL_PROVIDERS[id], st = privProviderStatus(id), g = privGrantState(id);
+    return `<details class="pc-prov"><summary><span class="pc-prov-name">${privEsc(p.name)}</span><span class="pc-badge pc-${st.cls}">${privEsc(st.text)}</span></summary>
+      <dl class="pc-dl"><dt>Dominio</dt><dd><code>${privEsc(p.hosts.join(', '))}</code></dd>
+      <dt>Finalidad</dt><dd>${privEsc(p.purpose)}</dd>
+      <dt>Qué se envía</dt><dd>${privEsc(p.sends)}</dd>${p.notes ? '<dt>Ten en cuenta</dt><dd>' + privEsc(p.notes) + '</dd>' : ''}</dl>
+      <div class="row" style="gap:14px;">
+        <label class="pc-check"><input type="checkbox" class="pc-block" data-id="${privEsc(id)}" data-pc-focus="blk-${privEsc(id)}"${blocked.has(id) ? ' checked' : ''}> <span>Bloquear siempre este servicio</span></label>
+        ${g ? `<button type="button" class="btn ghost" data-pc="revoke" data-id="${privEsc(id)}" data-pc-focus="rev-${privEsc(id)}">Revocar permiso ahora</button>` : ''}
+      </div></details>`;
+  };
+  const queries = PRIV_PROVIDER_IDS.filter(id => EXTERNAL_PROVIDERS[id].kind === 'query').map(provRow).join('');
+  const libs = PRIV_PROVIDER_IDS.filter(id => EXTERNAL_PROVIDERS[id].kind === 'library').map(provRow).join('');
+  const logItems = _privExtLog.slice(0, 20).map(e => `<li><span class="pc-log-t">${privEsc(privTimeLabel(e.ts))}</span> <b>${privEsc(EXTERNAL_PROVIDERS[e.id] ? EXTERNAL_PROVIDERS[e.id].name : e.id)}</b> — ${e.allowed ? '' : '<i>no enviado</i> · '}<code>${privEsc(e.what)}</code></li>`).join('');
+  const days = getRetentionDays(), max = getHistoryMax();
+  const tmp = privTempStats();
+  root.innerHTML = `
+    <div class="pc-section">
+      <h4 class="pc-h">Consultas a servicios externos</h4>
+      <p class="hint">${localOnly
+        ? 'Ahora mismo <b style="color:var(--text);">Vigía no hace ninguna consulta externa</b> (modo exclusivamente local). Las funciones que necesitan un servicio o descargar un componente mostrarán un aviso en lugar de funcionar.'
+        : 'Cada servicio te pide permiso antes de recibir nada. Aquí ves quién es, para qué se usa y qué datos recibe. Los permisos viven solo en memoria: al cerrar o recargar Vigía se olvidan.'}</p>
+      <h5 class="pc-h5">Consultas con datos del análisis</h5>${queries}
+      <h5 class="pc-h5">Descarga de componentes <span class="only-avanzado">(sin enviar tus datos)</span></h5>${libs}
+      <p class="hint" style="margin-top:10px;">Los <b style="color:var(--text);">enlaces manuales</b> (VirusTotal, urlscan.io, AbuseIPDB, Shodan, Whois, Google…) se abren en otra pestaña solo cuando los pulsas. El enlace lleva únicamente el dominio, la IP, el hash del archivo o el número de teléfono analizados, y el sitio de destino lo recibe al abrirlo; Vigía no los bloquea.</p>
+    </div>
+    <div class="pc-section">
+      <h4 class="pc-h">Registro de esta sesión</h4>
+      <p class="hint">Qué se ha enviado (o se ha intentado enviar) desde que abriste Vigía. Está solo en memoria y desaparece al recargar.</p>
+      ${logItems ? `<ul class="pc-log">${logItems}</ul>` : '<p class="hint"><i>Todavía no se ha enviado nada.</i></p>'}
+      ${_privExtLog.length ? '<button type="button" class="btn ghost" data-pc="clear-log" data-pc-focus="clear-log">Borrar el registro</button>' : ''}
+    </div>
+    <div class="pc-section">
+      <h4 class="pc-h">Cuánto tiempo se guarda el historial</h4>
+      <div class="row" style="gap:16px;align-items:flex-end;">
+        <label class="pc-field"><span>Borrar análisis con más de</span>
+          <select id="pc-retention" data-pc-focus="retention">${PRIV_RETENTION_OPTIONS.map(o => `<option value="${o[0]}"${o[0] === days ? ' selected' : ''}>${privEsc(o[1])}</option>`).join('')}</select></label>
+        <label class="pc-field"><span>Máximo de análisis guardados</span>
+          <select id="pc-histmax" data-pc-focus="histmax">${PRIV_HISTORY_MAX_OPTIONS.map(n => `<option value="${n}"${n === max ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
+      </div>
+      <p class="hint">Se aplica al guardar, al abrir Vigía y cada pocos minutos. Por defecto no hay límite de tiempo y se conservan hasta 300 análisis. De cada análisis solo se guarda un resumen (tipo, objeto abreviado y saneado, puntuación y fecha), nunca el contenido completo.</p>
+    </div>
+    <div class="pc-section">
+      <h4 class="pc-h">Borrar datos</h4>
+      <div class="row" style="gap:8px;">
+        <button type="button" class="btn ghost" data-pc="del-hour" data-pc-focus="del-hour">Historial de la última hora</button>
+        <button type="button" class="btn ghost" data-pc="del-day" data-pc-focus="del-day">Historial de las últimas 24 h</button>
+        <button type="button" class="btn ghost" data-pc="del-all" data-pc-focus="del-all">Todo el historial</button>
+      </div>
+      <div class="row" style="gap:8px;margin-top:10px;">
+        <button type="button" class="btn ghost" data-pc="free-temp" data-pc-focus="free-temp">Liberar datos temporales ahora</button>
+        <button type="button" class="btn ghost vg-danger" data-pc="wipe" data-pc-focus="wipe">Borrar todos los datos de Vigía…</button>
+      </div>
+      <p class="hint">Datos temporales ahora mismo: ${privPlural(tmp.reports, 'informe', 'informes')} en memoria, ${privPlural(tmp.mail, 'comprobación de correo', 'comprobaciones de correo')} y ${privPlural(tmp.urls, 'vista previa', 'vistas previas')} activas. Se liberan solos cuando dejan de estar en pantalla; «Liberar» también suelta las vistas previas. «Borrar todos los datos» elimina además tus ajustes y, si lo eliges, la copia sin conexión de la app.</p>
+    </div>
+    <div class="pc-section">
+      <h4 class="pc-h">Exportaciones anonimizadas</h4>
+      <p class="hint">Junto a cada botón «Exportar a PDF» hay un botón <b style="color:var(--text);">PDF anonimizado</b>. Oculta correos (conserva el dominio), teléfonos, IP, rutas y parámetros de direcciones, tarjetas, IBAN, documentos de identidad, códigos y tokens, y no incluye el nombre del archivo analizado. Funciona con reglas automáticas: <b style="color:var(--text);">no garantiza el anonimato</b>; revisa el PDF antes de compartirlo.</p>
+    </div>`;
+  const status = document.getElementById('pc-status');
+  if(status && statusText) status.textContent = statusText;
+  if(focusKey){ const el = root.querySelector('[data-pc-focus="' + focusKey.replace(/"/g, '') + '"]'); if(el) el.focus(); }
+  privUpdateChips();
+}
+
+async function privConfirm(title, bodyHtml, confirmLabel, extraChecks){
+  const r = await vgDialog({
+    title, bodyHtml, alert: true, checks: extraChecks || [],
+    buttons: [{ id:'cancel', label:'Cancelar', focus:true }, { id:'ok', label:confirmLabel, primary:true, danger:true }]
+  });
+  return r.act === 'ok' ? r : null;
+}
+
+async function privHandleDelete(kind){
+  const since = kind === 'del-hour' ? Date.now() - 3600000 : (kind === 'del-day' ? Date.now() - 86400000 : 0);
+  const n = since ? privCountHistorySince(since) : privReadHistory().length;
+  if(!n){ privStatus('No hay análisis guardados en ese tramo.'); return; }
+  const label = kind === 'del-hour' ? 'de la última hora' : (kind === 'del-day' ? 'de las últimas 24 horas' : 'guardados');
+  const ok = await privConfirm('¿Borrar historial?', `<p>Se borrarán ${privPlural(n, 'análisis', 'análisis')} ${label}. No se puede deshacer.</p>`, 'Borrar');
+  if(!ok){ privStatus('Cancelado: no se ha borrado nada.'); return; }
+  const removed = privDeleteHistory(since);
+  privRefreshHistoryViews();
+  privStatus('Borrado: ' + privPlural(removed, 'análisis', 'análisis') + '.');
+  privRenderCenter();
+}
+
+async function privHandleWipe(){
+  const ok = await privConfirm('¿Borrar todos los datos de Vigía?',
+    '<p>Se eliminarán de este dispositivo: el historial, tus ajustes (modo de resultado, tema, tamaño de texto, bloqueos de servicios…), los permisos de esta sesión, el registro de consultas y todos los informes y vistas previas en memoria. Los resultados que ahora ves en pantalla dejarán de poder exportarse. No se puede deshacer.</p>',
+    'Borrar todo', [{ id:'caches', label:'Eliminar también la copia sin conexión de la app (necesitarás conexión para volver a abrirla)', checked:false }]);
+  if(!ok){ privStatus('Cancelado: no se ha borrado nada.'); return; }
+  const res = await privWipeAll(!!ok.checks.caches);
+  privUpdateChips(); privRefreshHistoryViews(); privRenderCenter();
+  privStatus('Datos borrados.' + (res.cachesDeleted ? ' También se ha eliminado la copia sin conexión.' : '') + ' Algunos ajustes visuales se restablecerán al volver a abrir Vigía.');
+}
+
+async function privHandleRetention(selectEl){
+  const which = selectEl.id;
+  const newDays = which === 'pc-retention' ? parseInt(selectEl.value, 10) : getRetentionDays();
+  const newMax = which === 'pc-histmax' ? parseInt(selectEl.value, 10) : getHistoryMax();
+  const affected = privHistoryAffectedCount(newDays, newMax);
+  if(affected > 0){
+    const ok = await privConfirm('¿Aplicar este límite?', `<p>Con este límite se borrarán ahora ${privPlural(affected, 'análisis', 'análisis')} del historial. No se puede deshacer.</p>`, 'Aplicar y borrar');
+    if(!ok){ privRenderCenter(); privStatus('Cancelado: el límite no ha cambiado.'); return; }
+  }
+  if(which === 'pc-retention') privSet(PRIV_KEYS.retentionDays, String(newDays)); else privSet(PRIV_KEYS.historyMax, String(newMax));
+  purgeExpiredHistory(); privRefreshHistoryViews();
+  privStatus('Límite de historial actualizado' + (affected ? ' y ' + privPlural(affected, 'análisis borrado', 'análisis borrados') : '') + '.');
+  privRenderCenter();
+}
+
+function privInitCenter(){
+  const root = document.getElementById('privacy-center-root');
+  if(root){
+    root.addEventListener('click', e => {
+      const b = e.target.closest('[data-pc]'); if(!b) return;
+      const a = b.dataset.pc;
+      if(a === 'revoke'){ _privGrants.delete(b.dataset.id); privStatus('Permiso revocado.'); privRenderCenter(); }
+      else if(a === 'clear-log'){ _privExtLog.length = 0; privStatus('Registro borrado.'); privRenderCenter(); }
+      else if(a === 'free-temp'){ const n = privFreeTemporaryData({ revokeUrls: true }); privStatus(n ? 'Liberado: ' + privPlural(n, 'elemento temporal', 'elementos temporales') + '.' : 'No había datos temporales que liberar.'); privRenderCenter(); }
+      else if(a === 'del-hour' || a === 'del-day' || a === 'del-all') privHandleDelete(a);
+      else if(a === 'wipe') privHandleWipe();
+    });
+    root.addEventListener('change', e => {
+      const t = e.target;
+      if(t.classList && t.classList.contains('pc-block')){
+        setProviderBlocked(t.dataset.id, t.checked);
+        privStatus(t.checked ? 'Servicio bloqueado.' : 'Servicio desbloqueado: volverá a pedir permiso.');
+        privRenderCenter();
+      }else if(t.id === 'pc-retention' || t.id === 'pc-histmax') privHandleRetention(t);
+    });
+  }
+  const lo = document.getElementById('local-only-toggle');
+  if(lo){
+    lo.checked = isLocalOnlyMode();
+    lo.addEventListener('change', () => {
+      if(lo.checked){ privSet(PRIV_KEYS.localOnly, '1'); privRevokeAllGrants(); } else privRemove(PRIV_KEYS.localOnly);
+      privUpdateChips(); privRenderCenter();
+    });
+  }
+  const chip = document.getElementById('local-only-chip');
+  if(chip) chip.addEventListener('click', () => { if(typeof activateTab === 'function') activateTab('ajustes'); });
+  window.addEventListener('storage', () => { privUpdateChips(); privRenderCenter(); });
+  privUpdateChips(); privRenderCenter();
+
+  // Historial: caducidad al abrir, cada pocos minutos y al volver a la pestaña
+  if(purgeExpiredHistory()) privRefreshHistoryViews();
+  setInterval(() => { if(purgeExpiredHistory()) privRefreshHistoryViews(); privFreeTemporaryData(); }, 5 * 60000);
+  setInterval(() => { privFreeTemporaryData(); }, 60000);
+  document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible'){ if(purgeExpiredHistory()) privRefreshHistoryViews(); } else privFreeTemporaryData(); });
+  window.addEventListener('pagehide', () => { privFreeTemporaryData({ revokeUrls: true }); });
+
+  // Los campos donde se pega contenido sensible no deben acabar en autocompletado, ni en correctores ortográficos en la nube
+  document.querySelectorAll('textarea, input[type="text"], input[type="url"], input[type="search"], input[type="tel"], input:not([type])').forEach(el => {
+    if(el.closest('#contact-form') || el.closest('#privacy-center-root')) return;
+    el.setAttribute('autocomplete', 'off'); el.setAttribute('autocapitalize', 'off'); el.setAttribute('autocorrect', 'off'); el.setAttribute('spellcheck', 'false');
+  });
+}
+document.addEventListener('DOMContentLoaded', privInitCenter);
+</script>
+
+<script>
+/* =========================================================================
    VIGÍA — utilidades compartidas
    ========================================================================= */
 
@@ -3679,14 +4456,14 @@ function isPrivateMode(){
 function redactSecretsForHistory(text){
   return String(text == null ? '' : text).replace(/\b\d{4,8}\b/g, m => '•'.repeat(m.length));
 }
-function saveHistory(kind, subject, score, extra){
+function saveHistory(kind, subject, score, extra){ // v209: asunto saneado (sin tokens/tarjetas/IBAN), retención y máximo configurables
   // El aviso de instalación se basa en "¿ha completado ya un análisis?", no en si
   // se guarda o no en el historial — por eso se cuenta aquí, antes de mirar el modo privado.
   try{ maybeShowInstallBanner(); }catch(e){}
   if(isPrivateMode()) return null;
   try{
     const hist = JSON.parse(localStorage.getItem('vigia_history')||'[]');
-    const entry = {kind, subject: subject.slice(0,120), score, ts: Date.now()};
+    const entry = {kind, subject: sanitizeHistorySubject(kind, subject).slice(0,120), score, ts: Date.now()};
     if(extra && extra.hash) entry.hash = extra.hash;
     // "tags" son señales ligeras (dominio, marca imitada, editor sospechoso, trackers...)
     // extraídas de los propios hallazgos ya generados por cada motor — no se guarda el
@@ -3698,7 +4475,7 @@ function saveHistory(kind, subject, score, extra){
     // de Inteligencia del Dashboard tenga una muestra representativa donde
     // detectar patrones repetidos; la lista visible de "Últimos análisis" sigue
     // mostrando solo las más recientes.
-    localStorage.setItem('vigia_history', JSON.stringify(hist.slice(0,300)));
+    localStorage.setItem('vigia_history', JSON.stringify(pruneHistoryList(hist)));
     renderHistory();
     return entry.ts;
   }catch(e){ /* localStorage no disponible: se ignora silenciosamente */ return null; }
@@ -4277,6 +5054,7 @@ function pulseSignal(score){
 let jsPDFLoaded = false;
 async function ensureJsPDF(){
   if(jsPDFLoaded || (window.jspdf && window.jspdf.jsPDF)){ jsPDFLoaded = true; return; }
+  await requestExternalConsent('cdn_cdnjs', { preview: 'jsPDF 3.0.3 desde cdnjs.cloudflare.com' }); // v209
   await new Promise((resolve, reject)=>{
     const s = document.createElement('script');
     s.src = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/3.0.3/jspdf.umd.min.js';
@@ -4295,7 +5073,7 @@ function registerReport(uid, report){
   reportStore[uid] = Object.assign({ ts: Date.now() }, report);
 }
 function exportButtonHtml(uid){
-  return `<button class="btn ghost export-pdf-btn" data-uid="${uid}"><svg aria-hidden="true" style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;vertical-align:-2px;margin-right:5px;"><use href="#icon-download"></use></svg>Exportar a PDF</button>`;
+  return `<button class="btn ghost export-pdf-btn" data-uid="${uid}" data-anon="1" title="Oculta correos, teléfonos, IP, rutas y parámetros de direcciones, tarjetas, IBAN, documentos y tokens detectados; no garantiza el anonimato">PDF anonimizado</button> <button class="btn ghost export-pdf-btn" data-uid="${uid}"><svg aria-hidden="true" style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;vertical-align:-2px;margin-right:5px;"><use href="#icon-download"></use></svg>Exportar a PDF</button>`;
 }
 
 /* Hash SHA-256 compartido por los 4 analizadores de archivos (imágenes, documentos,
@@ -4435,6 +5213,13 @@ function writeReportSection(doc, ctx, report, marginX, contentW, pageH){
   ensureSpace(discLines.length*4.2 + 4);
   doc.text(discLines, marginX, ctx.y);
   ctx.y += discLines.length*4.2 + 10;
+  if(report.anonymized){ // v209: nota visible en el propio informe anonimizado
+    const anonLines = doc.splitTextToSize(pdfSafeText(PRIV_ANON_NOTE), contentW);
+    ensureSpace(anonLines.length*4.2 + 4);
+    doc.setFont('helvetica','bold'); doc.setTextColor(120,90,20);
+    doc.text(anonLines, marginX, ctx.y);
+    ctx.y += anonLines.length*4.2 + 10;
+  }
 }
 
 function finalizePdfPages(doc, pageW, pageH, marginX){
@@ -4461,7 +5246,7 @@ async function generatePdfReport(report){
   const ctx = { y: 20, freshPage: true };
   writeReportSection(doc, ctx, report, marginX, contentW, pageH);
   finalizePdfPages(doc, pageW, pageH, marginX);
-  doc.save(`vigia-${report.kind}-${safeFilenamePart(report.subject || report.kind)}.pdf`);
+  doc.save(report.anonymized ? `vigia-${report.kind}-anonimizado.pdf` : `vigia-${report.kind}-${safeFilenamePart(report.subject || report.kind)}.pdf`);
 }
 
 async function generateCombinedPdfReport(kind, reports){
@@ -4478,20 +5263,22 @@ async function generateCombinedPdfReport(kind, reports){
     writeReportSection(doc, ctx, report, marginX, contentW, pageH);
   });
   finalizePdfPages(doc, pageW, pageH, marginX);
-  doc.save(`vigia-${kind}-lote-${reports.length}-analisis.pdf`);
+  doc.save(reports.every(r => r.anonymized) ? `vigia-${kind}-lote-${reports.length}-anonimizado.pdf` : `vigia-${kind}-lote-${reports.length}-analisis.pdf`);
 }
 
 document.addEventListener('click', async (e)=>{
   const btn = e.target.closest('.export-pdf-btn');
   if(!btn) return;
-  const report = reportStore[btn.dataset.uid];
-  if(!report) return;
+  const stored = reportStore[btn.dataset.uid];
+  if(!stored) return;
+  const report = btn.dataset.anon === '1' ? privAnonymizeReport(stored) : stored; // v209: exportación anonimizada
   const original = btn.innerHTML;
   btn.disabled = true;
   btn.innerHTML = '<span class="spinner"></span> generando PDF…';
   try{
     await generatePdfReport(report);
   }catch(err){
+    if(isPrivacyBlockError(err)) alert(err.message + '.'); else
     alert('No se pudo generar el PDF: ' + (err.message || 'error desconocido'));
   } finally {
     btn.disabled = false;
@@ -4503,14 +5290,16 @@ document.addEventListener('click', async (e)=>{
   const btn = e.target.closest('.export-pdf-all-btn');
   if(!btn) return;
   const uids = (btn.dataset.uids||'').split(',').filter(Boolean);
-  const reports = uids.map(u=>reportStore[u]).filter(Boolean);
+  let reports = uids.map(u=>reportStore[u]).filter(Boolean);
   if(!reports.length) return;
+  if(btn.dataset.anon === '1') reports = reports.map(privAnonymizeReport); // v209
   const original = btn.innerHTML;
   btn.disabled = true;
   btn.innerHTML = '<span class="spinner"></span> generando PDF…';
   try{
     await generateCombinedPdfReport(btn.dataset.kind || 'lote', reports);
   }catch(err){
+    if(isPrivacyBlockError(err)) alert(err.message + '.'); else
     alert('No se pudo generar el PDF: ' + (err.message || 'error desconocido'));
   } finally {
     btn.disabled = false;
@@ -4666,7 +5455,7 @@ const FAQ = [
   { cat:'Vigía y funcionamiento', q:'¿Puedo instalar Vigía como si fuera una app?', a:'Sí, desde el menú de tu navegador ("Añadir a pantalla de inicio" o "Instalar app"). Todo el análisis ocurre en este único archivo HTML, sin servidor ni build — pero la instalación como PWA necesita además dos archivos auxiliares muy pequeños (el manifiesto y el Service Worker) junto a él. Por eso algunas funciones (como recibir contenido compartido desde otra app) solo funcionan completamente si alojas los tres archivos juntos en un servidor propio con HTTPS. El contenido compartido lo recibe el Service Worker de tu propio dispositivo y no se envía al servidor que aloja Vigía, siempre que ese Service Worker esté activo.' },
   { cat:'Vigía y funcionamiento', q:'¿Puedo desinstalar Vigía si ya no la quiero?', a:'Sí, exactamente igual que cualquier otra app instalada en tu dispositivo, desde el propio icono o los ajustes de aplicaciones. Desinstalarla quita el acceso directo y la ventana propia de la app, pero no garantiza que se borren tus datos: el historial de análisis, tus preferencias y la copia local de la interfaz pertenecen al sitio de Vigía dentro del navegador, y que se eliminen o no al desinstalar depende del navegador y del sistema (algunos preguntan si quieres borrar también los datos del sitio y otros no; en iOS, la app añadida a la pantalla de inicio puede tener su propio almacenamiento, separado del de Safari). Para borrar el historial usa «Borrar historial» en la pestaña Análisis (no elimina preferencias ni la copia local); para quitarlo todo, borra los datos del sitio desde los ajustes de tu navegador. Mientras no lo hagas, puedes seguir usando Vigía desde el navegador.' },
   { cat:'Vigía y funcionamiento', q:'¿Vigía puede eliminar un virus o limpiar mi dispositivo?', a:'No. Vigía solo analiza e informa; no puede desinfectar, poner en cuarentena ni eliminar nada de tu dispositivo. Para eso necesitas un antivirus real.' },
-  { cat:'Privacidad y seguridad', q:'¿Mis datos se guardan en algún servidor?', a:'No. Todo el análisis ocurre en tu propio navegador: cuando pegas o subes algo, Vigía nunca lo envía a ningún servidor propio, ni siquiera para analizarlo. El historial de tus análisis se guarda únicamente en este navegador (localStorage), en tu propio dispositivo. Puedes borrarlo cuando quieras desde la pestaña Análisis, o activar ahí mismo el "modo privado" para que los análisis dejen de guardarse desde ese momento. La única excepción son las comprobaciones opcionales que pulsas tú mismo (como resolver un enlace acortado o consultar un dominio), que sí consultan a un servicio externo — Vigía siempre te lo indica antes.' },
+  { cat:'Privacidad y seguridad', q:'¿Mis datos se guardan en algún servidor?', a:'No. Todo el análisis ocurre en tu propio navegador: cuando pegas o subes algo, Vigía nunca lo envía a ningún servidor propio, ni siquiera para analizarlo. El historial de tus análisis se guarda únicamente en este navegador (localStorage), en tu propio dispositivo. Puedes borrarlo cuando quieras desde la pestaña Análisis, o activar en Ajustes → Privacidad «No guardar historial» para que los análisis dejen de guardarse desde ese momento (y configurar cuánto tiempo se conservan). Allí mismo está el Centro de privacidad: ves a qué servicios puede llamar Vigía, qué datos recibe cada uno y puedes bloquearlos, o activar el «Modo exclusivamente local» para que no haga ninguna consulta externa. La única excepción son las comprobaciones opcionales que pulsas tú mismo (como resolver un enlace acortado o consultar un dominio), que sí consultan a un servicio externo — Vigía siempre te lo indica antes.' },
   { cat:'Privacidad y seguridad', q:'¿Vigía necesita acceder a mis fotos, contactos o archivos?', a:'No pide acceso automático a nada de eso. Todos los archivos que analizas los eliges tú mismo cada vez, mediante el propio selector de archivos de tu sistema operativo — Vigía no tiene ni pide permiso para leer tu galería completa, tus contactos ni tu almacenamiento en general, solo ve el archivo puntual que tú decides subirle. El único permiso real de dispositivo que puede llegar a pedirte el navegador es el de la cámara, y solo si eliges usar el escaneo de código QR en vivo; siempre verás antes el aviso de permiso estándar de tu propio navegador, y puedes negarlo y subir la imagen del QR en su lugar sin perder esa función.' },
   { cat:'Privacidad y seguridad', q:'¿Vigía puede infectar mi dispositivo con lo que analizo?', a:'No debería, y así está diseñada a propósito: Vigía nunca ejecuta ni abre los archivos que le subes, solo lee su estructura para analizarla (por ejemplo, extrae metadatos o cabeceras, nunca los ejecuta ni los interpreta como un programa). Al ser una página web, se ejecuta además dentro del entorno aislado de tu navegador, con las mismas protecciones que cualquier otra web. Aun así, es buena práctica mantener siempre actualizado tu navegador y tu sistema operativo, como con cualquier otro programa.' },
   { cat:'Interpretación', q:'Un análisis me ha dado "sin señales relevantes", ¿significa que es 100% seguro?', a:'No. Significa que no se ha detectado ninguno de los patrones que Vigía sabe reconocer, pero ningún analizador automático puede garantizar seguridad absoluta. Sigue aplicando el sentido común.' },
@@ -5374,7 +6163,7 @@ async function dnsAdvQuery(name, type, o){
   o = o || {}; const q = `https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(name)}&type=${type}&do=1${o.cd ? '&cd=1' : ''}`; const entry = { host:DNS_ADV.resolver, name, type, cd:!!o.cd, purpose:o.purpose || '', ok:false, status:null };
   if(o.log) o.log.push(entry); const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), DNS_ADV.timeoutMs);
   try{ const j = validateDohResponse(await fetchExternalJson(q, { headers:{ accept:'application/dns-json' }, signal:ctl.signal, timeoutMs: DNS_ADV.timeoutMs })); entry.ok = true; entry.status = j.Status; return j; }
-  catch(e){ entry.error = String(e && e.message || e).slice(0, 60); return null; } finally { clearTimeout(tm); }
+  catch(e){ if(isPrivacyBlockError(e)) throw e; entry.error = String(e && e.message || e).slice(0, 60); return null; } finally { clearTimeout(tm); }
 }
 async function runDnsAdvanced(domain, opts){
   opts = opts || {}; const log = []; const F = []; const d = String(domain).toLowerCase().replace(/\.$/, '');
@@ -5437,6 +6226,7 @@ async function fetchExternalText(url, opts){
   opts = opts || {};
   let u; try{ u = new URL(url); }catch(_){ throw extError('invalid_url', 'URL de consulta no válida'); }
   if(u.protocol !== 'https:') throw extError('insecure_protocol', 'Solo se permiten consultas HTTPS');
+  await guardExternalRequest(u.href, opts); // v209: Centro de privacidad — proveedor del registro + consentimiento (o error con extCode)
   const max = opts.maxBytes || EXT_LIMITS.maxBytes;
   const ctl = new AbortController(); let timedOut = false;
   const timer = setTimeout(() => { timedOut = true; ctl.abort(); }, opts.timeoutMs || EXT_LIMITS.timeoutMs);
@@ -5782,6 +6572,7 @@ async function checkDnsblLists(host){
       }
       return Object.assign(base, v);
     }catch(err){
+      if(isPrivacyBlockError(err)) throw err; // v209: sin permiso / bloqueado / modo local ≠ lista caída
       return Object.assign(base, { state:'error', codes:[], reason: (err && err.message) || 'error de red' });
     }
   }));
@@ -5835,14 +6626,14 @@ document.addEventListener('click', async (e)=>{
   btn.innerHTML = '<span class="spinner"></span> consultando crt.sh…';
   try{
     const [rawWild, rawExact] = await Promise.all([
-      lookupCrtSh('%.'+domain).catch(()=>[]),
-      lookupCrtSh(domain).catch(()=>[]),
+      lookupCrtSh('%.'+domain).catch(extSwallow([])),
+      lookupCrtSh(domain).catch(extSwallow([])),
     ]);
     const certs = parseCrtShEntries([...(rawWild||[]), ...(rawExact||[])]);
     const { findings } = analyzeCtProfile(domain, certs);
     box.innerHTML = renderFindings(findings, 'url');
   }catch(err){
-    box.innerHTML = renderFindings([{sev:'low', id:'ct.query_unavailable', confidence:1, evidence:{errorMessage:err.message||null}, title:'Consulta externa no disponible: Certificate Transparency', desc:`No es una señal sobre el dominio: crt.sh no ha respondido aquí (${err.message||'error de red'}). Puedes comprobarlo manualmente con el enlace de más abajo.`}], 'url');
+    box.innerHTML = renderFindings([{sev:'low', id:'ct.query_unavailable', confidence:1, evidence:{errorMessage:err.message||null}, title:'Consulta externa no disponible: Certificate Transparency', desc:isPrivacyBlockError(err) ? ('No se ha enviado ninguna consulta (' + err.message + '). Esto no es una señal sobre el dominio.') : `No es una señal sobre el dominio: crt.sh no ha respondido aquí (${err.message||'error de red'}). Puedes comprobarlo manualmente con el enlace de más abajo.`}], 'url');
   }
   btn.disabled = false;
   btn.textContent = originalText;
@@ -5862,7 +6653,7 @@ document.addEventListener('click', async (e)=>{
     const siblings = await findBrandSiblingDomains(brand, domain, controller.signal);
     box.innerHTML = renderFindings(analyzeSiblingDomains(brand, siblings), 'url');
   }catch(err){
-    box.innerHTML = renderFindings([{sev:'low', id:'ct.siblings_query_unavailable', confidence:1, evidence:{errorMessage:err.message||null}, title:'Consulta externa no disponible: búsqueda de dominios similares', desc:`crt.sh no ha respondido a tiempo aquí (${err.name==='AbortError'?'tardó demasiado':(err.message||'error de red')}). Puedes intentarlo de nuevo, o buscar manualmente en crt.sh.`}], 'url');
+    box.innerHTML = renderFindings([{sev:'low', id:'ct.siblings_query_unavailable', confidence:1, evidence:{errorMessage:err.message||null}, title:'Consulta externa no disponible: búsqueda de dominios similares', desc:isPrivacyBlockError(err) ? ('No se ha enviado ninguna consulta (' + err.message + '). Esto no es una señal sobre el dominio.') : `crt.sh no ha respondido a tiempo aquí (${err.name==='AbortError'?'tardó demasiado':(err.message||'error de red')}). Puedes intentarlo de nuevo, o buscar manualmente en crt.sh.`}], 'url');
   }finally{
     clearTimeout(timeoutId);
   }
@@ -5878,14 +6669,15 @@ document.addEventListener('click', async (e)=>{
   btn.disabled = true;
   btn.innerHTML = '<span class="spinner"></span> consultando listas de reputación y urlscan.io…';
   try{
+    await requestExternalConsent(['cloudflare_doh', 'urlscan'], { preview: 'Dominio «' + host + '»: listas DNSBL (vía Cloudflare DoH) y búsqueda en urlscan.io' }); // v209: un solo diálogo
     const [dnsblResults, urlscanData] = await Promise.all([
-      checkDnsblLists(host).catch(()=>[]),
-      lookupUrlscanHistory(host).catch(()=>null),
+      checkDnsblLists(host).catch(extSwallow([])),
+      lookupUrlscanHistory(host).catch(extSwallow(null)),
     ]);
     const findings = analyzeReputationEvidence(dnsblResults, urlscanData);
     box.innerHTML = `<p class="hint" style="margin-bottom:8px;"><b style="color:var(--text);">Evidencia externa</b> — esto es lo que dicen terceros ajenos a Vigía. No se mezcla con el veredicto ni con la puntuación calculados arriba, que se basan solo en el análisis de patrones local.</p>${renderFindings(findings, 'url')}`;
   }catch(err){
-    box.innerHTML = renderFindings([{sev:'low', id:'reputation.query_unavailable', confidence:1, evidence:{errorMessage:err.message||null}, title:'Consulta externa no disponible: reputación', desc:`No se ha podido completar la consulta (${err.message||'error de red'}). Puedes comprobarlo manualmente con los enlaces de más abajo.`}], 'url');
+    box.innerHTML = renderFindings([{sev:'low', id:'reputation.query_unavailable', confidence:1, evidence:{errorMessage:err.message||null}, title:'Consulta externa no disponible: reputación', desc:isPrivacyBlockError(err) ? ('No se ha enviado ninguna consulta (' + err.message + '). Esto no es una señal sobre el dominio.') : `No se ha podido completar la consulta (${err.message||'error de red'}). Puedes comprobarlo manualmente con los enlaces de más abajo.`}], 'url');
   }
   btn.disabled = false;
   btn.textContent = originalText;
@@ -5910,24 +6702,25 @@ document.addEventListener('click', async (e)=>{
   btn.disabled = true;
   btn.innerHTML = '<span class="spinner"></span> consultando DNS y RDAP…';
   const findings = [];
-  let nxdomain = false, notRegistered = false;
+  let nxdomain = false, notRegistered = false, privacyStop = false;
   try{
+    await requestExternalConsent(['cloudflare_doh', 'rdap', 'ipapi'], { preview: 'Dominio «' + domain + '»: registros DNS (Cloudflare), WHOIS/RDAP y, si resuelve, organización de su primera IP (ipapi.co)' }); // v209: un solo diálogo
     // Auditoría del experto (URL, punto E): "perfil DNS" más rico — antes solo A/NS/TXT. Se añaden
     // AAAA, CNAME, MX, SOA, CAA, DS/DNSKEY (DNSSEC) y una consulta TXT específica a _dmarc.<dominio>
     // (el registro DMARC vive en un nombre distinto al dominio, nunca aparece en el TXT del apex).
     // Todo en un único lote de peticiones paralelas, detrás del mismo botón opt-in de siempre.
     const [aRes, nsRes, txtRes, aaaaRes, cnameRes, mxRes, soaRes, caaRes, dsRes, dnskeyRes, dmarcRes] = await Promise.all([
-      lookupDnsRecordType(domain,'A').catch(()=>null),
-      lookupDnsRecordType(domain,'NS').catch(()=>null),
-      lookupDnsRecordType(domain,'TXT').catch(()=>null),
-      lookupDnsRecordType(domain,'AAAA').catch(()=>null),
-      lookupDnsRecordType(domain,'CNAME').catch(()=>null),
-      lookupDnsRecordType(domain,'MX').catch(()=>null),
-      lookupDnsRecordType(domain,'SOA').catch(()=>null),
-      lookupDnsRecordType(domain,'CAA').catch(()=>null),
-      lookupDnsRecordType(domain,'DS').catch(()=>null),
-      lookupDnsRecordType(domain,'DNSKEY').catch(()=>null),
-      lookupDnsRecordType('_dmarc.'+domain,'TXT').catch(()=>null),
+      lookupDnsRecordType(domain,'A').catch(extSwallow(null)),
+      lookupDnsRecordType(domain,'NS').catch(extSwallow(null)),
+      lookupDnsRecordType(domain,'TXT').catch(extSwallow(null)),
+      lookupDnsRecordType(domain,'AAAA').catch(extSwallow(null)),
+      lookupDnsRecordType(domain,'CNAME').catch(extSwallow(null)),
+      lookupDnsRecordType(domain,'MX').catch(extSwallow(null)),
+      lookupDnsRecordType(domain,'SOA').catch(extSwallow(null)),
+      lookupDnsRecordType(domain,'CAA').catch(extSwallow(null)),
+      lookupDnsRecordType(domain,'DS').catch(extSwallow(null)),
+      lookupDnsRecordType(domain,'DNSKEY').catch(extSwallow(null)),
+      lookupDnsRecordType('_dmarc.'+domain,'TXT').catch(extSwallow(null)),
     ]);
     // Status es el código de respuesta DNS estándar (RFC 1035): 0 = NOERROR, 3 = NXDOMAIN
     // ("este nombre no existe", la respuesta más inequívoca posible). Antes solo se miraba si
@@ -6022,9 +6815,10 @@ document.addEventListener('click', async (e)=>{
       }
     }
   }catch(err){
-    findings.push({sev:'low', dim:'authenticity', id:'dns.query_unavailable', confidence:1, evidence:{errorMessage:err.message||null}, title:'Consulta externa no disponible: registros DNS', desc:`No es una señal sobre el dominio: es que el servicio DNS público consultado no ha respondido aquí (${err.message||'error de red'}). El análisis de patrones de la URL, más arriba, no depende de esto y sigue siendo válido.`});
+    if(isPrivacyBlockError(err)) privacyStop = true; // v209: sin permiso / bloqueado / modo local → tampoco se intenta RDAP
+    findings.push({sev:'low', dim:'authenticity', id:'dns.query_unavailable', confidence:1, evidence:{errorMessage:err.message||null}, title:'Consulta externa no disponible: registros DNS', desc:isPrivacyBlockError(err) ? ('No se ha enviado ninguna consulta (' + err.message + '). Esto no es una señal sobre el dominio.') : `No es una señal sobre el dominio: es que el servicio DNS público consultado no ha respondido aquí (${err.message||'error de red'}). El análisis de patrones de la URL, más arriba, no depende de esto y sigue siendo válido.`});
   }
-  try{
+  if(!privacyStop) try{
     const data = await lookupRdap(domain);
     const rdap = parseRdapResponse(data);
     if(rdap.registrationDate){
@@ -6047,7 +6841,7 @@ document.addEventListener('click', async (e)=>{
     if(notRegistered){
       findings.push({sev:'high', dim:'authenticity', id:'dns.rdap_not_registered', confidence:1, evidence:{domain}, title:'Este dominio no aparece registrado (RDAP)', desc:`La base pública de dominios no tiene ningún registro para "${domain}". Es una respuesta clara, no un fallo de conexión: este dominio no está actualmente registrado por nadie.`});
     } else {
-      findings.push({sev:'low', dim:'authenticity', id:'dns.rdap_unavailable', confidence:1, evidence:{errorMessage:err.message||null}, title:'Consulta externa no disponible: RDAP (WHOIS)', desc:`No es una señal sobre el dominio: el registro puede no exponer RDAP públicamente, o el servicio no ha respondido aquí (${err.message||'error'}). El análisis de patrones de la URL, más arriba, no depende de esto y sigue siendo válido.`});
+      findings.push({sev:'low', dim:'authenticity', id:'dns.rdap_unavailable', confidence:1, evidence:{errorMessage:err.message||null}, title:'Consulta externa no disponible: RDAP (WHOIS)', desc:isPrivacyBlockError(err) ? ('No se ha enviado ninguna consulta (' + err.message + '). Esto no es una señal sobre el dominio.') : `No es una señal sobre el dominio: el registro puede no exponer RDAP públicamente, o el servicio no ha respondido aquí (${err.message||'error'}). El análisis de patrones de la URL, más arriba, no depende de esto y sigue siendo válido.`});
     }
   }
   box.innerHTML = renderFindings(findings, 'url');
@@ -6825,10 +7619,11 @@ document.getElementById('url-analyze-btn').addEventListener('click', ()=>{
   const results = lines.map(l=>analyzeSingleUrl(l));
   out.innerHTML = (batchNotes.length ? `<p class="hint" role="status">⚠ ${batchNotes.map(escapeHtml).join(' ')}</p>` : '') + results.map(renderUrlResult).join('');
   document.getElementById('url-count-hint').textContent = `${lines.length} URL(s) analizada(s)`;
-  const uids = [...out.querySelectorAll('.export-pdf-btn[data-uid]')].map(b=>b.dataset.uid);
+  const uids = [...new Set([...out.querySelectorAll('.export-pdf-btn[data-uid]')].map(b=>b.dataset.uid))]; // v209: hay dos botones por informe
   if(uids.length > 1){
     out.insertAdjacentHTML('afterbegin', `<div class="row mt" style="margin-bottom:14px;">
       <button class="btn ghost export-pdf-all-btn" data-kind="url" data-uids="${uids.join(',')}"><svg aria-hidden="true" style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;vertical-align:-2px;margin-right:5px;"><use href="#icon-download"></use></svg>Exportar las ${uids.length} URLs en un solo PDF</button>
+      <button class="btn ghost export-pdf-all-btn" data-anon="1" data-kind="url" data-uids="${uids.join(',')}" title="Oculta correos, teléfonos, IP, rutas y parámetros de direcciones, tarjetas, IBAN, documentos y tokens detectados; no garantiza el anonimato">PDF anonimizado (todas)</button>
     </div>`);
   }
   // Se colorea el ECG con la señal más grave del lote, no la última pegada
@@ -6848,13 +7643,18 @@ document.getElementById('url-clear-btn').addEventListener('click', ()=>{
    los enlaces que aparecen dentro de los módulos de correo y SMS.
    --------------------------------------------------------------------- */
 async function resolveRedirectChain(url){
+  // v209: la dirección sale SIN usuario:contraseña@, SIN fragmento y con los valores sensibles de la query sustituidos.
+  const red = privRedactUrl(url);
   const data = await fetchExternalJson('https://www.redirectcheck.org/api/check', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ url, followMetaRefresh: true, maxHops: 20 }),
-    timeoutMs: 30000, maxBytes: 512 * 1024
+    body: JSON.stringify({ url: red.url, followMetaRefresh: true, maxHops: 20 }),
+    timeoutMs: 30000, maxBytes: 512 * 1024,
+    consent: { preview: red.url, warnings: privRedactionWarnings(red.redactions) }
   });
-  return sanitizeRedirectCheck(data);
+  const out = sanitizeRedirectCheck(data);
+  out.privacyRedactions = red.redactions.map(r => ({ part: r.part, name: r.name }));
+  return out;
 }
 /* v208 — forma esperada de la respuesta de redirectcheck.org. Todo lo que luego se pinta (códigos, tipos, URL) llega ya
    con tipo comprobado: códigos HTTP enteros 100-599 (o null), tipo de salto limitado a [a-z_-], URLs como cadenas
@@ -6936,9 +7736,12 @@ document.addEventListener('click', async (e)=>{
   box.innerHTML = '';
   try{
     const data = await resolveRedirectChain(rawUrl);
-    box.innerHTML = renderChainHops(data);
+    box.innerHTML = renderChainHops(data) + ((data.privacyRedactions && data.privacyRedactions.length)
+      ? `<p class="hint mt">Antes de enviar el enlace se eliminaron ${data.privacyRedactions.length === 1 ? 'un valor sensible' : data.privacyRedactions.length + ' valores sensibles'} (${escapeHtml(data.privacyRedactions.map(r => r.name).join(', '))}); el resultado puede diferir del que verías con el enlace completo.</p>` : '');
   }catch(err){
-    box.innerHTML = `<p class="hint">No se pudo contactar con el servicio de trazado de redirecciones (${escapeHtml(err.message||'error de red')}). Comprueba tu conexión o inténtalo de nuevo en unos segundos — esto no afecta al análisis de patrones de la URL de más arriba, que ya ha terminado.</p>`;
+    box.innerHTML = isPrivacyBlockError(err)
+      ? `<p class="hint">${escapeHtml(err.message)}.</p>`
+      : `<p class="hint">No se pudo contactar con el servicio de trazado de redirecciones (${escapeHtml(err.message||'error de red')}). Comprueba tu conexión o inténtalo de nuevo en unos segundos — esto no afecta al análisis de patrones de la URL de más arriba, que ya ha terminado.</p>`;
   } finally {
     btn.disabled = false;
     btn.textContent = 'Ver dirección final y saltos ↴';
@@ -7294,7 +8097,7 @@ document.addEventListener('click', async (e)=>{
     const netTypeLine = netType.type==='unknown' ? '' : `<p class="hint" style="margin-top:6px;"><b style="color:var(--text);">Tipo de red: ${escapeHtml(netType.label)}</b>${netType.provider && netType.provider.toLowerCase()!==(geo.org||'').toLowerCase() ? ` (${escapeHtml(netType.provider)})` : ''} — clasificación heurística a partir del ASN/organización conocidos, no un dato oficial de ipapi.co. Una IP de un proveedor de nube/CDN grande no tiene el mismo significado por defecto que una de un VPS pequeño y desconocido: es habitual que ambas cosas alojen servicios totalmente legítimos, pero conviene interpretarlo junto con el resto de señales, no de forma aislada.</p>`;
     box.innerHTML = renderFinding({sev:'ok', title: parts || 'Datos de geolocalización obtenidos', desc:`Organización/ISP: ${geo.org || 'desconocida'}. ${geo.asn ? 'ASN: '+geo.asn+'. ' : ''}Esta información describe quién opera la IP, no si está comprometida. Sigue siendo necesario comprobar su reputación en las fuentes externas.`}) + netTypeLine;
   }catch(err){
-    box.innerHTML = `<p class="hint">No se pudo obtener geolocalización (${escapeHtml(err.message||'error de red')}). El servicio externo puede estar limitando peticiones o no reconocer esta IP.</p>`;
+    if(isPrivacyBlockError(err)) box.innerHTML = '<p class="hint">' + escapeHtml(err.message) + '.</p>'; else box.innerHTML = `<p class="hint">No se pudo obtener geolocalización (${escapeHtml(err.message||'error de red')}). El servicio externo puede estar limitando peticiones o no reconocer esta IP.</p>`;
   } finally {
     btn.disabled = false;
     btn.textContent = 'Consultar geolocalización / organización';
@@ -7346,7 +8149,12 @@ function extractWebrtcRaw(candidateLine){
   const m = candidateLine.match(/candidate:\S+ \d+ (?:udp|tcp) \d+ (\S+) \d+ typ (\w+)/i);
   return m ? { raw: m[1], type: m[2] } : null;
 }
-function gatherWebrtcCandidates(timeoutMs){
+async function gatherWebrtcCandidates(timeoutMs){
+  // v209: el servidor STUN de Google recibe una solicitud con tu IP: pasa por el Centro de privacidad (o lanza extCode)
+  await requestExternalConsent('webrtc_stun', { preview: 'Solicitud STUN (UDP 19302) a stun.l.google.com' });
+  return _gatherWebrtcCandidatesRaw(timeoutMs);
+}
+function _gatherWebrtcCandidatesRaw(timeoutMs){
   return new Promise((resolve)=>{
     const RTCPC = window.RTCPeerConnection || window.webkitRTCPeerConnection || window.mozRTCPeerConnection;
     if(!RTCPC){ resolve({ supported:false, candidates:[] }); return; }
@@ -7395,6 +8203,8 @@ document.getElementById('webrtc-leak-btn').addEventListener('click', async ()=>{
   btn.disabled = true;
   box.innerHTML = '<p class="hint"><span class="spinner"></span> recogiendo candidatos ICE y comprobando tu IP pública (unos segundos)…</p>';
   try{
+    // v209: un único diálogo para los dos servicios que usa esta comprobación (STUN + ipify)
+    await requestExternalConsent(['webrtc_stun', 'ipify'], { preview: 'Solicitud STUN a stun.l.google.com y petición a api.ipify.org (sin datos tuyos, salvo tu IP)' });
     const [webrtc, httpIpRes] = await Promise.all([
       gatherWebrtcCandidates(4000),
       fetchExternalJson('https://api.ipify.org?format=json', { maxBytes: 4096, timeoutMs: 10000 }).then(sanitizeIpifyResponse).catch(()=>null)
@@ -7450,7 +8260,9 @@ document.getElementById('webrtc-leak-btn').addEventListener('click', async ()=>{
     </div>`;
     pulseSignal(score);
   }catch(err){
-    box.innerHTML = `<p class="hint">No se pudo completar la comprobación (${escapeHtml(err.message||'error desconocido')}).</p>`;
+    box.innerHTML = isPrivacyBlockError(err)
+      ? `<p class="hint">${escapeHtml(err.message)}.</p>`
+      : `<p class="hint">No se pudo completar la comprobación (${escapeHtml(err.message||'error desconocido')}).</p>`;
   } finally {
     btn.disabled = false;
   }
@@ -8375,7 +9187,7 @@ document.addEventListener('click', async (e)=>{
       const ctx = emailAuthCache[uid];
       if(authFail.length && ctx && ctx.historyTs) augmentHistoryEntry(ctx.historyTs, {authFail});
     }catch(err){
-      box.innerHTML = `<p class="hint">No se pudo completar la verificación (${escapeHtml(err.message||'error de red')}). No es una señal sobre el correo: el servicio DNS consultado no ha respondido aquí. El análisis del cuerpo y remitente de más arriba no depende de esto y sigue siendo válido.</p>`;
+      if(isPrivacyBlockError(err)) box.innerHTML = '<p class="hint">' + escapeHtml(err.message) + '.</p>'; else box.innerHTML = `<p class="hint">No se pudo completar la verificación (${escapeHtml(err.message||'error de red')}). No es una señal sobre el correo: el servicio DNS consultado no ha respondido aquí. El análisis del cuerpo y remitente de más arriba no depende de esto y sigue siendo válido.</p>`;
     } finally {
       btn.disabled = false;
       btn.textContent = 'Verificar autenticidad del remitente';
@@ -8393,7 +9205,7 @@ document.addEventListener('click', async (e)=>{
       const parts = [geo.city, geo.region, geo.country_name].filter(Boolean).join(', ');
       box.innerHTML = `${escapeHtml(parts || 'ubicación desconocida')}${geo.org?' · '+escapeHtml(geo.org):''}${escapeHtml(networkTypeSuffix(geo.asn, geo.org))}`;
     }catch(err){
-      box.innerHTML = `No se pudo geolocalizar (${escapeHtml(err.message||'error')})`;
+      if(isPrivacyBlockError(err)) box.innerHTML = '<p class="hint">' + escapeHtml(err.message) + '.</p>'; else box.innerHTML = `No se pudo geolocalizar (${escapeHtml(err.message||'error')})`;
     } finally {
       hopBtn.disabled = false;
       hopBtn.style.display = 'none';
@@ -9809,6 +10621,7 @@ const OCR_TIMEOUT_MS = 60000;
 let tesseractLoaded = false;
 async function ensureTesseract(){
   if(tesseractLoaded) return;
+  await requestExternalConsent(['cdn_cdnjs', 'cdn_jsdelivr'], { preview: 'Tesseract.js 5.0.4 (cdnjs) y su worker, núcleo WebAssembly y datos de idioma (jsDelivr)' }); // v209
   await new Promise((resolve, reject)=>{
     const s = document.createElement('script');
     s.src = 'https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/5.0.4/tesseract.min.js';
@@ -9877,12 +10690,8 @@ function preprocessOcrImage(bitmap){
 
 let currentShotObjectUrl = null;
 function setShotPreview(file){
-  if(currentShotObjectUrl){ try{ URL.revokeObjectURL(currentShotObjectUrl); }catch(_){} currentShotObjectUrl = null; }
   const img = document.getElementById('shot-preview');
-  if(!file){ img.style.display = 'none'; img.removeAttribute('src'); return; }
-  currentShotObjectUrl = URL.createObjectURL(file);
-  img.src = currentShotObjectUrl;
-  img.style.display = 'block';
+  previewFromFile(img, file); // v209: misma gestión de la URL blob: que la vista previa del QR
 }
 document.getElementById('shot-file').addEventListener('change', (e)=>{
   setShotPreview(e.target.files[0] || null);
@@ -10188,6 +10997,7 @@ document.getElementById('app-clear-btn').addEventListener('click', ()=>{
 let jsZipLoaded = false;
 async function ensureJSZip(){
   if(jsZipLoaded || window.JSZip) { jsZipLoaded = true; return; }
+  await requestExternalConsent('cdn_cdnjs', { preview: 'JSZip 3.10.1 desde cdnjs.cloudflare.com' }); // v209
   await new Promise((resolve, reject)=>{
     const s = document.createElement('script');
     s.src = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';
@@ -13460,7 +14270,7 @@ document.getElementById('store-analyze-btn').addEventListener('click', async ()=
     pulseSignal();
   }catch(err){
     status.textContent = '';
-    out.innerHTML = `<p class="hint">No se pudo completar la búsqueda (${escapeHtml(err.message||'error de red')}). El servicio de consulta pública puede estar limitando peticiones temporalmente. Inténtalo de nuevo en un momento.</p>`;
+    if(isPrivacyBlockError(err)) out.innerHTML = '<p class="hint">' + escapeHtml(err.message) + '.</p>'; else out.innerHTML = `<p class="hint">No se pudo completar la búsqueda (${escapeHtml(err.message||'error de red')}). El servicio de consulta pública puede estar limitando peticiones temporalmente. Inténtalo de nuevo en un momento.</p>`;
   }
 });
 document.getElementById('store-clear-btn').addEventListener('click', ()=>{
@@ -13810,7 +14620,7 @@ document.addEventListener('click', async (e)=>{
       if(geo.country_name) countryTally[geo.country_name] = (countryTally[geo.country_name]||0)+1;
       if(box) box.textContent = `📍 ${parts || 'ubicación desconocida'}${geo.org?` · ${geo.org}`:''}${geo.asn?` · ASN ${geo.asn}`:''}${networkTypeSuffix(geo.asn, geo.org)}`;
     }catch(err){
-      if(box) box.textContent = `No se pudo resolver (${err.message||'error de red'}).`;
+      if(box && isPrivacyBlockError(err)) box.textContent = err.message + '.'; else if(box) box.textContent = `No se pudo resolver (${err.message||'error de red'}).`;
     }
     if(i<limit-1) await new Promise(res=>setTimeout(res, 300));
   }
@@ -14270,7 +15080,7 @@ document.addEventListener('click', async (e)=>{
     const country = data.country && data.country.name ? data.country.name : 'desconocido';
     box.innerHTML = renderFinding({sev:'ok', title:`Emisor: ${bankName}`, desc:`Red: ${scheme}. Tipo: ${data.type||'desconocido'}. País de emisión: ${country}. Esto identifica de qué entidad es la tarjeta mencionada. No confirma si el SMS es legítimo ni si la tarjeta está comprometida.`});
   }catch(err){
-    box.innerHTML = `<p class="hint">No se pudo consultar el BIN (${escapeHtml(err.message||'error de red')}). El servicio externo puede estar limitando peticiones (5/hora) o no reconocer este BIN — esto no afecta al análisis del SMS de más arriba, que ya ha terminado.</p>`;
+    if(isPrivacyBlockError(err)) box.innerHTML = '<p class="hint">' + escapeHtml(err.message) + '.</p>'; else box.innerHTML = `<p class="hint">No se pudo consultar el BIN (${escapeHtml(err.message||'error de red')}). El servicio externo puede estar limitando peticiones (5/hora) o no reconocer este BIN — esto no afecta al análisis del SMS de más arriba, que ya ha terminado.</p>`;
   } finally {
     btn.disabled = false;
     btn.textContent = 'Consultar BIN en binlist.net';
@@ -16820,6 +17630,7 @@ document.getElementById('doc-clear-btn').addEventListener('click', ()=>{
 let jsQRLoaded = false;
 async function ensureJsQR(){
   if(jsQRLoaded || window.jsQR){ jsQRLoaded = true; return; }
+  await requestExternalConsent('cdn_jsdelivr', { preview: 'jsQR 1.4.0 desde cdn.jsdelivr.net' }); // v209
   await new Promise((resolve, reject)=>{
     const s = document.createElement('script');
     s.src = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js';
@@ -16834,9 +17645,10 @@ async function ensureJsQR(){
 function loadImageFromFile(file){
   return new Promise((resolve, reject)=>{
     const img = new Image();
-    img.onload = ()=>resolve(img);
-    img.onerror = ()=>reject(new Error('No se pudo cargar la imagen'));
-    img.src = URL.createObjectURL(file);
+    const blobUrl = trackObjectUrl(URL.createObjectURL(file)); // v209: se revoca en cuanto la imagen termina de cargar (o falla)
+    img.onload = ()=>{ releaseObjectUrl(blobUrl); resolve(img); };
+    img.onerror = ()=>{ releaseObjectUrl(blobUrl); reject(new Error('No se pudo cargar la imagen')); };
+    img.src = blobUrl;
   });
 }
 
@@ -17509,7 +18321,7 @@ document.getElementById('qr-analyze-btn').addEventListener('click', async ()=>{
   const sizeErr = validateFileSize(f, MAX_OCR_FILE_SIZE);
   if(sizeErr){ out.innerHTML = sizeErr; return; }
   const preview = document.getElementById('qr-preview');
-  preview.src = URL.createObjectURL(f); preview.style.display = 'block';
+  previewFromFile(preview, f); // v209: URL blob: revocada al cargar la vista previa, al sustituirla o al cerrar la página
   try{
     status.innerHTML = '<span class="spinner"></span> decodificando…';
     const code = await decodeQrFromFile(f);
@@ -19596,7 +20408,10 @@ async function analyzeArchiveFile(file){
    (javascript:, data:, file:, ftp:...) explicados en vez de «URL no válida»/analizados como web; «HTTPS válido» pasa a
    «usa el esquema https://» (el certificado TLS no se verifica); CSP: sin frame-ancestors (inútil en <meta>), con
    script-src-attr 'none', frame-src 'none', upgrade-insecure-requests y script anti-incrustación; ver comentarios en <head>. */
-const VIGIA_BUILD = 'v208'; // versión de esta compilación; el nombre de caché del Service Worker (vigia-shell-v208) debe coincidir
+/* v209 — Privacy Center: registro cerrado de servicios externos con consentimiento centralizado (proveedor, datos, finalidad), modo
+   exclusivamente local separado de «no guardar historial», redacción de URLs antes de enviarlas, retención y borrado del historial,
+   liberación de datos temporales (URLs blob:, informes, cachés de correo) y PDF anonimizado. Ver el bloque «v209» al inicio de los scripts. */
+const VIGIA_BUILD = 'v209'; // versión de esta compilación; el nombre de caché del Service Worker (vigia-shell-v209) debe coincidir
 try{ const vEl = document.getElementById('vigia-version'); if(vEl) vEl.textContent = 'Vigía ' + VIGIA_BUILD; }catch(_){ /* sin pie */ }
 const ARTIFACT_EXT_KINDS = Object.freeze({
   png:'image', jpg:'image', jpeg:'image', gif:'image', bmp:'image', webp:'image', svg:'image',
@@ -20400,6 +21215,14 @@ if(contactForm){
     status.innerHTML = '';
     let ok = false;
     try{
+      // v209: el formulario también pasa por el Centro de privacidad; se avisa si el mensaje parece llevar datos sensibles
+      const fd0 = new FormData(contactForm);
+      const txt = [...fd0.entries()].filter(e => typeof e[1] === 'string').map(e => e[1]).join('\n');
+      const sens = privDetectSensitiveText(txt);
+      await requestExternalConsent('formspree', {
+        preview: 'Campos: ' + [...fd0.keys()].join(', ') + ' (' + txt.length + ' caracteres en total)',
+        warnings: sens.length ? ['Tu mensaje parece contener ' + sens.join(', ') + '. Si es así, cancela y quítalo antes de enviar.'] : []
+      });
       const res = await fetch(CONTACT_FORM_ENDPOINT, {
         method: 'POST',
         headers: { 'Accept': 'application/json' },
