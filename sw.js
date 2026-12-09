@@ -1,10 +1,10 @@
-/* Service Worker de Vigía — v209 (Privacy Center; sin cambios de lógica respecto a v207/v208).
+/* Service Worker de Vigía — v210 (Risk & Evidence Engine; sin cambios de lógica respecto a v207/v208/v209).
 
    Sube este archivo a GitHub en la MISMA carpeta que el .html (index.html o
    vigia-analisis-amenazas.html), manifest.json y la carpeta icons/.
 
    IMPORTANTE al publicar una versión nueva del .html: sube también este archivo
-   con CACHE_VERSION incrementado (v209 -> v210 -> ...). El navegador solo
+   con CACHE_VERSION incrementado (v210 -> v211 -> ...). El navegador solo
    reinstala el Service Worker cuando sw.js cambia byte a byte; cambiar
    CACHE_VERSION es la forma de forzarlo y de que se purguen las cachés viejas.
 
@@ -20,7 +20,7 @@
      peticiones a otros orígenes, ni respuestas con Cache-Control: no-store.
    - Cada ámbito (scope) usa su propia caché; limpiar una no toca las de otras apps del
      mismo origen. */
-const CACHE_VERSION = 'vigia-shell-v209';
+const CACHE_VERSION = 'vigia-shell-v210';
 const CACHE_PREFIX  = 'vigia-shell-';
 
 const SCOPE_URL  = new URL(self.registration.scope);      // p. ej. https://host/vigia-pwa/

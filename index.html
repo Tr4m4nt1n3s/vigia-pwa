@@ -798,6 +798,18 @@ body.mode-avanzado .only-basico{display:none !important;}
 .verdict .ring .outline{stroke:none;}
 
 .dim-bars{display:flex;flex-direction:column;gap:10px;}
+/* v210 — Risk & Evidence Engine */
+.f-basis{display:inline-block;margin-left:8px;padding:1px 7px;border:1px solid var(--line);border-radius:999px;font-size:calc(10.5px * var(--fs-scale));font-weight:600;color:var(--text-dim);vertical-align:1px;white-space:nowrap;}
+.f-basis.f-limit{border-style:dashed;}
+.verdict-score-note{color:var(--text-dim);font-weight:400;}
+.assess-panel{margin-top:14px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--panel);}
+.assess-panel h3{margin:0 0 8px;font-family:var(--sans);font-size:calc(12.5px * var(--fs-scale));color:var(--text-dim);text-transform:uppercase;letter-spacing:.06em;}
+.assess-row{display:flex;gap:12px;justify-content:space-between;flex-wrap:wrap;padding:4px 0;border-bottom:1px solid var(--line);font-size:calc(13px * var(--fs-scale));}
+.assess-row>span:first-child{color:var(--text-dim);}
+.assess-lim{margin-top:8px;font-size:calc(13px * var(--fs-scale));}
+.assess-lim ul{margin:4px 0 0;padding-left:18px;}
+.assess-note{margin:8px 0 0;}
+.why-limits{margin:8px 0 0;}
 .dim-bar-head{display:flex;justify-content:space-between;font-family:var(--sans);font-size:calc(14px * var(--fs-scale));color:var(--text-dim);margin-bottom:4px;}
 .dim-bar-track{height:8px;border-radius:4px;background:var(--ring-track);overflow:hidden;}
 .dim-bar-fill{height:100%;border-radius:4px;transition:width .5s ease;}
@@ -1559,6 +1571,8 @@ footer .credits .license-line{letter-spacing:0.01em;}
       </div>
       <p class="hint mt">Se suman porque <b style="color:var(--text);">varias señales flojas juntas pueden ser tan preocupantes como una señal grave sola</b>. Por ejemplo: un dominio con extensión sospechosa (+16) que además usa muchos subdominios (+16) suma 32 puntos (riesgo medio), aunque ninguno de los dos factores por separado sea crítico.</p>
       <p class="hint mt">Con un matiz: <b style="color:var(--text);">un segundo hallazgo del mismo nivel de gravedad cuenta algo menos que el primero</b> (un 60%, luego un 36%, y así sucesivamente), en vez de sumarse siempre a peso completo. Dos hallazgos "críticos" no dan automáticamente el doble de puntos: muchas veces son la misma suplantación vista desde dos ángulos distintos (por ejemplo, un dominio que imita una marca y, además, una ruta que usa palabras como "acceso" junto a esa misma marca), así que sumarlos a peso completo exageraría el riesgo más de lo que la evidencia real justifica.</p>
+      <p class="hint mt"><b style="color:var(--text);">Qué NO es la puntuación:</b> no es una probabilidad. «45/100» no significa «45 % de probabilidad de estafa»; es una forma de ordenar cuántas señales se han encontrado y de qué gravedad. Y «0» tampoco significa «seguro».</p>
+      <p class="hint mt"><b style="color:var(--text);">Riesgo, cobertura y evidencia van por separado.</b> Si una parte del análisis no se pudo completar (una consulta que falló, un archivo demasiado grande, un formato que Vigía no lee), eso se cuenta como <b style="color:var(--text);">limitación</b>: no suma puntos de riesgo, pero impide dar un «sin señales» y el resultado pasa a «No es concluyente». En Modo Técnico verás de dónde procede cada hallazgo: <b style="color:var(--text);">heurística local</b> (reglas sobre lo que has pegado o subido), <b style="color:var(--text);">reputación</b> (listas de terceros) u <b style="color:var(--text);">observación externa</b> (datos medidos en la red, como DNS o certificados, solo con tu permiso).</p>
     </div>
 
     <div class="card" id="guia-habitos-block" role="tabpanel" aria-labelledby="guia-tab-habitos" style="display:none;">
@@ -3617,11 +3631,51 @@ const SEVERITY_DECAY = 0.6;
    apps, remitente + dominio en correo): ninguno resultó ser el MISMO hecho medido dos veces —
    son técnicas distintas que un atacante podría usar por separado, así que se dejan sin agrupar
    (evidencia independiente real, tal como pide el punto 4 del documento: no penalizarla). */
+/* ======================================================================================
+   v210 — Risk & Evidence Engine (VIGIA_ROADMAP.md)
+   Separa cuatro cosas que hasta v209 se mezclaban en una sola puntuación:
+     · RIESGO        → señales (hallazgos no «ok») que suman a la puntuación de Amenaza/Autenticidad/Privacidad.
+     · COBERTURA     → qué parte del análisis pudo realizarse (completa / parcial / sin datos).
+     · EVIDENCIA     → de dónde procede cada hallazgo: heurística local, reputación u observación externa.
+     · LIMITACIONES  → hallazgos cuyo único contenido es «no se pudo comprobar X»: NO suman riesgo.
+   Estado «indeterminado»: no hay señales pero tampoco cobertura completa → NO se presenta como «sin señales».
+   Las puntuaciones ordenan señales; NO son probabilidades de que algo sea fraudulento o seguro.
+   ====================================================================================== */
+const LIMITING_STATES = new Set(['unavailable','partial','error','exceeded','indeterminate','unsupported',
+  'verification_unavailable','skipped_due_to_recursion_limit','skipped_due_to_size_limit']);
+// Hallazgos que llevan un estado «limitante» pero NO son una limitación de cobertura: o son una propiedad inherente
+// (el remitente de un SMS nunca se autentica), o una anomalía que puede ser evasión (ciclos, cabeceras corruptas,
+// lectura tolerante, límites de SVG/entradas que pueden ser una bomba) y por tanto siguen contando como señal.
+const NOT_A_LIMITATION_IDS = new Set(['sms.sender_identity_status','dns.tls_scope','file.nested_archive_duplicate',
+  'file.artifact_duplicate_or_cycle','file.iso_anomalies','file.pe_rich_header_corrupt','file.gzip_tolerant_read',
+  'file.svg_structure_limit','file.archive_entry_limit']);
+function isLimitationFinding(f){
+  if(!f) return false;
+  if(f.role === 'limitation') return true;
+  if(f.role === 'signal') return false;
+  if(f.sev !== 'low' && f.sev !== 'ok') return false;   // una limitación con gravedad media/alta es, además, una señal
+  if(NOT_A_LIMITATION_IDS.has(f.id)) return false;
+  const st = f.evidence && f.evidence.state;
+  return !!st && LIMITING_STATES.has(st);
+}
+const EVIDENCE_BASIS_LABEL = { local_heuristic:'Heurística local', reputation:'Reputación', external_observation:'Observación externa' };
+// reputation = opinión/listado de un tercero (DNSBL, historial urlscan); external_observation = dato medido en la red
+// en este análisis (DNS, RDAP, CT, TLS, STUN, claves DKIM/registros SPF-DMARC); el resto es heurística local sobre lo pegado/subido.
+const EXTERNAL_OBSERVATION_ID_RE = /^(?:dns|ct|webrtc)\.|^ip\.rdap_|^email\.(?:spf_(?:published|missing)|dmarc_(?:published|missing|alignment)|dkim_(?:valid|invalid|expired|unverifiable|timestamp_future))/;
+function findingBasis(f){
+  if(f && EVIDENCE_BASIS_LABEL[f.basis]) return f.basis;
+  const id = (f && f.id) || '';
+  if(/^reputation\./.test(id)) return 'reputation';
+  if(EXTERNAL_OBSERVATION_ID_RE.test(id)) return 'external_observation';
+  return 'local_heuristic';
+}
+
 function collapseCorrelatedFindings(findings){
   const severityRank = { high:3, med:2, low:1 };
   const groups = new Map();
   findings.forEach((f, i)=>{
     if(f.sev==='ok') return;
+    if(isLimitationFinding(f)) return; // v210: «no se pudo comprobar X» es cobertura, no riesgo (ver assessFindings)
     const key = f.evidenceGroup || ('__independiente__'+i); // sin evidenceGroup = su propio grupo, sin cambios de comportamiento
     if(!groups.has(key)) groups.set(key, []);
     groups.get(key).push(f);
@@ -3739,9 +3793,65 @@ function computeDimensionScores(findings, moduleType){
     threatScore: computeScore(buckets.threat),
     authenticityScore: computeScore(buckets.authenticity),
     privacyScore: computePrivacyScore(buckets.privacy),
+    hasThreat: buckets.threat.length > 0,
     hasAuthenticity: buckets.authenticity.length > 0,
     hasPrivacy: buckets.privacy.length > 0,
   };
+}
+
+/* v210 — valoración completa de un análisis: riesgo, cobertura, evidencia y limitaciones por separado. */
+const ASSESS_MODULE_ALIAS = { apps:'app', 'email-remitente':'email', netlog:'app', webrtc:'ip', archivos:'documento' };
+function assessFindings(findings, moduleType){
+  const list = Array.isArray(findings) ? findings.filter(Boolean) : [];
+  const limitations = list.filter(isLimitationFinding);
+  const signals = list.filter(f => f.sev !== 'ok' && !isLimitationFinding(f));
+  const dims = computeDimensionScores(list, ASSESS_MODULE_ALIAS[moduleType] || moduleType);
+  const combined = computeScore(list);
+  const basis = { local_heuristic:0, reputation:0, external_observation:0 };
+  list.forEach(f => { if(!isLimitationFinding(f)) basis[findingBasis(f)]++; });
+  const coverageState = !list.length ? 'unavailable' : (limitations.length ? 'partial' : 'complete');
+  // Indeterminado: sin señales Y sin cobertura completa (o sin ningún dato). «Sin señales» exige haber podido mirar todo.
+  const status = signals.length ? 'signals' : ((!list.length || limitations.length) ? 'indeterminate' : 'no_signals');
+  let driver = null;
+  if(combined > 0){
+    const t = dims.threatScore, a = dims.authenticityScore, p = dims.privacyScore;
+    driver = (t === 0 && a === 0 && p > 0) ? 'privacy' : ((t === 0 && p === 0 && a > 0) ? 'authenticity' : 'threat');
+  }
+  return {
+    status, combined, dims, driver,
+    coverage: { state: coverageState, limitations: limitations.map(f => ({ id:f.id || null, title:f.title || '', state:(f.evidence && f.evidence.state) || null })) },
+    evidence: { signals: signals.length, checks_ok: list.filter(f => f.sev === 'ok' && !isLimitationFinding(f)).length, basis },
+  };
+}
+const INDETERMINATE_ACTIONS = [
+  'Que no hayamos encontrado señales no significa que sea seguro: una parte del análisis no se pudo completar.',
+  'Compruébalo por otro medio de confianza (la web o el teléfono oficiales que ya conoces) antes de continuar.',
+  'Si tienes dudas, no abras, instales ni respondas todavía.'
+];
+function renderAssessmentPanel(findings, moduleType){
+  const list = Array.isArray(findings) ? findings.filter(Boolean) : [];
+  if(!list.length) return '';
+  const a = assessFindings(list, moduleType);
+  const rows = [];
+  if(a.dims.hasThreat) rows.push('Amenaza <b>' + a.dims.threatScore + '</b>/100');
+  if(a.dims.hasAuthenticity) rows.push('Autenticidad <b>' + a.dims.authenticityScore + '</b>/100');
+  if(a.dims.hasPrivacy) rows.push('Privacidad <b>' + a.dims.privacyScore + '</b>/100');
+  const n = a.coverage.limitations.length;
+  const cov = a.coverage.state === 'complete' ? 'Completa en lo que Vigía comprueba'
+    : (a.coverage.state === 'partial' ? ('Parcial · ' + n + ' limitación' + (n === 1 ? '' : 'es')) : 'Sin datos');
+  const ev = Object.keys(EVIDENCE_BASIS_LABEL).map(k => EVIDENCE_BASIS_LABEL[k] + ' <b>' + a.evidence.basis[k] + '</b>').join(' · ');
+  const statusTxt = a.status === 'indeterminate' ? 'No concluyente (sin señales, pero sin cobertura completa)'
+    : (a.status === 'no_signals' ? 'Sin señales en lo que se ha comprobado' : (a.evidence.signals + ' señal' + (a.evidence.signals === 1 ? '' : 'es')));
+  const lims = a.coverage.limitations.slice(0, 8).map(l => '<li>' + escapeHtml(l.title) + '</li>').join('');
+  return '<div class="assess-panel only-avanzado">'
+    + '<h3>Cómo se ha valorado</h3>'
+    + '<div class="assess-row"><span>Riesgo</span><span>' + (rows.join(' · ') || 'sin señales de riesgo') + '</span></div>'
+    + '<div class="assess-row"><span>Resultado</span><span>' + statusTxt + '</span></div>'
+    + '<div class="assess-row"><span>Cobertura</span><span>' + cov + '</span></div>'
+    + '<div class="assess-row"><span>Origen de la evidencia</span><span>' + ev + '</span></div>'
+    + (lims ? '<div class="assess-lim"><b>Qué no se pudo comprobar</b> (no suma riesgo):<ul>' + lims + '</ul></div>' : '')
+    + '<p class="hint assess-note">Las puntuaciones ordenan señales; no son una probabilidad de que algo sea fraudulento ni de que sea seguro.</p>'
+    + '</div>';
 }
 
 function renderDimBar(name, score, fill){
@@ -4022,7 +4132,7 @@ const FINDING_ACTION_OVERRIDES = {
 };
 function renderActionChecklist(score, moduleType, findings){
   const rank = {high:0, med:1, low:2};
-  const concerning = (findings||[]).filter(f=>f.sev!=='ok').slice().sort((a,b)=>(rank[a.sev]??3)-(rank[b.sev]??3));
+  const concerning = (findings||[]).filter(f=>f.sev!=='ok' && !isLimitationFinding(f)).slice().sort((a,b)=>(rank[a.sev]??3)-(rank[b.sev]??3));
   const overrideHit = concerning.find(f=>FINDING_ACTION_OVERRIDES[f.id]);
   // v177 (punto 4.1 del documento "Correcciones UX/UI": "NO uses un check verde como
   // cabecera de 'Qué hacer ahora' en un resultado naranja/rojo: el check debe significar una
@@ -4034,7 +4144,11 @@ function renderActionChecklist(score, moduleType, findings){
   // emoji de severidad.
   const heading = 'Qué hacer ahora';
   let items;
-  if(overrideHit){
+  const _asm = (findings && findings.length) ? assessFindings(findings, moduleType) : null;
+  if(_asm && _asm.status === 'indeterminate'){
+    // v210: sin señales pero sin cobertura completa → nunca «no hace falta ninguna acción».
+    items = INDETERMINATE_ACTIONS.map(t => ({icon:'👉', text:t}));
+  } else if(overrideHit){
     // Acción concreta generada a partir de un hallazgo real (ver comentario arriba): el icono
     // va explícito en los datos, no inferido por regex — así no puede haber contradicción
     // entre icono y mensaje (punto 4 del documento).
@@ -4107,7 +4221,17 @@ const WHY_OK_TEXT = {
 const WHY_OK_TEXT_DEFAULT = 'No hemos detectado ningún patrón de riesgo en las comprobaciones realizadas. Aun así, eso no es una garantía: desconfía si algo te pide prisa, datos personales o dinero de forma inesperada.';
 function renderWhySection(findings, moduleType){
   const rank = {high:0, med:1, low:2};
-  const concerning = findings.filter(f=>f.sev!=='ok').slice().sort((a,b)=>(rank[a.sev]??3)-(rank[b.sev]??3));
+  const concerning = findings.filter(f=>f.sev!=='ok' && !isLimitationFinding(f)).slice().sort((a,b)=>(rank[a.sev]??3)-(rank[b.sev]??3));
+  const limitations = findings.filter(isLimitationFinding);
+  const limNote = limitations.length
+    ? `<p class="hint why-limits">No se pudo comprobar: ${limitations.slice(0,3).map(f=>escapeHtml(f.title)).join('; ')}${limitations.length>3?` y ${limitations.length-3} más`:''}.</p>` : '';
+  if(concerning.length === 0 && limitations.length){
+    return `<div class="why-box only-basico sev-low">
+      <h3 class="why-heading">¿Por qué?</h3>
+      <p>No hemos encontrado señales de riesgo, pero una parte del análisis no se pudo completar, así que no podemos darlo por bueno.</p>
+      ${limNote}
+    </div>`;
+  }
   if(concerning.length === 0){
     return `<div class="why-box only-basico sev-ok">
       <h3 class="why-heading">¿Por qué?</h3>
@@ -4135,6 +4259,7 @@ function renderWhySection(findings, moduleType){
     <h3 class="why-heading">¿Por qué?</h3>
     <p>${topText}</p>
     ${restHtml}
+    ${limNote}
     <details class="eli5-details">
       <summary class="eli5-summary"><svg aria-hidden="true" style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;vertical-align:-2px;margin-right:4px;"><use href="#icon-lightbulb"></use></svg>Explícamelo de forma sencilla</summary>
       <ul class="eli5-list">${eli5Items}</ul>
@@ -4164,7 +4289,7 @@ const VERDICT_COPY = {
   'Riesgo crítico':        { range:'60-100 puntos', sentence:'Hemos encontrado señales muy fuertes de que esto es un intento de estafa, fraude o infección.', action:'No continúes. No hagas clic, no lo abras, no respondas ni introduzcas ningún dato. Si ya lo hiciste, cambia esa contraseña ya mismo y avisa a tu banco si llegaste a dar datos de una tarjeta.' },
   'Riesgo alto':           { range:'35-59 puntos',  sentence:'Hemos encontrado señales que hacen recomendable no continuar hasta verificarlo.', action:'No continúes todavía. Verifica por otro medio de confianza (llama al número oficial, o escribe tú mismo la dirección web) antes de hacer nada más.' },
   'Riesgo medio':          { range:'15-34 puntos',  sentence:'Hemos encontrado algunas señales que conviene revisar antes de continuar.', action:'Revisa los detalles de abajo antes de decidir. Si algo no te encaja, no continúes y consulta con alguien de confianza.' },
-  'Riesgo bajo':           { range:'1-14 puntos',   sentence:'No hemos encontrado señales importantes, pero conviene ir con cuidado.', action:'Probablemente esté bien. Si aun así algo te generó dudas, no hace falta continuar — confía en tu instinto.' },
+  'Riesgo bajo':           { range:'1-14 puntos',   sentence:'No hemos encontrado señales importantes, pero conviene ir con cuidado.', action:'No hay señales importantes en este análisis, pero eso no es una garantía. Si algo te generó dudas, no hace falta continuar — confía en tu instinto.' },
   'Sin señales relevantes':{ range:'0 puntos',      sentence:'No hemos encontrado ninguna señal de alarma en este análisis.', action:'No hace falta ninguna acción especial. Ante cualquier duda futura, puedes volver a comprobarlo aquí.' }
 };
 
@@ -4233,13 +4358,33 @@ function simpleVerdictHeadline(score){
   return {icon:'icon-check-circle', text:'No vemos señales preocupantes', color:'var(--safe)', fill:'var(--safe-fill)'};
 }
 
-function renderVerdict(score, extraDesc, moduleType){
+function renderVerdict(score, extraDesc, moduleType, findings){
   const {label,color,fill} = scoreLabel(score);
   const copy = VERDICT_COPY[label];
   const override = (MODULE_VERDICT_OVERRIDES[moduleType] || {})[label];
-  const sentence = override?.sentence || (label === 'Riesgo medio' ? verdictMediumSentence(moduleType) : copy.sentence);
-  const simple = simpleVerdictHeadline(score);
-  const headlineText = override?.headline || simple.text;
+  // v210: estado indeterminado (sin señales pero sin cobertura completa) y dimensión que origina la puntuación.
+  const asm = Array.isArray(findings) ? assessFindings(findings, moduleType) : null;
+  const indet = !!asm && asm.status === 'indeterminate';
+  let sentence = override?.sentence || (label === 'Riesgo medio' ? verdictMediumSentence(moduleType) : copy.sentence);
+  let simple = simpleVerdictHeadline(score);
+  let headlineText = override?.headline || simple.text;
+  let actionText = copy.action;
+  let scoreLabelText = label + ' · ' + copy.range;
+  let labelColor = color;
+  if(indet){
+    const noData = !findings.length;
+    simple = { icon:'icon-alert-circle', text:'No es concluyente', color:'var(--text-dim)', fill:'var(--line)' };
+    headlineText = simple.text;
+    sentence = noData ? 'No hay datos suficientes para valorar esto.'
+      : 'No hemos encontrado señales de riesgo, pero no hemos podido revisar todo, así que no podemos darlo por bueno.';
+    actionText = INDETERMINATE_ACTIONS[0] + ' ' + INDETERMINATE_ACTIONS[1];
+    scoreLabelText = 'No concluyente · cobertura ' + (noData ? 'sin datos' : 'parcial');
+    labelColor = 'var(--text-dim)';
+  } else if(asm && asm.driver === 'privacy' && score < 35){
+    sentence = 'No hemos visto señales de estafa ni de software dañino; lo que aparece son aspectos de privacidad que conviene revisar.';
+  }
+  const partialNote = (asm && !indet && asm.coverage.state === 'partial')
+    ? `<div class="desc" style="margin-top:4px;font-size:calc(12.5px * var(--fs-scale));color:var(--text-dim);">Parte del análisis no se pudo completar (${asm.coverage.limitations.length}); lo que no se comprobó está indicado más abajo.</div>` : '';
   const r = 27, c = 2*Math.PI*r;
   const offset = c - (score/100)*c;
   // Cuarta depuración UX (Word del experto, sobre v170, punto 1): en la v170 el círculo de
@@ -4270,15 +4415,16 @@ function renderVerdict(score, extraDesc, moduleType){
         <span class="verdict-headline-emoji" aria-hidden="true"><svg aria-hidden="true"><use href="#${simple.icon}"></use></svg></span>${headlineText}
       </div>
       <div class="desc">${sentence}</div>
-      ${override?.note ? `<div class="desc" style="margin-top:4px;font-size:calc(12.5px * var(--fs-scale));color:var(--text-dim);">${override.note}</div>` : ''}
+      ${partialNote}
+      ${override?.note && !indet ? `<div class="desc" style="margin-top:4px;font-size:calc(12.5px * var(--fs-scale));color:var(--text-dim);">${override.note}</div>` : ''}
       ${extraDesc ? `<div class="desc only-avanzado" style="margin-top:6px;">${extraDesc}</div>` : ''}
       <div class="verdict-score-line only-avanzado">
-        <span class="verdict-score-secondary">Puntuación técnica: <b>${score}</b>/100</span>
-        <span class="label" style="color:${color};"><span class="verdict-dot" style="background:${color};"></span>${label} · ${copy.range}</span>
+        <span class="verdict-score-secondary">Puntuación técnica: <b>${score}</b>/100 <span class="verdict-score-note">(ordena señales; no es una probabilidad)</span></span>
+        <span class="label" style="color:${labelColor};"><span class="verdict-dot" style="background:${labelColor};"></span>${scoreLabelText}</span>
       </div>
       <div class="verdict-action only-avanzado">
         <b>Qué hacer ahora</b>
-        <p>${copy.action}</p>
+        <p>${actionText}</p>
       </div>
     </div>
   </div>`;
@@ -4410,7 +4556,7 @@ function renderFinding(f){
   const g = term && typeof GLOSARIO !== 'undefined' ? GLOSARIO.find(x=>x.t===term) : null;
   const glossaryHint = g ? `<div class="f-glossary-hint"><span class="f-glossary-hint-label">${g.i} ¿Qué significa "${escapeHtml(term.replace(/\s*[/(].*$/,'').trim())}"?</span>${escapeHtml(g.d)}</div>` : '';
   return `<details class="finding-bullet sev-${f.sev}">
-    <summary><span class="f-icon">${icon}</span><span class="f-title-text">${escapeHtml(f.title)}</span></summary>
+    <summary><span class="f-icon">${icon}</span><span class="f-title-text">${escapeHtml(f.title)}</span>${isLimitationFinding(f) ? '<span class="f-basis f-limit" title="Limitación de cobertura: no suma a la puntuación de riesgo">Limitación</span>' : ''}<span class="f-basis" title="Origen de la evidencia">${EVIDENCE_BASIS_LABEL[findingBasis(f)]}</span></summary>
     <div class="f-desc">${escapeHtml(f.desc)}</div>
     ${glossaryHint}
   </details>`;
@@ -4441,6 +4587,7 @@ function renderFindings(findings, moduleType){
     </div>`
     + `<h3 class="only-avanzado">Hallazgos (${findings.length})</h3>`
     + `<div class="factors-list only-avanzado">${bullets}</div>`
+    + renderAssessmentPanel(findings, moduleType)
     + `<button type="button" class="btn ghost result-mode-quick-toggle mt">
          <span class="only-basico"><svg aria-hidden="true" style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;vertical-align:-2px;margin-right:5px;"><use href="#icon-search"></use></svg>Ver detalles técnicos →</span>
          <span class="only-avanzado"><span class="mode-dot" style="background:var(--safe-fill);"></span>Volver a resultado sencillo</span>
@@ -5161,14 +5308,22 @@ function writeReportSection(doc, ctx, report, marginX, contentW, pageH){
     doc.text(subjLines, marginX, ctx.y); ctx.y += subjLines.length*5 + 5;
   } else { ctx.y += 2; }
 
-  const sm = pdfScoreMeta(report.score);
+  let sm = pdfScoreMeta(report.score);
+  let smText = `${sm.label} (${report.score}/100)`;
+  let asmPdf = null; try{ asmPdf = assessFindings(report.findings, report.kind); }catch(_){ asmPdf = null; }
+  if(asmPdf && asmPdf.status === 'indeterminate'){ sm = { label:'NO CONCLUYENTE', color:[110,120,140] }; smText = `NO CONCLUYENTE (${report.score}/100, cobertura parcial)`; }
   ensureSpace(16);
   doc.setFillColor(sm.color[0], sm.color[1], sm.color[2]);
-  doc.roundedRect(marginX, ctx.y, 78, 11, 2, 2, 'F');
+  doc.roundedRect(marginX, ctx.y, 96, 11, 2, 2, 'F');
   doc.setTextColor(255,255,255); doc.setFont('helvetica','bold'); doc.setFontSize(10);
-  doc.text(`${sm.label} (${report.score}/100)`, marginX + 4, ctx.y + 7.2);
+  doc.text(smText, marginX + 4, ctx.y + 7.2);
   doc.setTextColor(15,20,30);
-  ctx.y += 18;
+  ctx.y += 14;
+  doc.setFont('helvetica','normal'); doc.setFontSize(8.5); doc.setTextColor(110,120,140);
+  const asmLines = doc.splitTextToSize(pdfSafeText('La puntuación ordena señales; no es una probabilidad. ' + (asmPdf && asmPdf.coverage.limitations.length ? 'No se pudo comprobar: ' + asmPdf.coverage.limitations.slice(0,6).map(l=>l.title).join('; ') + '.' : '')), contentW);
+  ensureSpace(asmLines.length*4+4);
+  doc.text(asmLines, marginX, ctx.y); ctx.y += asmLines.length*4 + 4;
+  doc.setTextColor(15,20,30);
 
   doc.setFont('helvetica','bold'); doc.setFontSize(11.5);
   ensureSpace(8);
@@ -6613,7 +6768,7 @@ function analyzeReputationEvidence(dnsblResults, urlscanData){
       findings.push({sev:'low', dim:'threat', id:'reputation.urlscan_no_history', confidence:0.3, evidence:{}, title:'Sin escaneos previos en urlscan.io', desc:'No hay constancia pública de que este dominio se haya escaneado antes en urlscan.io. Es habitual para dominios nuevos o poco visitados; no es, por sí sola, ninguna señal en ningún sentido.'});
     }
   }
-  findings.push({sev:'low', dim:'threat', id:'reputation.manual_only_sources', confidence:1, evidence:{}, title:'VirusTotal, Google Safe Browsing y AbuseIPDB requieren clave de API', desc:'Estos tres servicios no ofrecen consulta automática sin registrarse y usar una clave de API de pago/gratuita. Vigía no pide ni guarda claves de API (principio de diseño de esta app), así que no se consultan automáticamente — se mantienen como enlaces manuales más abajo en vez de fingir una integración que no existe.'});
+  findings.push({sev:'low', dim:'threat', id:'reputation.manual_only_sources', role:'limitation', confidence:1, evidence:{}, title:'VirusTotal, Google Safe Browsing y AbuseIPDB requieren clave de API', desc:'Estos tres servicios no ofrecen consulta automática sin registrarse y usar una clave de API de pago/gratuita. Vigía no pide ni guarda claves de API (principio de diseño de esta app), así que no se consultan automáticamente — se mantienen como enlaces manuales más abajo en vez de fingir una integración que no existe.'});
   return findings;
 }
 document.addEventListener('click', async (e)=>{
@@ -7552,7 +7707,7 @@ function renderUrlResult(res){
     // en el HTML/atributos de la página — el botón del trazado la recupera por uid, no leyéndola del DOM.
   });
   return `<div class="card">
-    ${renderVerdict(score, `Basado en el patrón del texto de la URL, no en si el dominio está activo ahora mismo ni en a qué dirección resuelve. Para confirmarlo, ${getResultMode()==='avanzado' ? 'usa "Consultar DNS, ASN, WHOIS y si existe" más abajo' : 'activa "Ver detalles técnicos" más abajo'}.`, 'url')}
+    ${renderVerdict(score, `Basado en el patrón del texto de la URL, no en si el dominio está activo ahora mismo ni en a qué dirección resuelve. Para confirmarlo, ${getResultMode()==='avanzado' ? 'usa "Consultar DNS, ASN, WHOIS y si existe" más abajo' : 'activa "Ver detalles técnicos" más abajo'}.`, 'url', res.findings)}
     ${renderAnalyzedSubject('Enlace analizado', maskSensitiveInUrlString(res.raw))}
     ${renderDimensionBars(computeDimensionScores(res.findings, 'url'))}
     <div class="result-block">
@@ -7601,7 +7756,7 @@ function renderUrlResult(res){
     <div class="result-block only-avanzado">
       <h3>Análisis de la URL anidada (parámetro "${escapeHtml(n.param)}")</h3>
       <p class="hint" style="font-family:var(--mono);word-break:break-all;">${escapeHtml(maskSensitiveInUrlString(n.url))}</p>
-      ${renderVerdict(computeScore(n.result.findings))}
+      ${renderVerdict(computeScore(n.result.findings), null, 'url', n.result.findings)}
       ${renderFindings(n.result.findings, 'url')}
     </div>`).join('')}
   </div>`;
@@ -7706,7 +7861,7 @@ function renderChainHops(data){
     if(!finalRes.error){
       const finalScore = computeScore(finalRes.findings);
       const finalIntelUid = 'intel' + Math.random().toString(36).slice(2,10);
-      finalAnalysisHtml = `<div class="mt"><h3 style="font-family:var(--sans);font-size:calc(12px * var(--fs-scale));color:var(--text-dim);text-transform:uppercase;letter-spacing:.06em;">Análisis heurístico del destino final</h3>${renderVerdict(finalScore)}${renderDimensionBars(computeDimensionScores(finalRes.findings, 'url'))}${renderFindings(finalRes.findings, 'url')}
+      finalAnalysisHtml = `<div class="mt"><h3 style="font-family:var(--sans);font-size:calc(12px * var(--fs-scale));color:var(--text-dim);text-transform:uppercase;letter-spacing:.06em;">Análisis heurístico del destino final</h3>${renderVerdict(finalScore, null, 'url', finalRes.findings)}${renderDimensionBars(computeDimensionScores(finalRes.findings, 'url'))}${renderFindings(finalRes.findings, 'url')}
         <div class="result-block">
           <p class="hint">¿Quieres confirmar también si <span style="font-family:var(--mono);">${escapeHtml(finalRes.host)}</span> (el dominio real, ya sin el acortador) existe de verdad ahora mismo, y ver su DNS, ASN/proveedor, país y WHOIS?</p>
           <div class="row mt"><button class="btn ghost url-intel-btn" data-domain="${encodeURIComponent(finalRes.host)}" data-target="intel-${finalIntelUid}">Consultar DNS, ASN, WHOIS y si existe (destino final)</button></div>
@@ -8062,7 +8217,7 @@ function renderIpResult(res){
   const geoUid = uid + 'g';
   return `<div class="card">
     <div class="row" style="justify-content:flex-end;margin-bottom:4px;">${exportButtonHtml(uid)}</div>
-    ${renderVerdict(score, null, 'ip')}
+    ${renderVerdict(score, null, 'ip', res.findings)}
     ${renderAnalyzedSubject('IP analizada', res.ip)}
     ${renderDimensionBars(computeDimensionScores(res.findings, 'ip'))}
     <div class="result-block">${renderFindings(res.findings, 'ip')}</div>
@@ -8253,7 +8408,7 @@ document.getElementById('webrtc-leak-btn').addEventListener('click', async ()=>{
     });
     box.innerHTML = `<div class="card">
       <div class="row" style="justify-content:flex-end;margin-bottom:4px;">${exportButtonHtml(uid)}</div>
-      ${renderVerdict(score, null, 'webrtc')}
+      ${renderVerdict(score, null, 'webrtc', findings)}
       ${renderDimensionBars(computeDimensionScores(findings, 'ip'))}
       <div class="result-block">${renderFindings(findings, 'webrtc')}</div>
       <p class="disclaimer"><b>Alcance:</b> comprueba si tu videollamada revela tu IP real en este navegador <span class="only-avanzado">(vía WebRTC)</span> y la compara con tu IP pública vista por HTTP. No mide qué servidores DNS usa tu sistema. Para eso, usa la herramienta especializada de arriba.</p>
@@ -10480,7 +10635,7 @@ document.getElementById('eml-analyze-btn').addEventListener('click', ()=>{
   });
   out.innerHTML = `<div class="card">
     <div class="row" style="justify-content:flex-end;margin-bottom:4px;">${exportButtonHtml(uid)}</div>
-    ${renderVerdict(score, null, 'email')}
+    ${renderVerdict(score, null, 'email', res.findings)}
     ${renderAnalyzedSubject('Correo analizado', res.subject || 'sin asunto')}
     ${renderDimensionBars(computeDimensionScores(res.findings, 'email'))}
     <div class="result-block">${renderFindings(res.findings, 'email')}</div>
@@ -10565,7 +10720,7 @@ document.getElementById('sender-analyze-btn').addEventListener('click', ()=>{
       <div class="hint" style="font-family:var(--mono);margin-bottom:10px;word-break:break-all;flex:1;min-width:200px;">${escapeHtml(addr.trim())}</div>
       ${exportButtonHtml(pdfUid)}
     </div>
-    ${renderVerdict(score, null, 'email-remitente')}
+    ${renderVerdict(score, null, 'email-remitente', findings)}
     ${renderDimensionBars(computeDimensionScores(findings, 'email'))}
     <div class="result-block">${renderFindings(findings, 'email-remitente')}</div>
     ${domain ? `<div class="result-block">
@@ -10775,7 +10930,7 @@ document.getElementById('shot-analyze-btn').addEventListener('click', async ()=>
         <span class="status-chip" style="font-size:calc(11px * var(--fs-scale));">📷 Fuente: captura analizada mediante OCR</span>
         ${exportButtonHtml(uid)}
       </div>
-      ${renderVerdict(score, 'Basado en texto reconocido por OCR de una captura, sin encabezados técnicos reales — no hay SPF/DKIM/DMARC ni cadena de envío que verificar, así que el análisis de autenticidad del remitente es limitado.', 'email')}
+      ${renderVerdict(score, 'Basado en texto reconocido por OCR de una captura, sin encabezados técnicos reales — no hay SPF/DKIM/DMARC ni cadena de envío que verificar, así que el análisis de autenticidad del remitente es limitado.', 'email', res.findings)}
       ${renderAnalyzedSubject('Correo analizado (vía OCR)', res.subject || 'sin asunto detectado')}
       ${renderDimensionBars(computeDimensionScores(res.findings, 'email'))}
       <div class="result-block">${renderFindings(res.findings, 'email')}</div>
@@ -10977,7 +11132,7 @@ document.getElementById('app-analyze-btn').addEventListener('click', ()=>{
   });
   out.innerHTML = `<div class="card">
     <div class="row" style="justify-content:flex-end;margin-bottom:4px;">${exportButtonHtml(uid)}</div>
-    ${renderVerdict(score, null, 'apps')}
+    ${renderVerdict(score, null, 'apps', findings)}
     ${renderAnalyzedSubject('App analizada', name || id)}
     ${renderDimensionBars(computeDimensionScores(findings, 'app'))}
     <div class="result-block">${renderFindings(findings, 'apps')}</div>
@@ -14034,7 +14189,7 @@ document.getElementById('appfile-analyze-btn').addEventListener('click', async (
     });
     out.innerHTML = `<div class="card">
       <div class="row" style="justify-content:flex-end;margin-bottom:4px;">${exportButtonHtml(uid)}</div>
-      ${renderVerdict(score, null, 'apps')}
+      ${renderVerdict(score, null, 'apps', res.findings)}
       ${renderAnalyzedSubject('Paquete analizado', res.subject)}
       ${res.manifestCoverageHtml || ''}
       ${res.splitApkHtml || ''}
@@ -14186,7 +14341,7 @@ function renderIosResult(app){
       </div>
       ${exportButtonHtml(uid)}
     </div>
-    ${renderVerdict(score, null, 'apps')}
+    ${renderVerdict(score, null, 'apps', findings)}
     ${renderDimensionBars(computeDimensionScores(findings, 'app'))}
     <div class="result-block">${renderFindings(findings, 'apps')}</div>
     <div class="result-block">
@@ -14232,7 +14387,7 @@ function renderAndroidResult(parsed){
       <div class="hint" style="flex:1;min-width:220px;">${pkg ? `Paquete: <span style="font-family:var(--mono);color:var(--text);">${escapeHtml(pkg)}</span>` : `Búsqueda: <b style="color:var(--text);">${escapeHtml(parsed.term||'')}</b>`}</div>
       ${exportButtonHtml(uid)}
     </div>
-    ${renderVerdict(score, null, 'apps')}
+    ${renderVerdict(score, null, 'apps', findings)}
     ${renderDimensionBars(computeDimensionScores(findings, 'app'))}
     <div class="result-block">${renderFindings(findings, 'apps')}</div>
     <div class="result-block">
@@ -14578,7 +14733,7 @@ document.getElementById('netlog-analyze-btn').addEventListener('click', ()=>{
       <div class="hint" style="flex:1;min-width:220px;">${appName?`App: <b style="color:var(--text);">${escapeHtml(appName)}</b> · `:''}${summary.uniqueConnections} conexión(es) única(s)${summary.totalConnections!==summary.uniqueConnections?` (${summary.totalConnections} en total)`:''} · ${trackerCount} rastreador(es) conocido(s)</div>
       ${exportButtonHtml(uid)}
     </div>
-    ${renderVerdict(score, null, 'netlog')}
+    ${renderVerdict(score, null, 'netlog', allFindings)}
     ${renderDimensionBars(computeDimensionScores(allFindings, 'app'))}
     <div class="result-block">
       <h3>Patrón de comunicaciones</h3>
@@ -15119,7 +15274,7 @@ document.getElementById('sms-analyze-btn').addEventListener('click', ()=>{
   });
   out.innerHTML = `<div class="card">
     <div class="row" style="justify-content:flex-end;margin-bottom:4px;">${exportButtonHtml(uid)}</div>
-    ${renderVerdict(score, null, 'sms')}
+    ${renderVerdict(score, null, 'sms', res.findings)}
     ${renderAnalyzedSubject('SMS analizado', (sender ? sender + ' · ' : '') + text)}
     ${renderDimensionBars(computeDimensionScores(res.findings, 'sms'))}
     <div class="result-block">${renderFindings(res.findings, 'sms')}</div>
@@ -15317,7 +15472,7 @@ document.getElementById('phone-analyze-btn').addEventListener('click', ()=>{
   });
   out.innerHTML = `<div class="card">
     <div class="row" style="justify-content:flex-end;margin-bottom:4px;">${exportButtonHtml(uid)}</div>
-    ${renderVerdict(score, null, 'telefono')}
+    ${renderVerdict(score, null, 'telefono', findings)}
     ${renderAnalyzedSubject('Número analizado', raw.trim())}
     ${renderDimensionBars(computeDimensionScores(findings, 'telefono'))}
     <div class="result-block">${renderFindings(findings, 'telefono')}</div>
@@ -17557,7 +17712,7 @@ document.getElementById('image-analyze-btn').addEventListener('click', async ()=
     });
     out.innerHTML = `<div class="card">
       <div class="row" style="justify-content:flex-end;margin-bottom:4px;">${exportButtonHtml(uid)}</div>
-      ${renderVerdict(score, null, 'archivos')}
+      ${renderVerdict(score, null, 'archivos', res.findings)}
       ${renderAnalyzedSubject('Archivo analizado', `${f.name} (${res.sig.label}, ${res.sizeKB} KB)`)}
       ${renderDimensionBars(computeDimensionScores(res.findings, 'imagen'))}
       <div class="result-block">${renderFindings(res.findings, 'archivos')}</div>
@@ -17605,7 +17760,7 @@ document.getElementById('doc-analyze-btn').addEventListener('click', async ()=>{
     const docCov = docKind ? buildDocCoverage(docKind, res) : null;
     out.innerHTML = `<div class="card">
       <div class="row" style="justify-content:flex-end;margin-bottom:4px;">${exportButtonHtml(uid)}</div>
-      ${renderVerdict(score, null, 'archivos')}
+      ${renderVerdict(score, null, 'archivos', res.findings)}
       ${renderAnalyzedSubject('Archivo analizado', `${f.name} (${res.sig.label}, ${res.sizeKB} KB)`)}
       ${renderDimensionBars(computeDimensionScores(res.findings, 'documento'))}
       <div class="result-block">${renderFindings(res.findings, 'archivos')}</div>
@@ -18301,7 +18456,7 @@ function renderQrOutcome(decodedText, imgLabel){
       <div class="hint" style="flex:1;min-width:200px;">${imgLabel?escapeHtml(imgLabel)+': ':''}Tipo detectado: <b style="color:var(--text);">${escapeHtml(subType)}</b></div>
       ${exportButtonHtml(uid)}
     </div>
-    ${renderVerdict(score, null, 'archivos')}
+    ${renderVerdict(score, null, 'archivos', findings)}
     ${renderAnalyzedSubject('Contenido del QR analizado', shownText)}
     ${renderQrActionPreview(buildQrActionPreview(decodedText))}
     ${renderDimensionBars(computeDimensionScores(findings, 'qr'))}
@@ -19580,7 +19735,7 @@ document.getElementById('exe-analyze-btn').addEventListener('click', async ()=>{
     });
     out.innerHTML = `<div class="card">
       <div class="row" style="justify-content:flex-end;margin-bottom:4px;">${exportButtonHtml(uid)}</div>
-      ${renderVerdict(score, null, 'archivos')}
+      ${renderVerdict(score, null, 'archivos', res.findings)}
       ${renderAnalyzedSubject('Archivo analizado', `${f.name} (${res.sig.label}, ${res.sizeKB} KB)`)}
       ${renderDimensionBars(computeDimensionScores(res.findings, 'ejecutable'))}
       <div class="result-block">${renderFindings(res.findings, 'archivos')}</div>
@@ -20411,7 +20566,7 @@ async function analyzeArchiveFile(file){
 /* v209 — Privacy Center: registro cerrado de servicios externos con consentimiento centralizado (proveedor, datos, finalidad), modo
    exclusivamente local separado de «no guardar historial», redacción de URLs antes de enviarlas, retención y borrado del historial,
    liberación de datos temporales (URLs blob:, informes, cachés de correo) y PDF anonimizado. Ver el bloque «v209» al inicio de los scripts. */
-const VIGIA_BUILD = 'v209'; // versión de esta compilación; el nombre de caché del Service Worker (vigia-shell-v209) debe coincidir
+const VIGIA_BUILD = 'v210'; // versión de esta compilación; el nombre de caché del Service Worker (vigia-shell-v210) debe coincidir
 try{ const vEl = document.getElementById('vigia-version'); if(vEl) vEl.textContent = 'Vigía ' + VIGIA_BUILD; }catch(_){ /* sin pie */ }
 const ARTIFACT_EXT_KINDS = Object.freeze({
   png:'image', jpg:'image', jpeg:'image', gif:'image', bmp:'image', webp:'image', svg:'image',
@@ -20682,7 +20837,7 @@ document.getElementById('archive-analyze-btn').addEventListener('click', async (
     });
     out.innerHTML = `<div class="card">
       <div class="row" style="justify-content:flex-end;margin-bottom:4px;">${exportButtonHtml(uid)}</div>
-      ${renderVerdict(score, null, 'archivos')}
+      ${renderVerdict(score, null, 'archivos', res.findings)}
       ${renderAnalyzedSubject('Archivo analizado', `${f.name} (${res.sig.label}, ${res.sizeKB} KB${res.meta?', '+res.meta:''})`)}
       ${renderDimensionBars(computeDimensionScores(res.findings, 'comprimido'))}
       <div class="result-block">${renderFindings(res.findings, 'archivos')}</div>
