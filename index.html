@@ -2886,6 +2886,10 @@ const EXTERNAL_PROVIDERS = Object.freeze({
   urlscan: { kind:'query', name:'urlscan.io · búsqueda de análisis públicos', hosts:['urlscan.io'],
     purpose:'Buscar si el dominio ya aparece en análisis públicos previos (solo consulta; no se lanza ningún escaneo).',
     sends:'El dominio buscado.', notes:'' },
+  scanmalware: { kind:'query', name:'ScanMalware.com · historial de análisis públicos', hosts:['scanmalware.com'],
+    purpose:'Ver si el dominio ya tiene análisis PÚBLICOS previos en ScanMalware y leer el resumen (fecha y clasificación del propio servicio) del más reciente. Solo lectura: Vigía no envía ninguna URL para que la escaneen.',
+    sends:'Solo el dominio registrable (p. ej. «ejemplo.com»): nunca el subdominio, la ruta, los parámetros, el fragmento ni credenciales de la URL. Dos peticiones GET: la lista de análisis del dominio y el resumen del más reciente.',
+    notes:'ScanMalware (Triop AB, Suecia; detrás de Cloudflare) registra tu IP y lo que consultas durante unos 14-30 días, y los dominios consultados pueden entrar en una lista interna que usa para decidir qué analiza su propio escáner (esos análisis son «no listados»). Si el dominio es privado o propio de una persona, plantéate no consultarlo. Solo se ven análisis públicos: que no haya ninguno no significa que nunca se haya analizado. No se usa ni se pide clave de API.' },
   redirectcheck: { kind:'query', name:'redirectcheck.org · trazado de redirecciones', hosts:['redirectcheck.org'],
     purpose:'Seguir la cadena de redirecciones de un enlace acortado hasta su destino final.',
     sends:'La dirección completa del enlace, SIN usuario:contraseña@, SIN el fragmento (#…) y con los valores sensibles de los parámetros sustituidos por «REDACTED».',
@@ -2944,6 +2948,7 @@ function describeExternalRequest(id, url, opts){
     else if(id === 'rdap') t = decodeURIComponent(u.pathname.replace(/^\//,''));
     else if(id === 'crtsh') t = 'Búsqueda «' + g('q') + '»';
     else if(id === 'urlscan') t = 'Búsqueda «' + g('q') + '»';
+    else if(id === 'scanmalware') t = decodeURIComponent(u.pathname.replace(/^\/api\/v1\//,''));
     else if(id === 'ipify') t = '(sin datos tuyos: devuelve la IP desde la que te conectas)';
     else if(id === 'ipapi') t = decodeURIComponent(u.pathname.replace(/^\//,''));
     else if(id === 'binlist') t = 'BIN ' + decodeURIComponent(u.pathname.replace(/^\//,''));
@@ -3419,7 +3424,7 @@ function privRenderCenter(){
         : 'Cada servicio te pide permiso antes de recibir nada. Aquí ves quién es, para qué se usa y qué datos recibe. Los permisos viven solo en memoria: al cerrar o recargar Vigía se olvidan.'}</p>
       <h5 class="pc-h5">Consultas con datos del análisis</h5>${queries}
       <h5 class="pc-h5">Descarga de componentes <span class="only-avanzado">(sin enviar tus datos)</span></h5>${libs}
-      <p class="hint" style="margin-top:10px;">Los <b style="color:var(--text);">enlaces manuales</b> (VirusTotal, urlscan.io, AbuseIPDB, Shodan, Whois, Google…) se abren en otra pestaña solo cuando los pulsas. El enlace lleva únicamente el dominio, la IP, el hash del archivo o el número de teléfono analizados, y el sitio de destino lo recibe al abrirlo; Vigía no los bloquea.</p>
+      <p class="hint" style="margin-top:10px;">Los <b style="color:var(--text);">enlaces manuales</b> (VirusTotal, urlscan.io, ScanMalware, AbuseIPDB, Shodan, Whois, Google…) se abren en otra pestaña solo cuando los pulsas. El enlace lleva únicamente el dominio, la IP, el hash del archivo o el número de teléfono analizados, y el sitio de destino lo recibe al abrirlo; Vigía no los bloquea.</p>
     </div>
     <div class="pc-section">
       <h4 class="pc-h">Registro de esta sesión</h4>
@@ -6838,6 +6843,221 @@ document.addEventListener('click', async (e)=>{
   btn.textContent = originalText;
 });
 
+/* =========================================================================
+   v211 — ScanMalware.com: consulta HISTÓRICA manual y de solo lectura (evidencia externa de un tercero).
+   Qué hace: con permiso explícito (Centro de privacidad), pregunta a ScanMalware si el dominio ya tiene análisis PÚBLICOS
+   previos y lee el resumen del más reciente. Qué NO hace: no envía ninguna URL para que la escaneen (ni pública, ni no listada,
+   ni privada), no usa ni pide clave de API, no se ejecuta sola, no guarda nada en el historial y su resultado NUNCA entra en
+   la puntuación local (se pinta en su propio bloque, igual que DNSBL/urlscan).
+   Evaluación del servicio (documentación y política de privacidad oficiales, noviembre-diciembre de 2026):
+   · API REST en https://scanmalware.com/api/v1; las lecturas no exigen autenticación (la clave X-API-Key es opcional y solo sube
+     límites; Vigía no la admite para no custodiar secretos). Límites anónimos: 12.000 peticiones/min a /api/ y ~1 envío de escaneo/min.
+   · CORS: NO verificado desde este entorno (sin red); si el navegador lo bloquea, la consulta falla con un error genérico de red y
+     Vigía lo declara como «no disponible», nunca como «sin historial». El enlace manual a ScanMalware sigue disponible siempre.
+   · Privacidad: registra IP y petición 14-30 días; los dominios consultados pueden entrar en una lista interna que decide qué analiza
+     su propio escáner (análisis «no listados»). Los análisis PÚBLICOS se publican (incluida su URL exacta) y se difunden en redes
+     sociales: por eso Vigía no envía escaneos. Por minimización se envía solo el dominio registrable, sin subdominio, ruta ni query. */
+const SM_API = 'https://scanmalware.com/api/v1/';
+const SM_REPORT_BASE = 'https://scanmalware.com/result/';
+const SM_LIST_LIMIT = 100;            // máximo que admite el endpoint; el orden del servicio no está documentado, así que se ordena aquí
+const SM_SHOW_SCANS = 5;
+const SM_STALE_DAYS = 90;
+const SM_LIMITS = { maxBytes: 1024 * 1024, timeoutMs: 15000 };
+const SM_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const SM_RISK_LEVELS = ['minimal', 'low', 'medium', 'high', 'critical'];
+const SM_DAY_MS = 86400000;
+const SM_NOT_QUERIED_TEXT = {
+  ip_literal: 'La dirección analizada es una IP, no un nombre de dominio: este módulo solo consulta dominios.',
+  non_public_name: 'El nombre analizado parece interno o no público (sin sufijo de dominio público, «.local», «.lan»…): no se envía a ningún servicio externo.',
+  invalid: 'El nombre analizado no tiene forma de dominio válido: no se envía nada.'
+};
+/* Texto externo → texto plano acotado: sin caracteres de control ni de dirección bidireccional (que pueden disfrazar un nombre). */
+function smCleanText(v, max){
+  if(typeof v !== 'string') return '';
+  return v.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max || 120);
+}
+function smParseDate(v, nowMs){
+  if(typeof v !== 'string' || v.length > 40) return null;
+  const t = Date.parse(v);
+  if(!Number.isFinite(t) || t < Date.UTC(2020, 0, 1) || t > nowMs + SM_DAY_MS) return null;
+  return t;
+}
+function smFmtDate(ms){ return new Date(ms).toISOString().slice(0, 16).replace('T', ' ') + ' UTC'; }
+function smAgeText(ms, nowMs){
+  const d = Math.max(0, Math.floor((nowMs - ms) / SM_DAY_MS));
+  return d === 0 ? 'hoy' : (d === 1 ? 'hace 1 día' : 'hace ' + d + ' días');
+}
+/* Dominio que se enviaría: SOLO el dominio registrable (sin subdominios, ruta, parámetros ni fragmento). null si no procede. */
+function smQueryDomain(host){
+  const h = String(host == null ? '' : host).trim().toLowerCase().replace(/\.$/, '');
+  if(!h || h.length > 253) return { ok:false, reason:'invalid' };
+  const cls = (typeof atsClassifyDomain === 'function') ? atsClassifyDomain(h) : 'normal';
+  if(cls === 'public_ip' || cls === 'local_ip') return { ok:false, reason:'ip_literal' };
+  if(cls !== 'normal') return { ok:false, reason:'non_public_name' };
+  if(!/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(h)) return { ok:false, reason:'invalid' };
+  if(/\.(?:local|localhost|internal|intranet|lan|home|corp|private|test|invalid|example|onion|arpa)$/.test(h)) return { ok:false, reason:'non_public_name' };
+  const dp = getRegistrableDomainParts(h);
+  if(!dp || dp.isPublicSuffix || !dp.registrable || dp.suffixKind === 'none' || dp.suffixKind === 'ip' || !dp.registrable.includes('.')) return { ok:false, reason:'non_public_name' };
+  return { ok:true, domain: dp.registrable, host: h };
+}
+/* Lista de análisis del dominio (GET /domains/{dominio}/scans). Se admite array o {scans:[…]}; cada fila se valida: id UUID,
+   fecha plausible, solo análisis públicos y completados. De cada URL escaneada solo se conserva el NOMBRE DE HOST (las URL de otros
+   pueden llevar tokens o datos personales). Lo que no encaja se descarta y se cuenta. */
+function validateScanMalwareScanList(data, nowMs){
+  const arr = Array.isArray(data) ? data : ((data && typeof data === 'object' && Array.isArray(data.scans)) ? data.scans : null);
+  if(!arr) throw extError('bad_scanmalware_shape', 'Respuesta de ScanMalware con forma inesperada');
+  const scans = []; let ignored = 0;
+  const hostOf = u => { if(typeof u !== 'string') return null; try{ return new URL(u).hostname.toLowerCase().slice(0, 253) || null; }catch(_){ return null; } };
+  for(const r of arr.slice(0, SM_LIST_LIMIT + 20)){
+    if(!r || typeof r !== 'object' || Array.isArray(r) || typeof r.scan_id !== 'string' || !SM_UUID_RE.test(r.scan_id)){ ignored++; continue; }
+    if(typeof r.status === 'string' && r.status !== 'completed'){ ignored++; continue; }
+    if(typeof r.scan_type === 'string' && r.scan_type !== 'public'){ ignored++; continue; }
+    const c = smParseDate(r.completed_at, nowMs), s = smParseDate(r.submitted_at, nowMs);
+    const when = c !== null ? c : s;
+    if(when === null){ ignored++; continue; }
+    scans.push({
+      id: r.scan_id.toLowerCase(), when, host: hostOf(r.url), finalHost: hostOf(r.final_url),
+      matched: Array.isArray(r.matched_on) ? r.matched_on.filter(x => x === 'url' || x === 'final_url') : [],
+      title: smCleanText(r.title, 120)
+    });
+  }
+  scans.sort((a, b) => b.when - a.when);
+  return { scans, ignored, rawCount: arr.length, mayBeIncomplete: arr.length >= SM_LIST_LIMIT };
+}
+/* Resumen de un análisis (GET /scan/{id}/summary): debe corresponder al id pedido; solo se conservan valores acotados y tipados. */
+function validateScanMalwareSummary(data, expectedId, nowMs){
+  if(!data || typeof data !== 'object' || Array.isArray(data) || typeof data.scan_id !== 'string' || data.scan_id.toLowerCase() !== expectedId)
+    throw extError('bad_scanmalware_shape', 'Resumen de ScanMalware no válido');
+  const sv = (data.security_verdict && typeof data.security_verdict === 'object' && !Array.isArray(data.security_verdict)) ? data.security_verdict : null;
+  if(!sv) throw extError('bad_scanmalware_shape', 'Resumen de ScanMalware sin veredicto');
+  const raw = typeof sv.risk_level === 'string' ? sv.risk_level.trim().toLowerCase() : '';
+  const pct = v => (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 100) ? Math.round(v) : null;
+  const strs = (a, n, m) => Array.isArray(a) ? a.filter(x => typeof x === 'string').slice(0, n).map(x => smCleanText(x, m)).filter(Boolean) : [];
+  return {
+    id: expectedId, level: SM_RISK_LEVELS.includes(raw) ? raw : 'unknown', verdict: smCleanText(sv.verdict, 40) || null,
+    score: pct(sv.overall_score), confidence: pct(sv.confidence), factors: strs(sv.risk_factors, 5, 160), categories: strs(sv.threat_categories, 8, 40),
+    when: smParseDate(data.completed_at, nowMs)
+  };
+}
+async function lookupScanMalwareScans(domain, nowMs){
+  const data = await fetchExternalJson(SM_API + 'domains/' + encodeURIComponent(domain) + '/scans?status=completed&limit=' + SM_LIST_LIMIT,
+    { maxBytes: SM_LIMITS.maxBytes, timeoutMs: SM_LIMITS.timeoutMs, headers:{ accept:'application/json' }, statusHints:{ 404:' (el servicio respondió «no encontrado»)', 429:' (límite de peticiones del servicio)' } });
+  return validateScanMalwareScanList(data, nowMs);
+}
+async function lookupScanMalwareSummary(id, nowMs){
+  if(!SM_UUID_RE.test(id)) throw extError('bad_scanmalware_shape', 'Identificador de análisis no válido');
+  const data = await fetchExternalJson(SM_API + 'scan/' + id.toLowerCase() + '/summary',
+    { maxBytes: SM_LIMITS.maxBytes, timeoutMs: SM_LIMITS.timeoutMs, headers:{ accept:'application/json' }, statusHints:{ 429:' (límite de peticiones del servicio)' } });
+  return validateScanMalwareSummary(data, id.toLowerCase(), nowMs);
+}
+function smErrorText(err){
+  const manual = ' No es una señal sobre el dominio: puedes comprobarlo con el enlace manual de más abajo.';
+  if(isPrivacyBlockError(err)) return 'No se ha enviado ninguna consulta (' + err.message + '). Esto no es una señal sobre el dominio.';
+  if(err && err.extCode === 'http' && err.status === 429) return 'ScanMalware ha limitado las peticiones (HTTP 429). Espera un momento y vuelve a intentarlo.' + manual;
+  if(err && err.extCode === 'http' && err.status === 404) return 'ScanMalware respondió «no encontrado» (HTTP 404). Eso no equivale a «sin historial» y no se interpreta como tal.' + manual;
+  if(err && err.extCode === 'timeout') return 'ScanMalware tardó demasiado en responder.' + manual;
+  if(err && err.extCode === 'not_json' || err && err.extCode === 'unexpected_shape' || err && err.extCode === 'bad_scanmalware_shape') return 'ScanMalware devolvió una respuesta con una forma inesperada y Vigía la ha descartado entera.' + manual;
+  if(err && err.name === 'TypeError') return 'El navegador no pudo completar la petición: sin conexión, bloqueo de red o política CORS del servicio (desde aquí no se puede distinguir cuál).' + manual;
+  return 'No se ha podido completar la consulta (' + smCleanText((err && err.message) || 'error de red', 160) + ').' + manual;
+}
+function analyzeScanMalwareEvidence(c){
+  const F = [];
+  const base = extra => Object.assign({ provider:'ScanMalware', queried: c.domain || null, queriedAt: new Date(c.queriedAt).toISOString() }, extra);
+  const limit = (id, title, desc, extra) => F.push({ sev:'low', dim:'threat', id, role:'limitation', confidence:1, evidence: base(extra || {}), title, desc });
+  if(c.notQueried){
+    limit('reputation.scanmalware_not_queried', 'No se ha consultado ScanMalware para este nombre', SM_NOT_QUERIED_TEXT[c.notQueried] || SM_NOT_QUERIED_TEXT.invalid, { state:'skipped', reason:c.notQueried });
+    return F;
+  }
+  if(c.error){
+    limit('reputation.scanmalware_unavailable', 'ScanMalware no disponible ahora mismo', smErrorText(c.error), { state:'unavailable', code: c.error.extCode || (c.error.name || null) });
+  } else if(!c.scans.length){
+    limit('reputation.scanmalware_no_public_history', 'Sin análisis públicos previos en ScanMalware',
+      `ScanMalware no devuelve ningún análisis público completado de «${c.domain}» (ni de sus subdominios). Eso solo significa que no hay datos aquí: no incluye análisis no listados ni privados, el dominio puede ser nuevo o poco visitado, y la ausencia de resultados no indica que sea seguro ni peligroso.${c.ignored ? ' El servicio devolvió ' + c.ignored + ' fila(s) que Vigía descartó por no tener la forma esperada.' : ''}`,
+      { state:'not_found', ignoredRows:c.ignored });
+  } else {
+    const latest = c.scans[0], n = c.scans.length;
+    const exact = c.scans.filter(s => s.host === c.host || s.finalHost === c.host).length;
+    F.push({ sev:'low', dim:'threat', id:'reputation.scanmalware_history_found', confidence:0.4,
+      evidence: base({ state:'found', count:n, mayBeIncomplete:!!c.mayBeIncomplete, latestScan: smFmtDate(latest.when), exactHostScans: exact }),
+      title: `${n}${c.mayBeIncomplete ? ' o más' : ''} análisis público(s) previo(s) en ScanMalware`,
+      desc: `ScanMalware tiene ${n} análisis público(s) de «${c.domain}» o de sus subdominios devueltos por el servicio; el más reciente es del ${smFmtDate(latest.when)} (${smAgeText(latest.when, c.queriedAt)}). ${exact ? exact + ' corresponde(n) exactamente al nombre «' + c.host + '».' : 'Ninguno corresponde exactamente a «' + c.host + '»: son de otros nombres bajo el mismo dominio o de enlaces que acabaron aquí.'} Que exista un análisis no es, por sí solo, ninguna señal: es un dato de un tercero sobre cómo estaba esa página ese día.` });
+    if(c.summary){
+      const s = c.summary, when = s.when !== null ? s.when : latest.when, age = Math.floor((c.queriedAt - when) / SM_DAY_MS), stale = age > SM_STALE_DAYS;
+      const high = s.level === 'high' || s.level === 'critical';
+      const label = s.verdict || (s.level !== 'unknown' ? s.level : 'sin clasificar');
+      F.push({ sev: high ? 'med' : 'low', dim:'threat', id:'reputation.scanmalware_verdict', confidence: high ? 0.5 : 0.35,
+        evidence: base({ state:'found', scanId:s.id, scanDate: smFmtDate(when), riskLevel:s.level, providerVerdict:s.verdict, providerScore:s.score, providerConfidence:s.confidence, stale }),
+        title: `ScanMalware clasificó su análisis del ${smFmtDate(when)} como «${label}»`,
+        desc: `Clasificación automática del propio servicio (nivel de riesgo: ${s.level === 'unknown' ? 'no reconocido' : s.level}${s.score !== null ? '; puntuación ' + s.score + '/100 en la escala de ScanMalware, que no es una probabilidad' : ''}${s.confidence !== null ? '; confianza declarada ' + s.confidence + '%' : ''}). Es la opinión de un tercero sobre la página tal como estaba ese día, no una comprobación de Vigía: puede haber falsos positivos y falsos negativos, y el sitio pudo cambiar o ser limpiado desde entonces. Un nivel bajo no demuestra que sea seguro.${stale ? ' Ese análisis tiene más de ' + SM_STALE_DAYS + ' días.' : ''}${s.factors.length ? ' Factores que cita el servicio: ' + s.factors.join('; ') + '.' : ''}${s.categories.length ? ' Categorías: ' + s.categories.join(', ') + '.' : ''}${high ? ' Contrástalo abriendo el informe original en ScanMalware (sin visitar el sitio).' : ''}` });
+    } else if(c.summaryError){
+      limit('reputation.scanmalware_summary_unavailable', 'No se pudo leer el resumen del análisis más reciente', 'Se encontró la lista de análisis, pero no su clasificación. ' + smErrorText(c.summaryError), { state:'unavailable', code: c.summaryError.extCode || (c.summaryError.name || null) });
+    }
+  }
+  limit('reputation.scanmalware_limitations', 'Qué no cubre esta consulta a ScanMalware',
+    'Solo consulta análisis PÚBLICOS ya existentes: no se lanza ningún escaneo nuevo, no se ven los no listados ni los privados y no se evalúa la URL completa (ruta ni parámetros), solo el dominio. Cada análisis es una foto de un día concreto y su clasificación es automática (puede incluir un análisis asistido por IA del propio servicio). Vigía ordena por fecha lo que el servicio devuelve (hasta ' + SM_LIST_LIMIT + ' filas); el orden del servicio no está documentado' + (c.mayBeIncomplete ? ' y esta lista llegó al máximo, así que puede faltar algún análisis más reciente' : '') + '. Se usa sin clave de API (límites anónimos). Este resultado nunca se suma a la puntuación local.',
+    { state:'partial' });
+  return F;
+}
+function renderScanMalwareMeta(c){
+  const row = (k, v) => `<div class="assess-row"><span>${escapeHtml(k)}</span><span>${v}</span></div>`;
+  const rows = [row('Proveedor', 'ScanMalware.com (tercero, ajeno a Vigía)'), row('Consulta realizada', escapeHtml(smFmtDate(c.queriedAt)))];
+  if(c.domain) rows.push(row('Dato enviado', '<code>' + escapeHtml(c.domain) + '</code> (solo el dominio)'));
+  if(c.scans && c.scans.length){
+    const latest = c.scans[0];
+    rows.push(row('Análisis más reciente', escapeHtml(smFmtDate(latest.when)) + ' · ' + escapeHtml(smAgeText(latest.when, c.queriedAt)) + (SM_UUID_RE.test(latest.id) ? ' · <a href="' + SM_REPORT_BASE + latest.id + '" target="_blank" rel="noopener noreferrer">abrir informe ↗</a>' : '')));
+    if(c.summary) rows.push(row('Resultado del servicio', escapeHtml(c.summary.verdict || c.summary.level) + ' (nivel: ' + escapeHtml(c.summary.level) + ')'));
+    const more = c.scans.slice(0, SM_SHOW_SCANS).map(s => '<li>' + escapeHtml(smFmtDate(s.when)) + (s.host ? ' · <code>' + escapeHtml(s.host) + '</code>' : '') + (s.title ? ' · «' + escapeHtml(s.title) + '»' : '') + '</li>').join('');
+    rows.push(`<div class="assess-lim"><b>Análisis devueltos</b> (los ${Math.min(SM_SHOW_SCANS, c.scans.length)} más recientes de ${c.scans.length}; el texto procede de las páginas analizadas, no de Vigía):<ul>${more}</ul></div>`);
+  } else if(!c.notQueried && !c.error){
+    rows.push(row('Resultado del servicio', 'sin análisis públicos'));
+  }
+  rows.push(row('Fuente de la evidencia', 'Reputación de un tercero'));
+  return '<div class="assess-panel"><h3>ScanMalware · ficha de la consulta</h3>' + rows.join('') + '</div>';
+}
+/* Consulta completa: elegibilidad → consentimiento (Centro de privacidad) → lista → resumen del más reciente. Un error de PRIVACIDAD
+   (sin permiso, bloqueado, modo local) se propaga; el resto se convierte en «no disponible», nunca en «sin historial». */
+async function runScanMalwareLookup(host, nowMs){
+  nowMs = Number.isFinite(nowMs) ? nowMs : Date.now();
+  const ctx = { host: String(host || '').toLowerCase().replace(/\.$/, ''), domain:null, queriedAt:nowMs, scans:[], ignored:0, mayBeIncomplete:false, summary:null, summaryError:null, error:null, notQueried:null };
+  const q = smQueryDomain(host);
+  if(!q.ok){ ctx.notQueried = q.reason; return { ctx, findings: analyzeScanMalwareEvidence(ctx) }; }
+  ctx.domain = q.domain; ctx.host = q.host;
+  const warnings = ['Solo se envía el dominio registrable' + (q.host !== q.domain ? ' («' + q.domain + '», no «' + q.host + '»)' : '') + ': nunca la ruta, los parámetros, el fragmento ni credenciales de la URL.',
+    'Es una consulta de solo lectura: Vigía no envía ninguna URL para que la escaneen.',
+    'ScanMalware registra tu IP y la consulta durante unos 14-30 días y puede usar el dominio consultado para decidir qué analiza su propio escáner.'];
+  await requestExternalConsent(['scanmalware'], { preview: 'Dominio «' + q.domain + '»: lista de análisis públicos previos y resumen del más reciente (ScanMalware)', warnings });
+  try{
+    const r = await lookupScanMalwareScans(q.domain, nowMs);
+    ctx.scans = r.scans; ctx.ignored = r.ignored; ctx.mayBeIncomplete = r.mayBeIncomplete;
+  }catch(err){
+    if(isPrivacyBlockError(err)) throw err;
+    ctx.error = err;
+  }
+  if(!ctx.error && ctx.scans.length){
+    try{ ctx.summary = await lookupScanMalwareSummary(ctx.scans[0].id, nowMs); }
+    catch(err){ if(isPrivacyBlockError(err)) throw err; ctx.summaryError = err; }
+  }
+  return { ctx, findings: analyzeScanMalwareEvidence(ctx) };
+}
+document.addEventListener('click', async (e)=>{
+  const btn = e.target.closest('.scanmalware-btn');
+  if(!btn) return;
+  const host = decodeURIComponent(btn.dataset.host);
+  const box = document.getElementById(btn.dataset.target);
+  if(!box) return;
+  const originalText = btn.textContent;
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> consultando ScanMalware…';
+  try{
+    const r = await runScanMalwareLookup(host);
+    box.innerHTML = `<p class="hint" style="margin-bottom:8px;"><b style="color:var(--text);">Evidencia externa</b> — esto es lo que dice un tercero ajeno a Vigía, en una fecha concreta. No se mezcla con el veredicto ni con la puntuación calculados arriba.</p>${renderScanMalwareMeta(r.ctx)}${renderFindings(r.findings, 'url')}`;
+  }catch(err){
+    box.innerHTML = renderFindings([{ sev:'low', id:'reputation.scanmalware_unavailable', role:'limitation', confidence:1, evidence:{ provider:'ScanMalware', state:'unavailable', errorMessage:(err && err.message) || null }, title:'Consulta externa no disponible: ScanMalware', desc: smErrorText(err) }], 'url');
+  }
+  btn.disabled = false;
+  btn.textContent = originalText;
+});
+
 /* v206 fase 5 — Análisis DNS avanzado: primero un panel de CONSENTIMIENTO que enumera qué se consultará; solo se ejecuta al confirmar. */
 document.addEventListener('click', async (e)=>{
   const open = e.target.closest('.dns-adv-btn'); const run = e.target.closest('.dns-adv-run');
@@ -7688,6 +7908,7 @@ function renderUrlResult(res){
   saveHistory('url', res.host, score, {tags: Object.assign({domain: res.host}, brand?{brand}:{})});
   const manualLinks = [
     {name:'urlscan.io', href:'https://urlscan.io/search/#'+encodeURIComponent(res.host)},
+    {name:'ScanMalware', href:'https://scanmalware.com/search?q='+encodeURIComponent(res.host)},
     {name:'VirusTotal', href:'https://www.virustotal.com/gui/domain/'+encodeURIComponent(res.host)},
     {name:'Google Transparency Report', href:'https://transparencyreport.google.com/safe-browsing/search?url='+encodeURIComponent(res.host)},
     {name:'Whois', href:'https://who.is/whois/'+encodeURIComponent(res.host)},
@@ -7746,6 +7967,12 @@ function renderUrlResult(res){
       <p class="hint">Con tu permiso, se consultan listas de bloqueo públicas (DNSBL, sin necesidad de clave de API; vía cloudflare-dns.com se envía el nombre de dominio —o la IP, invertida— y, si la lista da «no listado», una entrada de prueba fija de la propia lista, sin datos tuyos) y el historial público de escaneos de urlscan.io. Un resultado puede ser listado, no listado, error o no concluyente: este último no significa ni lo uno ni lo otro. VirusTotal, Google Safe Browsing y AbuseIPDB no se consultan automáticamente porque requieren una clave de API que Vigía no pide ni guarda — se dejan como enlaces manuales más abajo. El resultado se muestra siempre por separado, como evidencia de terceros, sin mezclarse con el veredicto calculado arriba.</p>
       <div class="row mt"><button class="btn ghost reputation-evidence-btn" data-host="${encodeURIComponent(res.host)}" data-target="rep-${intelUid}">Consultar reputación externa</button></div>
       <div id="rep-${intelUid}" class="mt"></div>
+    </div>
+    <div class="result-block only-avanzado">
+      <h3>Evidencia externa (ScanMalware · historial)</h3>
+      <p class="hint">Consulta manual y de solo lectura: con tu permiso, Vigía pregunta a ScanMalware.com si el dominio ya tiene análisis públicos previos y lee el resumen del más reciente. Solo se envía el dominio registrable (nunca la ruta, los parámetros ni el fragmento) y <b style="color:var(--text);">Vigía no pide que se escanee nada</b>: no se lanza ningún escaneo, público ni de otro tipo. ScanMalware registra tu IP y la consulta unos 14-30 días. No hace falta clave de API y Vigía no la guarda. El resultado es la opinión de un tercero en una fecha concreta: se muestra por separado y no cambia la puntuación de arriba. Ausencia de resultados no significa que sea seguro.</p>
+      <div class="row mt"><button class="btn ghost scanmalware-btn" data-host="${encodeURIComponent(res.host)}" data-target="sm-${intelUid}">Consultar historial en ScanMalware</button></div>
+      <div id="sm-${intelUid}" class="mt"></div>
     </div>
     <div class="result-block only-avanzado">
       <h3>Verificación manual recomendada</h3>
@@ -20566,7 +20793,7 @@ async function analyzeArchiveFile(file){
 /* v209 — Privacy Center: registro cerrado de servicios externos con consentimiento centralizado (proveedor, datos, finalidad), modo
    exclusivamente local separado de «no guardar historial», redacción de URLs antes de enviarlas, retención y borrado del historial,
    liberación de datos temporales (URLs blob:, informes, cachés de correo) y PDF anonimizado. Ver el bloque «v209» al inicio de los scripts. */
-const VIGIA_BUILD = 'v210'; // versión de esta compilación; el nombre de caché del Service Worker (vigia-shell-v210) debe coincidir
+const VIGIA_BUILD = 'v211'; // versión de esta compilación; el nombre de caché del Service Worker (vigia-shell-v211) debe coincidir
 try{ const vEl = document.getElementById('vigia-version'); if(vEl) vEl.textContent = 'Vigía ' + VIGIA_BUILD; }catch(_){ /* sin pie */ }
 const ARTIFACT_EXT_KINDS = Object.freeze({
   png:'image', jpg:'image', jpeg:'image', gif:'image', bmp:'image', webp:'image', svg:'image',
