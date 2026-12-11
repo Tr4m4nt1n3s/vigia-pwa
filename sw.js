@@ -1,11 +1,11 @@
-/* Service Worker de Vigía — v213 (Technical Consolidation: allowlist y precaché de vendor/*.js autohospedados;
-   resto sin cambios de lógica respecto a v207-v212).
+/* Service Worker de Vigía — v214 (corrección visual del diálogo de consulta externa en modo oscuro;
+   sin cambios de lógica respecto a v213).
 
    Sube este archivo a GitHub en la MISMA carpeta que el .html (index.html o
    vigia-analisis-amenazas.html), manifest.json y las carpetas icons/ y vendor/.
 
    IMPORTANTE al publicar una versión nueva del .html: sube también este archivo
-   con CACHE_VERSION incrementado (v213 -> v214 -> ...). El navegador solo
+   con CACHE_VERSION incrementado (v214 -> v215 -> ...). El navegador solo
    reinstala el Service Worker cuando sw.js cambia byte a byte; cambiar
    CACHE_VERSION es la forma de forzarlo y de que se purguen las cachés viejas.
 
@@ -21,7 +21,7 @@
      peticiones a otros orígenes, ni respuestas con Cache-Control: no-store.
    - Cada ámbito (scope) usa su propia caché; limpiar una no toca las de otras apps del
      mismo origen. */
-const CACHE_VERSION = 'vigia-shell-v213';
+const CACHE_VERSION = 'vigia-shell-v214';
 const CACHE_PREFIX  = 'vigia-shell-';
 
 const SCOPE_URL  = new URL(self.registration.scope);      // p. ej. https://host/vigia-pwa/
