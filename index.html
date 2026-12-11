@@ -2964,10 +2964,10 @@ const EXTERNAL_PROVIDERS = Object.freeze({
     purpose:'Descubrir con qué direcciones IP sale tu navegador a internet, para ver si una videollamada (WebRTC) las revela.',
     sends:'Una solicitud STUN estándar (UDP, puerto 19302); el servidor ve tu IP pública y responde con ella.', notes:'' },
   cdn_cdnjs: { kind:'library', name:'cdnjs · componentes de la app', hosts:['cdnjs.cloudflare.com'],
-    purpose:'Descargar un componente que Vigía carga solo cuando lo necesitas: jsPDF (exportar PDF), JSZip (leer APK/IPA/ZIP/Office) o Tesseract.js (OCR).',
+    purpose:'Descargar un componente de Vigía: Tesseract.js (OCR), que siempre se baja bajo demanda, o —solo si la copia que acompaña a Vigía no está disponible— jsPDF (exportar PDF) o JSZip (leer APK/IPA/ZIP/Office).',
     sends:'No se envía nada de lo que analizas. El servidor ve tu IP, tu navegador y que has pedido ese componente.', notes:'Se comprueba con SRI (integridad) cuando el navegador lo permite.' },
   cdn_jsdelivr: { kind:'library', name:'jsDelivr · componentes de la app', hosts:['cdn.jsdelivr.net'],
-    purpose:'Descargar jsQR (lector de QR de respaldo) y, para el OCR, el worker, el núcleo WebAssembly y los datos de idioma de Tesseract.js.',
+    purpose:'Descargar, para el OCR, el worker, el núcleo WebAssembly y los datos de idioma de Tesseract.js y —solo si la copia que acompaña a Vigía no está disponible— jsQR (lector de QR).',
     sends:'No se envía nada de lo que analizas. El servidor ve tu IP, tu navegador y que has pedido esos componentes.', notes:'Los recursos que Tesseract.js descarga dentro de su worker no pueden llevar SRI (limitación del navegador).' }
 });
 const PRIV_PROVIDER_IDS = Object.freeze(Object.keys(EXTERNAL_PROVIDERS));
@@ -3339,7 +3339,7 @@ async function privWipeAll(includeCaches){
   try{ Object.keys(sessionStorage).forEach(k => { if(/^vigia/i.test(k)) sessionStorage.removeItem(k); }); }catch(_){ /* nada */ }
   privFreeTemporaryData({ all: true });
   privRevokeAllGrants(); _privExtLog.length = 0;
-  document.querySelectorAll('.export-pdf-btn, .export-pdf-all-btn').forEach(b => { b.disabled = true; });
+  document.querySelectorAll('.export-pdf-btn, .export-pdf-all-btn, .export-json-btn, .export-json-all-btn').forEach(b => { b.disabled = true; });
   let cachesDeleted = 0;
   if(includeCaches && window.caches){
     try{
@@ -3608,6 +3608,277 @@ function privInitCenter(){
   });
 }
 document.addEventListener('DOMContentLoaded', privInitCenter);
+</script>
+
+<script>
+/* =========================================================================
+   v213 — Technical Consolidation (VIGIA_ROADMAP.md). Bloque aislado: si algo aquí fallara, el resto de la app sigue
+   funcionando (cada <script> es independiente). Contiene, en un único sitio y con una API pequeña y congelada:
+   1) VIGIA_VENDOR + vigiaEnsureVendor(): carga ÚNICA de componentes de terceros (jsPDF, JSZip, jsQR). Primero la copia
+      autohospedada (carpeta vendor/, mismo origen, con SRI); SOLO si no está disponible se recurre al CDN, y entonces
+      pasa por el consentimiento del Centro de privacidad (requestExternalConsent) como siempre. Tesseract.js (OCR) NO
+      se autohospeda en esta versión (worker + núcleo WebAssembly + datos de idioma: decenas de MB); sigue por CDN, opt-in.
+   2) VigiaWorkers: ejecución de funciones PURAS pesadas en un Web Worker creado desde blob: (worker-src ya lo permite) con
+      el MISMO código de producción (Function.prototype.toString, sin copias), umbral de tamaño y respaldo síncrono.
+   3) VigiaExport: exportación JSON (esquema vigia.report/1) e indicadores observados (IOC), local, sin red.
+   Nada de esto añade llamadas externas automáticas ni guarda datos nuevos. */
+
+/* ---------- 1) Componentes de terceros: copia local primero, CDN solo como respaldo con consentimiento ---------- */
+const VIGIA_VENDOR = Object.freeze({
+  jspdf: Object.freeze({
+    label: 'jsPDF 3.0.3', ready: () => !!(window.jspdf && window.jspdf.jsPDF),
+    local: Object.freeze({ path: 'vendor/jspdf.umd.min.js', sri: 'sha384-GwHhSt8QjC7J+v0zZ0Flfho/T76YHEcCL9w4rvjTIUHauh6gWJeBSIi3vWXxNhtA' }),
+    cdn: Object.freeze({ provider: 'cdn_cdnjs', url: 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/3.0.3/jspdf.umd.min.js', sri: 'sha384-GwHhSt8QjC7J+v0zZ0Flfho/T76YHEcCL9w4rvjTIUHauh6gWJeBSIi3vWXxNhtA', host: 'cdnjs.cloudflare.com' })
+  }),
+  jszip: Object.freeze({
+    label: 'JSZip 3.10.1', ready: () => !!window.JSZip,
+    local: Object.freeze({ path: 'vendor/jszip.min.js', sri: 'sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG' }),
+    cdn: Object.freeze({ provider: 'cdn_cdnjs', url: 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js', sri: 'sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG', host: 'cdnjs.cloudflare.com' })
+  }),
+  jsqr: Object.freeze({
+    // La copia local es el artefacto original del paquete npm jsqr@1.4.0 (dist/jsQR.js, sin minificar); el CDN sirve
+    // una versión minificada por jsDelivr, de ahí que los hashes SRI sean distintos.
+    label: 'jsQR 1.4.0', ready: () => typeof window.jsQR === 'function',
+    local: Object.freeze({ path: 'vendor/jsQR.js', sri: 'sha384-b5Ya4Bq3qCyz39m2ISh+4DxjAIljdeFwK/BsXLuj9gugaNwAcj/ia15fxNZL9Nlx' }),
+    cdn: Object.freeze({ provider: 'cdn_jsdelivr', url: 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js', sri: 'sha384-hStSInNIZ8ljtOVrmrgf7zdHMapaLBWoSnPTtF0nzsybp4+LuhDz6sHuEVpWIX8o', host: 'cdn.jsdelivr.net' })
+  })
+});
+const _vigiaVendorState = {}; // id -> 'present' | 'local' | 'cdn' | 'error'
+function vigiaInjectScript(src, sri){
+  return new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = src; s.crossOrigin = 'anonymous'; if(sri) s.integrity = sri;
+    s.onload = () => resolve(s);
+    s.onerror = () => { try{ s.remove(); }catch(_){ /* nada */ } reject(new Error('no se pudo cargar ' + src)); };
+    document.head.appendChild(s);
+  });
+}
+/* Devuelve 'present' | 'local' | 'cdn'. Lanza si no hay ni copia local ni consentimiento/descarga del CDN. */
+async function vigiaEnsureVendor(id){
+  const spec = VIGIA_VENDOR[id];
+  if(!spec) throw new Error('componente desconocido: ' + id);
+  if(spec.ready()){ if(!_vigiaVendorState[id]) _vigiaVendorState[id] = 'present'; return _vigiaVendorState[id]; }
+  try{
+    await vigiaInjectScript(new URL(spec.local.path, document.baseURI).href, spec.local.sri);
+    if(spec.ready()){ _vigiaVendorState[id] = 'local'; return 'local'; }
+  }catch(_){ /* copia local ausente o con SRI distinto: se recurre al respaldo */ }
+  await requestExternalConsent(spec.cdn.provider, { preview: spec.label + ' desde ' + spec.cdn.host + ' (la copia incluida con Vigía no está disponible)' });
+  await vigiaInjectScript(spec.cdn.url, spec.cdn.sri);
+  if(!spec.ready()){ _vigiaVendorState[id] = 'error'; throw new Error(spec.label + ' no se inicializó'); }
+  _vigiaVendorState[id] = 'cdn';
+  return 'cdn';
+}
+
+/* ---------- 2) Web Workers para funciones puras pesadas ---------- */
+const VIGIA_WORKER_MIN_BYTES = 512 * 1024;   // por debajo, el coste de crear un worker no compensa: se ejecuta en el hilo principal
+const VIGIA_WORKER_TIMEOUT_MS = 60 * 1000;
+const _vigiaWorkerStats = { started: 0, completed: 0, fallback: 0, lastError: null };
+function vigiaRunInWorker(fn, fnName, args, transfer){
+  return new Promise((resolve, reject) => {
+    let worker = null, url = null, done = false, timer = null;
+    const finish = (err, val) => {
+      if(done) return; done = true;
+      clearTimeout(timer);
+      try{ if(worker) worker.terminate(); }catch(_){ /* nada */ }
+      try{ if(url) URL.revokeObjectURL(url); }catch(_){ /* nada */ }
+      if(err) reject(err); else resolve(val);
+    };
+    try{
+      if(typeof Worker !== 'function' || typeof Blob !== 'function') throw new Error('Web Workers no disponibles');
+      const code = fn.toString() + '\n;self.onmessage=function(e){var d=e.data;try{self.postMessage({ok:true,out:' + fnName + '.apply(null,d.args)});}catch(err){self.postMessage({ok:false,error:String(err&&err.message||err)});}};';
+      url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
+      worker = new Worker(url);
+      _vigiaWorkerStats.started++;
+      worker.onmessage = e => { const m = e.data || {}; if(m.ok){ _vigiaWorkerStats.completed++; finish(null, m.out); } else finish(new Error(m.error || 'error en el worker')); };
+      worker.onerror = e => finish(new Error((e && e.message) || 'error en el worker'));
+      timer = setTimeout(() => finish(new Error('tiempo agotado en el worker')), VIGIA_WORKER_TIMEOUT_MS);
+      worker.postMessage({ args }, transfer || []);
+    }catch(err){ finish(err); }
+  });
+}
+/* Misma firma y mismo resultado que extractStrings(); para entradas grandes la ejecuta fuera del hilo principal. Si el worker
+   no está disponible o falla, se usa la versión síncrona (el resultado es el mismo; solo cambia dónde se calcula). */
+async function extractStringsAsync(buffer, minLen){
+  const len = buffer && (buffer.byteLength != null ? buffer.byteLength : buffer.length);
+  if(!(len >= VIGIA_WORKER_MIN_BYTES)) return extractStrings(buffer, minLen);
+  try{
+    const copy = (buffer instanceof ArrayBuffer ? new Uint8Array(buffer) : new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength)).slice(); // copia propia: el original nunca se transfiere ni se desconecta
+    return await vigiaRunInWorker(extractStrings, 'extractStrings', [copy.buffer, minLen], [copy.buffer]);
+  }catch(err){
+    _vigiaWorkerStats.fallback++; _vigiaWorkerStats.lastError = String(err && err.message || err);
+    return extractStrings(buffer, minLen);
+  }
+}
+
+/* ---------- 3) Exportación JSON e indicadores observados (IOC) ---------- */
+const VIGIA_JSON_SCHEMA = 'vigia.report/1';
+const VIGIA_JSON_BATCH_SCHEMA = 'vigia.batch/1';
+const VIGIA_JSON_LIMITATIONS = Object.freeze([
+  'La puntuación resume señales heurísticas locales; no es una probabilidad ni un veredicto de seguridad.',
+  'Que no haya señales no significa que algo sea seguro: revisa la cobertura (assessment.coverage).',
+  'Un indicador (IOC) es algo observado durante el análisis; no implica por sí solo que sea malicioso.',
+  'Los indicadores solo se extraen de datos estructurados del propio análisis; no se infieren ni se consultan servicios externos.'
+]);
+const VIGIA_IOC_EVIDENCE_KEYS = Object.freeze({ host:'host', decodedHost:'host', domain:'host', ip:'ip', sha256:'sha256', imphash:'imphash', urls:'urls' });
+const VIGIA_SECRET_KEY_RE = /pass(word|wd)?|secret|api[_-]?key|authorization|cookie|bearer|credential|private[_-]?key/i;
+
+function vigiaIsIPv4(v){ return /^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)$/.test(v); }
+function vigiaIsIPv6(v){
+  if(typeof v !== 'string' || v.length > 45 || !/^[0-9A-Fa-f:.]+$/.test(v) || v.indexOf(':') < 0) return false;
+  try{ return new URL('http://[' + v + ']/').hostname.length > 2; }catch(_){ return false; }
+}
+function vigiaIsDomain(v){
+  if(typeof v !== 'string' || v.length < 4 || v.length > 253) return false;
+  const labels = v.toLowerCase().split('.');
+  if(labels.length < 2) return false;
+  if(!labels.every(l => /^(?:xn--)?[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(l))) return false;
+  return /^(?:[a-z]{2,63}|xn--[a-z0-9-]{1,59})$/.test(labels[labels.length - 1]);
+}
+function vigiaIsPrivateIp(ip){
+  if(vigiaIsIPv4(ip)){ const p = ip.split('.').map(Number); return p[0] === 10 || p[0] === 127 || p[0] === 0 || (p[0] === 169 && p[1] === 254) || (p[0] === 172 && p[1] >= 16 && p[1] <= 31) || (p[0] === 192 && p[1] === 168); }
+  const l = String(ip).toLowerCase(); return l === '::1' || l === '::' || /^f[cd]/.test(l) || /^fe[89ab]/.test(l);
+}
+function vigiaDefang(type, value){
+  const v = String(value);
+  if(type === 'url') return v.replace(/^http/i, m => m[0] === 'H' ? 'Hxxp' : 'hxxp').replace(/^(\w+:\/\/[^\/?#]+)/, m => m.replace(/\./g, '[.]'));
+  if(type === 'host' || type === 'ip') return v.replace(/\./g, '[.]').replace(/:/g, '[:]');
+  return v;
+}
+function vigiaMaskUrlSafe(u){ try{ return typeof maskSensitiveInUrlString === 'function' ? maskSensitiveInUrlString(u) : String(u).split(/[?#]/)[0]; }catch(_){ return String(u).split(/[?#]/)[0]; } }
+
+/* Extrae IOC SOLO de campos estructurados conocidos (vocabulario cerrado) y del asunto estructurado del informe; cada valor pasa por un
+   validador estricto y conserva de qué hallazgo procede. Devuelve [{type,value,defanged,scope?,sources:[{finding,dim}]}] sin duplicados. */
+function vigiaExtractIocs(report, opts){
+  opts = opts || {};
+  const map = new Map();
+  const add = (type, value, source, scope) => {
+    if(typeof value !== 'string') return;
+    let v = value.trim(); if(!v || v.length > 2000) return;
+    if(type === 'host'){ v = v.toLowerCase().replace(/\.$/, ''); if(vigiaIsIPv4(v) || vigiaIsIPv6(v)){ type = 'ip'; } else if(!vigiaIsDomain(v)) return; }
+    if(type === 'ip'){ if(!(vigiaIsIPv4(v) || vigiaIsIPv6(v))) return; v = v.toLowerCase(); scope = vigiaIsPrivateIp(v) ? 'private' : 'public'; }
+    if(type === 'sha256'){ if(!/^[0-9a-f]{64}$/i.test(v)) return; v = v.toLowerCase(); }
+    if(type === 'imphash'){ if(!/^[0-9a-f]{32}$/i.test(v)) return; v = v.toLowerCase(); }
+    if(type === 'url'){ if(!/^https?:\/\/[^\s]+$/i.test(v)) return; v = vigiaMaskUrlSafe(v); }
+    const key = type + '\u0000' + v;
+    let e = map.get(key);
+    if(!e){ e = { type, value: v, defanged: vigiaDefang(type, v), sources: [] }; if(scope) e.scope = scope; map.set(key, e); }
+    if(!e.sources.some(s => s.finding === source.finding)) e.sources.push(source);
+  };
+  const subjectSrc = { finding: null, dim: null, from: 'subject' };
+  try{
+    if(report && report.kind === 'url'){
+      let u = null; try{ u = new URL(String(report.rawUrl || '')); }catch(_){ u = null; }
+      if(u && /^https?:$/.test(u.protocol)){ add('url', /^https?:\/\/\S+$/i.test(String(report.subject || '')) ? String(report.subject) : u.href, subjectSrc); add('host', u.hostname.replace(/^\[|\]$/g, ''), subjectSrc); }
+    } else if(report && report.kind === 'ip' && report.subject){ add('ip', String(report.subject), subjectSrc); }
+  }catch(_){ /* sin IOC de asunto */ }
+  (Array.isArray(report && report.findings) ? report.findings : []).forEach(f => {
+    const ev = f && f.evidence; if(!ev || typeof ev !== 'object') return;
+    const src = { finding: f.id || null, dim: f.dim || null };
+    Object.keys(VIGIA_IOC_EVIDENCE_KEYS).forEach(k => {
+      if(!(k in ev)) return;
+      const t = VIGIA_IOC_EVIDENCE_KEYS[k], val = ev[k];
+      if(t === 'urls'){ if(Array.isArray(val)) val.slice(0, 50).forEach(x => add('url', x, src)); }
+      else add(t, val, src);
+    });
+  });
+  const list = Array.from(map.values());
+  // Modo anonimizado: solo dominios y huellas de archivo (las IP y las URL completas se omiten, igual que en el PDF anonimizado).
+  return opts.anonymize ? list.filter(i => i.type === 'host' || i.type === 'sha256' || i.type === 'imphash') : list;
+}
+
+/* Evidencia serializable y acotada; las claves con aspecto de credencial se ocultan y las URL se enmascaran. */
+function vigiaJsonSafe(v, depth){
+  depth = depth || 0;
+  if(v == null || typeof v === 'boolean') return v;
+  if(typeof v === 'number') return isFinite(v) ? v : null;
+  if(typeof v === 'string'){ const s = /^https?:\/\//i.test(v) ? vigiaMaskUrlSafe(v) : v; return s.length > 400 ? s.slice(0, 400) + '…' : s; }
+  if(depth >= 4) return '[omitido: profundidad]';
+  if(Array.isArray(v)) return v.slice(0, 50).map(x => vigiaJsonSafe(x, depth + 1));
+  if(typeof v === 'object'){
+    const out = {};
+    Object.keys(v).slice(0, 50).forEach(k => { out[k] = VIGIA_SECRET_KEY_RE.test(k) ? '[oculto]' : vigiaJsonSafe(v[k], depth + 1); });
+    return out;
+  }
+  return undefined;
+}
+
+function vigiaBuildReportJson(report, opts){
+  opts = opts || {};
+  const anon = !!opts.anonymize;
+  const src = report || {};
+  const findings = Array.isArray(src.findings) ? src.findings.filter(Boolean) : [];
+  const a = anon && typeof privAnonymizeReport === 'function' ? privAnonymizeReport(Object.assign({}, src, { findings })) : null;
+  const modDefault = (typeof DIM_MODULE_DEFAULT === 'object' && DIM_MODULE_DEFAULT[src.kind]) || null;
+  let assessment = null;
+  try{
+    if(typeof assessFindings === 'function'){
+      const moduleType = (typeof ASSESS_MODULE_ALIAS === 'object' && ASSESS_MODULE_ALIAS[src.kind]) || src.kind;
+      const x = assessFindings(findings, moduleType);
+      assessment = { status: x.status, coverage: { state: x.coverage.state, limitations: x.coverage.limitations.length }, signals: x.evidence.signals, checks_ok: x.evidence.checks_ok, dimensions: { threat: x.dims.hasThreat ? x.dims.threatScore : null, authenticity: x.dims.hasAuthenticity ? x.dims.authenticityScore : null, privacy: x.dims.hasPrivacy ? x.dims.privacyScore : null } };
+    }
+  }catch(_){ assessment = null; }
+  const outFindings = findings.map((f, i) => {
+    let dim = f.dim || null;
+    if(!dim){ try{ dim = typeof classifyDimension === 'function' ? classifyDimension(String(f.title || ''), modDefault) : modDefault; }catch(_){ dim = modDefault; } }
+    const o = { id: f.id || null, sev: f.sev || null, dim: dim || null, confidence: typeof f.confidence === 'number' ? f.confidence : null,
+      title: a ? a.findings[i].title : String(f.title || ''), description: a ? a.findings[i].desc : String(f.desc || '') };
+    if(!anon && f.evidence) o.evidence = vigiaJsonSafe(f.evidence);
+    return o;
+  });
+  const iocs = vigiaExtractIocs(src, { anonymize: anon });
+  return {
+    schema: VIGIA_JSON_SCHEMA,
+    generator: { app: 'Vigía', build: (typeof VIGIA_BUILD === 'string' ? VIGIA_BUILD : null) },
+    exported_at: new Date().toISOString(),
+    anonymized: anon,
+    report: { kind: src.kind || null, title: a ? a.title : (src.title || null), subject: a ? a.subject : (src.subject != null ? (/^https?:\/\//i.test(String(src.subject)) ? vigiaMaskUrlSafe(String(src.subject)) : String(src.subject)) : null),
+      analyzed_at: src.ts ? new Date(src.ts).toISOString() : null, score: { value: typeof src.score === 'number' ? src.score : null, note: 'Puntuación heurística local; no es una probabilidad.' } },
+    assessment,
+    findings: outFindings,
+    iocs,
+    limitations: VIGIA_JSON_LIMITATIONS.slice()
+  };
+}
+function vigiaBuildBatchJson(reports, opts){
+  const items = reports.map(r => vigiaBuildReportJson(r, opts));
+  const seen = new Map();
+  items.forEach(it => it.iocs.forEach(i => { const k = i.type + '\u0000' + i.value; if(!seen.has(k)) seen.set(k, i); }));
+  return { schema: VIGIA_JSON_BATCH_SCHEMA, generator: { app: 'Vigía', build: (typeof VIGIA_BUILD === 'string' ? VIGIA_BUILD : null) }, exported_at: new Date().toISOString(),
+    anonymized: !!(opts && opts.anonymize), reports: items.map(it => { const c = Object.assign({}, it); delete c.limitations; delete c.generator; delete c.exported_at; return c; }),
+    iocs: Array.from(seen.values()), limitations: VIGIA_JSON_LIMITATIONS.slice() };
+}
+function vigiaDownloadJson(obj, baseName){
+  const d = new Date(), p = n => String(n).padStart(2, '0');
+  const name = 'vigia-' + baseName + '-' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()) + (obj.anonymized ? '-anonimizado' : '') + '.json';
+  const url = URL.createObjectURL(new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' }));
+  const a = document.createElement('a'); a.href = url; a.download = name; a.rel = 'noopener'; a.style.display = 'none';
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { try{ a.remove(); }catch(_){ /* nada */ } try{ URL.revokeObjectURL(url); }catch(_){ /* nada */ } }, 1500);
+  return name;
+}
+document.addEventListener('click', e => {
+  const one = e.target.closest && e.target.closest('.export-json-btn');
+  const all = e.target.closest && e.target.closest('.export-json-all-btn');
+  if(!one && !all) return;
+  try{
+    const anon = (one || all).dataset.anon === '1';
+    if(one){
+      const stored = reportStore[one.dataset.uid]; if(!stored) return;
+      vigiaDownloadJson(vigiaBuildReportJson(stored, { anonymize: anon }), stored.kind || 'informe');
+    } else {
+      const reports = (all.dataset.uids || '').split(',').filter(Boolean).map(u => reportStore[u]).filter(Boolean); if(!reports.length) return;
+      vigiaDownloadJson(vigiaBuildBatchJson(reports, { anonymize: anon }), (all.dataset.kind || 'lote') + '-lote-' + reports.length);
+    }
+  }catch(err){ alert('No se pudo generar el JSON: ' + ((err && err.message) || 'error desconocido')); }
+});
+
+/* API pública mínima y congelada (para pruebas y documentación); no expone datos de ningún análisis. */
+const VigiaCore = Object.freeze({
+  version: () => (typeof VIGIA_BUILD === 'string' ? VIGIA_BUILD : null),
+  vendor: Object.freeze({ registry: VIGIA_VENDOR, ensure: vigiaEnsureVendor, state: () => Object.assign({}, _vigiaVendorState) }),
+  workers: Object.freeze({ minBytes: VIGIA_WORKER_MIN_BYTES, stats: () => Object.assign({}, _vigiaWorkerStats), extractStrings: extractStringsAsync }),
+  exporter: Object.freeze({ schema: VIGIA_JSON_SCHEMA, buildReport: vigiaBuildReportJson, buildBatch: vigiaBuildBatchJson, extractIocs: vigiaExtractIocs, defang: vigiaDefang })
+});
 </script>
 
 <script>
@@ -5248,7 +5519,7 @@ function pulseSignal(score){
 
 /* =========================================================================
    Exportación a PDF — compartida por los 4 módulos.
-   jsPDF se carga bajo demanda desde CDN (igual que Tesseract/JSZip), solo
+   jsPDF se carga bajo demanda (v213: copia autohospedada en vendor/, CDN solo como respaldo), solo
    la primera vez que alguien pulsa "Exportar a PDF". Todo el resto del PDF
    se genera y descarga localmente en el navegador.
    ========================================================================= */
@@ -5256,15 +5527,7 @@ function pulseSignal(score){
 let jsPDFLoaded = false;
 async function ensureJsPDF(){
   if(jsPDFLoaded || (window.jspdf && window.jspdf.jsPDF)){ jsPDFLoaded = true; return; }
-  await requestExternalConsent('cdn_cdnjs', { preview: 'jsPDF 3.0.3 desde cdnjs.cloudflare.com' }); // v209
-  await new Promise((resolve, reject)=>{
-    const s = document.createElement('script');
-    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/3.0.3/jspdf.umd.min.js';
-    s.crossOrigin = 'anonymous';
-    s.integrity = 'sha384-GwHhSt8QjC7J+v0zZ0Flfho/T76YHEcCL9w4rvjTIUHauh6gWJeBSIi3vWXxNhtA';
-    s.onload = resolve; s.onerror = reject;
-    document.head.appendChild(s);
-  });
+  await vigiaEnsureVendor('jspdf'); // v213: copia local (vendor/) primero; el CDN solo como respaldo y con consentimiento (v209)
   jsPDFLoaded = true;
 }
 
@@ -5275,7 +5538,7 @@ function registerReport(uid, report){
   reportStore[uid] = Object.assign({ ts: Date.now() }, report);
 }
 function exportButtonHtml(uid){
-  return `<button class="btn ghost export-pdf-btn" data-uid="${uid}" data-anon="1" title="Oculta correos, teléfonos, IP, rutas y parámetros de direcciones, tarjetas, IBAN, documentos y tokens detectados; no garantiza el anonimato">PDF anonimizado</button> <button class="btn ghost export-pdf-btn" data-uid="${uid}"><svg aria-hidden="true" style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;vertical-align:-2px;margin-right:5px;"><use href="#icon-download"></use></svg>Exportar a PDF</button>`;
+  return `<button class="btn ghost export-pdf-btn" data-uid="${uid}" data-anon="1" title="Oculta correos, teléfonos, IP, rutas y parámetros de direcciones, tarjetas, IBAN, documentos y tokens detectados; no garantiza el anonimato">PDF anonimizado</button> <button class="btn ghost export-pdf-btn" data-uid="${uid}"><svg aria-hidden="true" style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;vertical-align:-2px;margin-right:5px;"><use href="#icon-download"></use></svg>Exportar a PDF</button> <button class="btn ghost export-json-btn" data-uid="${uid}" data-anon="1" title="JSON con hallazgos, evaluación e indicadores (dominios y huellas) sin evidencias ni datos personales detectados; no garantiza el anonimato">JSON anonimizado</button> <button class="btn ghost export-json-btn" data-uid="${uid}" title="JSON con hallazgos, evidencias e indicadores observados (IOC). Se genera en este dispositivo; las URL y los secretos detectados van enmascarados">Exportar JSON (IOC)</button>`;
 }
 
 /* Hash SHA-256 compartido por los 4 analizadores de archivos (imágenes, documentos,
@@ -8056,6 +8319,8 @@ document.getElementById('url-analyze-btn').addEventListener('click', ()=>{
     out.insertAdjacentHTML('afterbegin', `<div class="row mt" style="margin-bottom:14px;">
       <button class="btn ghost export-pdf-all-btn" data-kind="url" data-uids="${uids.join(',')}"><svg aria-hidden="true" style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;vertical-align:-2px;margin-right:5px;"><use href="#icon-download"></use></svg>Exportar las ${uids.length} URLs en un solo PDF</button>
       <button class="btn ghost export-pdf-all-btn" data-anon="1" data-kind="url" data-uids="${uids.join(',')}" title="Oculta correos, teléfonos, IP, rutas y parámetros de direcciones, tarjetas, IBAN, documentos y tokens detectados; no garantiza el anonimato">PDF anonimizado (todas)</button>
+      <button class="btn ghost export-json-all-btn" data-anon="1" data-kind="url" data-uids="${uids.join(',')}" title="JSON del lote con dominios y huellas, sin evidencias ni datos personales detectados">JSON anonimizado (todas)</button>
+      <button class="btn ghost export-json-all-btn" data-kind="url" data-uids="${uids.join(',')}" title="JSON del lote con hallazgos, evidencias e indicadores observados (IOC)">Exportar JSON (todas)</button>
     </div>`);
   }
   // Se colorea el ECG con la señal más grave del lote, no la última pegada
@@ -11429,15 +11694,7 @@ document.getElementById('app-clear-btn').addEventListener('click', ()=>{
 let jsZipLoaded = false;
 async function ensureJSZip(){
   if(jsZipLoaded || window.JSZip) { jsZipLoaded = true; return; }
-  await requestExternalConsent('cdn_cdnjs', { preview: 'JSZip 3.10.1 desde cdnjs.cloudflare.com' }); // v209
-  await new Promise((resolve, reject)=>{
-    const s = document.createElement('script');
-    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';
-    s.crossOrigin = 'anonymous';
-    s.integrity = 'sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG';
-    s.onload = resolve; s.onerror = reject;
-    document.head.appendChild(s);
-  });
+  await vigiaEnsureVendor('jszip'); // v213: copia local (vendor/) primero; el CDN solo como respaldo y con consentimiento (v209)
   jsZipLoaded = true;
 }
 
@@ -12598,7 +12855,7 @@ async function inventoryDexFiles(zip, dexNames, opts){
       try{ item.struct = parseDexStructure(bytes, { appPackage: opts && opts.appPackage }); }catch(e){ item.struct = { ok:false, state:'unavailable', anomalies:['error_de_parseo: ' + String(e && e.message || e).slice(0, 80)] }; }
       if(item.sizeBytes == null) item.sizeBytes = bytes.length;
       const scanBytes = bytes.length > MAX_DEX_STRING_SCAN_BYTES_PER_FILE ? bytes.slice(0, MAX_DEX_STRING_SCAN_BYTES_PER_FILE) : bytes;
-      const strs = extractStrings(scanBytes, 6);
+      const strs = await extractStringsAsync(scanBytes, 6); // v213: fuera del hilo principal si es grande
       item.stringsStatus = bytes.length > MAX_DEX_STRING_SCAN_BYTES_PER_FILE ? 'partial_limit' : 'complete';
       item.stringsForHaystack = strs.join('\n');
       item.sampleStrings = [...new Set(strs)].filter(s=>/[a-zA-Z]{3}/.test(s)).slice(0, 6).map(s=>s.length>70?s.slice(0,70)+'…':s);
@@ -13108,7 +13365,7 @@ async function analyzeApkFile(file){
       // se recurre a la extracción por cadenas anterior, y se avisa explícitamente
       // de que en este caso el análisis es más limitado (sin exported/intent-filters reales).
       manifestParseError = e.message;
-      manifestStrings = extractStrings(buf, 5);
+      manifestStrings = await extractStringsAsync(buf, 5); // v213
       for(const s of manifestStrings){
         if(/^android\.permission\.[A-Z_]+$/.test(s)){ permissions.add(s); permissionsInferred = true; }
         if(!packageName && /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*){1,}$/i.test(s) && !s.startsWith('android.') && !s.includes('schemas.android')){ packageName = s; packageInferred = true; }
@@ -13344,7 +13601,7 @@ async function analyzeApkFile(file){
   } else if(arscEntry){
     try{
       const buf = await arscEntry.async('arraybuffer');
-      haystack += '\n' + extractStrings(buf.byteLength>3_000_000 ? buf.slice(0,3_000_000) : buf, 6).join('\n');
+      haystack += '\n' + (await extractStringsAsync(buf.byteLength>3_000_000 ? buf.slice(0,3_000_000) : buf, 6)).join('\n'); // v213
     }catch(e){}
   }
   const libHits = findLibraryHits(haystack, ANDROID_LIB_SIGNATURES);
@@ -14367,7 +14624,7 @@ async function analyzeIpaFile(file){
     } else if(execEntry){
       try{
         const buf = new Uint8Array(await execEntry.async('arraybuffer'));
-        const execStrings = extractStrings(buf.byteLength>6_000_000 ? buf.slice(0,6_000_000) : buf, 6);
+        const execStrings = await extractStringsAsync(buf.byteLength>6_000_000 ? buf.slice(0,6_000_000) : buf, 6); // v213
         haystack += '\n' + execStrings.join('\n');
         const hookHits = IOS_HOOK_SIGNATURES.filter(sig=>execStrings.some(s=>s.includes(sig)));
         if(hookHits.length) findings.push({sev:'high', dim:'threat', title:`Señales de instrumentación/hooking en el binario: ${hookHits.join(', ')}`, basic:'El programa contiene rastros de herramientas capaces de modificar cómo funciona una app desde fuera.', eli5:'Es como encontrar herramientas de cerrajero dentro de un producto terminado — a veces son restos olvidados de pruebas internas, pero también son las mismas herramientas que se usarían para manipular una app y hacerla pasar por otra cosa.', desc:'Cadenas asociadas a frameworks de inyección/jailbreak (Frida, Cydia Substrate, etc.). Puede deberse a herramientas de testing dejadas por error, o a una app modificada/repaquetada. Trátalo con cautela si no esperabas verlo aquí.'});
@@ -18062,15 +18319,7 @@ document.getElementById('doc-clear-btn').addEventListener('click', ()=>{
 let jsQRLoaded = false;
 async function ensureJsQR(){
   if(jsQRLoaded || window.jsQR){ jsQRLoaded = true; return; }
-  await requestExternalConsent('cdn_jsdelivr', { preview: 'jsQR 1.4.0 desde cdn.jsdelivr.net' }); // v209
-  await new Promise((resolve, reject)=>{
-    const s = document.createElement('script');
-    s.src = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js';
-    s.crossOrigin = 'anonymous';
-    s.integrity = 'sha384-hStSInNIZ8ljtOVrmrgf7zdHMapaLBWoSnPTtF0nzsybp4+LuhDz6sHuEVpWIX8o';
-    s.onload = resolve; s.onerror = reject;
-    document.head.appendChild(s);
-  });
+  await vigiaEnsureVendor('jsqr'); // v213: copia local (vendor/) primero; el CDN solo como respaldo y con consentimiento (v209)
   jsQRLoaded = true;
 }
 
@@ -20843,7 +21092,9 @@ async function analyzeArchiveFile(file){
 /* v209 — Privacy Center: registro cerrado de servicios externos con consentimiento centralizado (proveedor, datos, finalidad), modo
    exclusivamente local separado de «no guardar historial», redacción de URLs antes de enviarlas, retención y borrado del historial,
    liberación de datos temporales (URLs blob:, informes, cachés de correo) y PDF anonimizado. Ver el bloque «v209» al inicio de los scripts. */
-const VIGIA_BUILD = 'v212'; // versión de esta compilación; el nombre de caché del Service Worker (vigia-shell-v212) debe coincidir
+/* v213 — Technical Consolidation: componentes de terceros autohospedados (vendor/) con respaldo a CDN bajo consentimiento, extracción de cadenas
+   en Web Worker para binarios grandes, exportación JSON + indicadores observados (IOC) y pruebas/documentación en tests/ y docs/. Ver el bloque «v213». */
+const VIGIA_BUILD = 'v213'; // versión de esta compilación; el nombre de caché del Service Worker (vigia-shell-v213) debe coincidir
 try{ const vEl = document.getElementById('vigia-version'); if(vEl) vEl.textContent = 'Vigía ' + VIGIA_BUILD; }catch(_){ /* sin pie */ }
 const ARTIFACT_EXT_KINDS = Object.freeze({
   png:'image', jpg:'image', jpeg:'image', gif:'image', bmp:'image', webp:'image', svg:'image',
@@ -21727,6 +21978,7 @@ document.addEventListener('keydown', (e)=>{
 
 <script>
 /* =========================================================================
+   v213 — Technical Consolidation: ver el bloque «v213» (VIGIA_VENDOR, VigiaWorkers, exportación JSON/IOC) y docs/.
    v212 — Incident Response (VIGIA_ROADMAP.md): asistente para quien YA ha hecho clic, dado datos,
    instalado algo o pagado. Reglas fijas y visibles (sin IA ni texto libre). Todo ocurre en el dispositivo:
    NO hace llamadas externas, NO escribe en localStorage/IndexedDB/historial; lo marcado vive solo en esta

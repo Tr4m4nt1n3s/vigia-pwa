@@ -1,10 +1,11 @@
-/* Service Worker de Vigía — v212 (Incident Response; sin cambios de lógica respecto a v207/v208/v209).
+/* Service Worker de Vigía — v213 (Technical Consolidation: allowlist y precaché de vendor/*.js autohospedados;
+   resto sin cambios de lógica respecto a v207-v212).
 
    Sube este archivo a GitHub en la MISMA carpeta que el .html (index.html o
-   vigia-analisis-amenazas.html), manifest.json y la carpeta icons/.
+   vigia-analisis-amenazas.html), manifest.json y las carpetas icons/ y vendor/.
 
    IMPORTANTE al publicar una versión nueva del .html: sube también este archivo
-   con CACHE_VERSION incrementado (v212 -> v213 -> ...). El navegador solo
+   con CACHE_VERSION incrementado (v213 -> v214 -> ...). El navegador solo
    reinstala el Service Worker cuando sw.js cambia byte a byte; cambiar
    CACHE_VERSION es la forma de forzarlo y de que se purguen las cachés viejas.
 
@@ -16,11 +17,11 @@
      POST, el navegador enviaría el formulario al servidor que aloja Vigía: es una
      limitación del navegador que un Service Worker no puede evitar si no está activo.
    - Solo guarda en caché una lista cerrada de recursos propios (el documento de la app,
-     el manifest y los iconos). Nunca guarda respuestas con parámetros de consulta,
+     el manifest, los iconos y los componentes JavaScript de vendor/). Nunca guarda respuestas con parámetros de consulta,
      peticiones a otros orígenes, ni respuestas con Cache-Control: no-store.
    - Cada ámbito (scope) usa su propia caché; limpiar una no toca las de otras apps del
      mismo origen. */
-const CACHE_VERSION = 'vigia-shell-v212';
+const CACHE_VERSION = 'vigia-shell-v213';
 const CACHE_PREFIX  = 'vigia-shell-';
 
 const SCOPE_URL  = new URL(self.registration.scope);      // p. ej. https://host/vigia-pwa/
@@ -32,6 +33,7 @@ const SHARE_PATH = SCOPE_PATH + 'share-target';           // debe coincidir con 
 const DOCUMENT_RE = /^(?:index\.html|vigia-analisis-amenazas(?:_v\d+)?\.html)?$/;
 const MANIFEST_PATH = 'manifest.json';
 const ICON_RE = /^icons\/[A-Za-z0-9._-]+\.(?:png|svg|ico|webp)$/;
+const VENDOR_RE = /^vendor\/[A-Za-z0-9._-]+\.js$/;
 
 const PRECACHE_REQUIRED = [ { rel: '', kind: 'document' } ];
 const PRECACHE_OPTIONAL = [
@@ -40,7 +42,10 @@ const PRECACHE_OPTIONAL = [
   { rel: 'icons/favicon-32.png',   kind: 'icon' },
   { rel: 'icons/favicon-16.png',   kind: 'icon' },
   { rel: 'icons/favicon.ico',      kind: 'icon' },
-  { rel: 'icons/icon-192.png',     kind: 'icon' }
+  { rel: 'icons/icon-192.png',     kind: 'icon' },
+  { rel: 'vendor/jspdf.umd.min.js', kind: 'script' },
+  { rel: 'vendor/jszip.min.js',     kind: 'script' },
+  { rel: 'vendor/jsQR.js',          kind: 'script' }
 ];
 
 /* ---- Compartir (Web Share Target, POST) ---- */
@@ -62,6 +67,7 @@ function assetKind(url){
   const rel = relPath(url);
   if(rel === MANIFEST_PATH) return 'manifest';
   if(ICON_RE.test(rel)) return 'icon';
+  if(VENDOR_RE.test(rel)) return 'script';
   return null;
 }
 function cleanKey(url){ return url.origin + url.pathname; } // clave de caché SIN consulta ni fragmento
@@ -74,6 +80,7 @@ function isCacheable(res, kind){
   if(kind === 'document') return ct.startsWith('text/html');
   if(kind === 'manifest') return ct.includes('json');
   if(kind === 'icon')     return ct.startsWith('image/');
+  if(kind === 'script')   return /javascript|ecmascript/.test(ct);
   return false;
 }
 
