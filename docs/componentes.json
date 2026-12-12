@@ -1,0 +1,27 @@
+{
+  "schema": "vigia.components/1",
+  "build": "v215",
+  "reviewed": "2026-12-12",
+  "note": "Fuente única del inventario de componentes de terceros. tools/check_vendor.js lo compara con el HTML, vendor/ y sw.js; tools/audit_components.sh lo pasa por npm audit.",
+  "components": [
+    { "id": "jspdf", "npm": "jspdf", "version": "4.2.1", "license": "MIT", "used_for": "Exportar informes PDF",
+      "local": "vendor/jspdf-4.2.1.umd.min.js", "npm_file": "dist/jspdf.umd.min.js",
+      "sri": "sha384-qovJwSBbRDPP5cEjCp8S0UP66wrvnjaa60XMOGzTNanrThcrGfXfnZkvgY8N1KT3",
+      "cdn_fallback": { "provider": "cdn_jsdelivr", "url": "https://cdn.jsdelivr.net/npm/jspdf@4.2.1/dist/jspdf.umd.min.js" },
+      "bundled_or_transitive": ["fflate ^0.8.1", "fast-png ^6.2.0", "@babel/runtime ^7.28.6"], "previous": "3.0.3" },
+    { "id": "jszip", "npm": "jszip", "version": "3.10.1", "license": "MIT OR GPL-3.0-or-later", "used_for": "Leer APK, IPA, ZIP y Office (OOXML)",
+      "local": "vendor/jszip.min.js", "npm_file": "dist/jszip.min.js",
+      "sri": "sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG",
+      "cdn_fallback": { "provider": "cdn_cdnjs", "url": "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" },
+      "bundled_or_transitive": ["lie ~3.3.0", "pako ~1.0.2", "readable-stream ~2.3.6", "setimmediate ^1.0.5"] },
+    { "id": "jsqr", "npm": "jsqr", "version": "1.4.0", "license": "Apache-2.0", "used_for": "Leer códigos QR",
+      "local": "vendor/jsQR.js", "npm_file": "dist/jsQR.js",
+      "sri": "sha384-b5Ya4Bq3qCyz39m2ISh+4DxjAIljdeFwK/BsXLuj9gugaNwAcj/ia15fxNZL9Nlx",
+      "cdn_fallback": { "provider": "cdn_jsdelivr", "url": "https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js", "note": "minificado por jsDelivr: su SRI es distinto al de la copia local" },
+      "bundled_or_transitive": [] },
+    { "id": "tesseract", "npm": "tesseract.js", "version": "5.0.4", "license": "Apache-2.0", "used_for": "OCR de capturas (solo bajo demanda)",
+      "local": null, "cdn_only": { "provider": "cdn_cdnjs", "url": "https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/5.0.4/tesseract.min.js" },
+      "bundled_or_transitive": ["tesseract.js-core ^5.0.0 (worker, WebAssembly y datos de idioma por jsDelivr, sin SRI)", "bmp-js", "is-url", "zlibjs", "idb-keyval", "node-fetch", "is-electron", "regenerator-runtime", "wasm-feature-detect"],
+      "note": "Sin autohospedar ni actualizar en v215 (se valora en v223). Los recursos que descarga su worker no admiten SRI." }
+  ]
+}
