@@ -1735,7 +1735,7 @@ footer .credits .license-line{letter-spacing:0.01em;}
         <svg aria-hidden="true" style="width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.4;vertical-align:-3px;margin-right:2px;flex:none;"><use href="#icon-eye-off"></use></svg>
         No guardar historial: no guardar nuevos análisis en el historial
       </label>
-      <p class="hint" style="margin:6px 0 0 24px;">Los resultados se te siguen mostrando en pantalla igual que siempre, solo se deja de escribir aquí. Esto <b style="color:var(--text);">no</b> impide las consultas externas que tú inicies: para eso está el modo siguiente.</p>
+      <p class="hint" style="margin:6px 0 0 24px;">En las instalaciones nuevas está marcado de inicio: el historial es opcional y hay que activarlo (desmarcando esto). Los resultados se te siguen mostrando en pantalla igual que siempre, solo se deja de escribir aquí. Esto <b style="color:var(--text);">no</b> impide las consultas externas que tú inicies: para eso está el modo siguiente.</p>
 
       <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:calc(13px * var(--fs-scale));color:var(--text);margin-top:16px;">
         <input type="checkbox" id="local-only-toggle" style="width:16px;height:16px;accent-color:var(--signal);cursor:pointer;">
@@ -1762,6 +1762,9 @@ footer .credits .license-line{letter-spacing:0.01em;}
     <div class="card" id="ajustes-instalar-block">
       <div id="guia-install-content"></div>
       <p class="hint" id="sw-status-line" role="status" aria-live="polite" style="margin:12px 0 0;"></p>
+      <div class="row" id="sw-update-row" style="display:none;margin-top:8px;"><button type="button" class="btn" id="sw-update-btn">Actualizar Vigía ahora</button></div>
+      <p class="hint" id="sw-offline-caps" style="margin:10px 0 0;"></p>
+      <p class="hint" id="sw-share-risk" style="margin:10px 0 0;"><b style="color:var(--text);">Compartir hacia Vigía y su límite:</b> el contenido compartido lo recibe el Service Worker en tu dispositivo y no se envía al servidor que aloja Vigía. Si ese Service Worker no estuviera activo en el momento de compartir (por ejemplo, justo tras instalar, o si el navegador lo ha detenido), el navegador enviaría lo compartido a ese servidor: es una limitación del navegador que Vigía no puede evitar. Si no aceptas ese riesgo, usa copiar y pegar y no uses el menú Compartir; si alojas tu propia copia, puedes quitar el bloque <code>share_target</code> de <code>manifest.json</code>.</p>
     </div>
 
   </section>
@@ -2159,7 +2162,7 @@ footer .credits .license-line{letter-spacing:0.01em;}
       <p class="hint">Permitir que cualquier página web lea en segundo plano los SMS o el registro de llamadas de tu teléfono sería, en sí mismo, un enorme riesgo de seguridad. Por eso ni Android ni iOS lo permiten a apps web. Vigía usa en su lugar vías manuales:</p>
       <ol class="hint" style="padding-left:18px;line-height:1.7;margin:8px 0 0;">
         <li><b>Copiar y pegar</b> el texto del SMS o el número recibido (funciona siempre, incluso abriendo este archivo localmente).</li>
-        <li><b>Compartir con un toque:</b> si alojas este archivo en un servidor propio con HTTPS y lo instalas como app, tu teléfono podrá ofrecer "Vigía" en el menú Compartir de la app de Mensajes/Teléfono. El contenido compartido se recibe en tu propio dispositivo y no se envía al servidor que aloja Vigía. Abierto como archivo local, esta vía no estará disponible, pero el resto de la app funciona igual.</li>
+        <li><b>Compartir con un toque:</b> si alojas este archivo en un servidor propio con HTTPS y lo instalas como app, tu teléfono podrá ofrecer "Vigía" en el menú Compartir de la app de Mensajes/Teléfono. El contenido compartido se recibe en tu propio dispositivo y, mientras el Service Worker esté activo, no se envía al servidor que aloja Vigía (si no estuviera activo, el navegador sí podría enviarlo: ver Ajustes → Aplicación). Vigía no abre ningún enlace compartido: solo lo analiza. Abierto como archivo local, esta vía no estará disponible, pero el resto de la app funciona igual.</li>
       </ol>
     </details>
 
@@ -2797,12 +2800,31 @@ function renderTipOfDay(){
 document.addEventListener('DOMContentLoaded', renderTipOfDay);
 
 /* v207: el contenido compartido llega por POST, lo intercepta el Service Worker en el propio dispositivo y la página lo
-   reclama UNA vez por MessageChannel con un identificador aleatorio (?vigia_share=<id>). El contenido nunca viaja en la URL. */
-function applySharedContent(text, url){
-  activateTab('sms');
-  const combined = [text, url].filter(Boolean).join(' ');
-  document.getElementById('sms-text').value = combined;
-  document.getElementById('sms-analyze-btn').click();
+   reclama UNA vez por MessageChannel con un identificador aleatorio (?vigia_share=<id>). El contenido nunca viaja en la URL.
+   v216: (1) el SW atiende también ese recibo y el método antiguo (GET) desde la copia local, sin enviarlos al alojamiento;
+   (2) el contenido se CLASIFICA en local (URL única → módulo de enlaces; mensaje → SMS; ambiguo → pregunta antes de analizar);
+   (3) un recorte se muestra como cobertura parcial; (4) nunca se visita ningún enlace compartido. */
+const VIGIA_LEGACY_SHARE_GET = Object.freeze({ deprecatedIn:'v216', removalNotBefore:'v218', note:'Método GET antiguo (?share_text=…/?text=…/?url=…): el contenido viaja en la dirección. Se mantiene solo para instalaciones con el manifest anterior.' });
+const SHARE_PAGE_LIMITS = Object.freeze({ title:300, text:20000, url:4000 });
+const SHARE_FIELD_LABEL = Object.freeze({ title:'título', text:'texto', url:'enlace' });
+let _shareHeld = null;   // contenido ambiguo pendiente de elegir módulo: solo en memoria, mientras se muestra la pregunta
+
+/* Clasificación LOCAL (sin red, sin visitar nada). Devuelve {kind:'url'|'sms'|'phone'|'ambiguous'|'none', value, options}. */
+function classifySharedContent(d){
+  const text = String((d && d.text) || '').trim(), url = String((d && d.url) || '').trim();
+  const looksUrl = s => /^https?:\/\/\S+$/i.test(s);
+  const looksPhone = s => /^\+?[\d\s().-]{7,24}$/.test(s) && (s.match(/\d/g) || []).length >= 7;
+  const urlsIn = s => s.match(/https?:\/\/\S+/gi) || [];
+  if(!text && !url) return { kind:'none', value:'' };
+  if(url && (!text || text === url)) return { kind:'url', value:url };            // campo «url» sin otro texto: una URL única
+  if(!url){
+    if(looksUrl(text)) return { kind:'url', value:text };                          // muchas apps meten la URL en «text»
+    if(looksPhone(text)) return { kind:'ambiguous', value:text, options:['phone','sms'] };
+    const us = urlsIn(text);
+    if(us.length > 1 && text.replace(/https?:\/\/\S+/gi, '').trim() === '') return { kind:'ambiguous', value:text, options:['url','sms'] };
+    return { kind:'sms', value:text };                                              // mensaje (con o sin enlaces dentro)
+  }
+  return { kind:'sms', value: text.indexOf(url) >= 0 ? text : [text, url].join(' ') };  // texto + enlace: se analiza el mensaje completo
 }
 function showShareStatus(msg){
   const el = document.getElementById('share-status');
@@ -2810,11 +2832,75 @@ function showShareStatus(msg){
   el.textContent = msg || '';
   el.style.display = msg ? '' : 'none';
 }
+/* Aviso visible dentro del resultado (el SMS y la URL se pintan en paneles distintos y puede repintarse): se reintenta un par de veces. */
+function shareAddNotice(containerId, msg){
+  if(!msg) return;
+  const put = () => {
+    const c = document.getElementById(containerId); if(!c) return;
+    if(c.querySelector('[data-share-notice]')) return;
+    const p = document.createElement('p'); p.className = 'hint'; p.setAttribute('role', 'status'); p.setAttribute('data-share-notice', '1');
+    p.textContent = '⚠ ' + msg; c.insertBefore(p, c.firstChild);
+  };
+  setTimeout(put, 80); setTimeout(put, 700);
+}
+function shareApplyAs(kind, value){
+  try{ if(typeof privSessionUnblock === 'function') privSessionUnblock(); }catch(_){ /* nada */ }
+  if(kind === 'url'){
+    activateTab('url');
+    const m = document.querySelector('#panel-url .tabbtn-inline button[data-mode="urls"]'); if(m && !m.classList.contains('active')) m.click();
+    document.getElementById('url-input').value = value; document.getElementById('url-analyze-btn').click(); return 'url-results';
+  }
+  if(kind === 'phone'){
+    activateTab('sms', 'phone'); document.getElementById('phone-input').value = value; document.getElementById('phone-analyze-btn').click(); return 'sms-results';
+  }
+  activateTab('sms', 'text'); document.getElementById('sms-text').value = value; document.getElementById('sms-analyze-btn').click(); return 'sms-results';
+}
+function applySharedContent(text, url){   // compatibilidad: sigue existiendo como «analizar como mensaje»
+  return shareApplyAs('sms', [text, url].filter(Boolean).join(' '));
+}
+function shareClearChoice(){
+  _shareHeld = null;
+  const box = document.getElementById('share-choice'); if(box) box.remove();
+}
+function showShareChoice(cls, notes){
+  shareClearChoice();
+  _shareHeld = { value: cls.value, notes: notes || [] };
+  const host = document.getElementById('share-status'); if(!host) return;
+  const box = document.createElement('div'); box.id = 'share-choice'; box.className = 'card'; box.setAttribute('role', 'group'); box.setAttribute('aria-label', 'Elegir cómo analizar lo compartido');
+  const p = document.createElement('p'); p.className = 'hint';
+  p.textContent = 'Has compartido algo que puede ser de varios tipos. Elige cómo analizarlo (no se analiza ni se abre nada hasta que lo elijas): «' + cls.value.slice(0, 160) + (cls.value.length > 160 ? '…' : '') + '»';
+  box.appendChild(p);
+  const row = document.createElement('div'); row.className = 'row'; row.style.gap = '8px';
+  const label = { url:'Analizar como enlace(s)', sms:'Analizar como mensaje', phone:'Analizar como número de teléfono' };
+  cls.options.forEach(k => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = label[k];
+    b.addEventListener('click', () => { const held = _shareHeld; shareClearChoice(); if(!held) return; const rid = shareApplyAs(k, held.value); held.notes.forEach(n => shareAddNotice(rid, n)); });
+    row.appendChild(b);
+  });
+  const d = document.createElement('button'); d.type = 'button'; d.className = 'btn ghost'; d.textContent = 'Descartar'; d.addEventListener('click', shareClearChoice); row.appendChild(d);
+  box.appendChild(row); host.insertAdjacentElement('afterend', box);
+}
+/* payload: {title,text,url,truncatedFields[]} ; via: 'post' (SW local) | 'legacy' (GET antiguo) */
+function handleSharedPayload(payload, via){
+  const cls = classifySharedContent(payload);
+  const notes = [];
+  const tf = Array.isArray(payload.truncatedFields) ? payload.truncatedFields : [];
+  if(tf.length){
+    const lim = payload.limits || SHARE_PAGE_LIMITS;
+    notes.push('Cobertura parcial: lo compartido era más largo de lo que Vigía acepta (' + tf.map(k => SHARE_FIELD_LABEL[k] + ': máximo ' + lim[k] + ' caracteres').join('; ') + ') y se ha recortado antes de analizarlo. Lo que quedó fuera NO se ha analizado.');
+  }
+  if(via === 'legacy') notes.push('Este contenido llegó por el método de «Compartir» antiguo, que lo coloca en la dirección de la página. Si el Service Worker de Vigía estaba activo no se envió al servidor, pero pudo quedar en el historial del navegador. Reinstala Vigía para usar el método nuevo; el antiguo se retirará (no antes de ' + VIGIA_LEGACY_SHARE_GET.removalNotBefore + ').');
+  if(cls.kind === 'none'){ activateTab('sms'); showShareStatus(SHARE_ERROR_MESSAGES.empty); return; }
+  if(cls.kind === 'ambiguous'){ activateTab('sms'); showShareStatus(notes.join(' ')); showShareChoice(cls, notes); return; }
+  showShareStatus(notes.join(' '));
+  const rid = shareApplyAs(cls.kind, cls.value);
+  notes.forEach(n => shareAddNotice(rid, n));
+}
 const SHARE_ERROR_MESSAGES = {
   empty: 'No se ha recibido texto ni enlace para analizar. Vigía solo acepta texto o enlaces desde «Compartir»; si querías analizar un archivo, súbelo desde el módulo Archivos.',
   too_large: 'El contenido compartido es demasiado grande para recibirlo. No se ha enviado a ningún servidor: copia el texto y pégalo aquí.',
   parse: 'No se ha podido leer el contenido compartido. No se ha enviado a ningún servidor: copia el texto y pégalo aquí.',
-  unavailable: 'No se ha podido recuperar el contenido compartido (solo se conserva unos segundos en la memoria del dispositivo y se descarta al recibirlo). Copia el mensaje y pégalo aquí.'
+  unavailable: 'No se ha podido recuperar el contenido compartido (solo se conserva unos segundos en la memoria del dispositivo, se entrega una sola vez y solo a la ventana a la que se abrió). Copia el mensaje y pégalo aquí.'
 };
 async function receiveSharedContent(shareId, errorCode){
   activateTab('sms');
@@ -2826,11 +2912,17 @@ async function receiveSharedContent(shareId, errorCode){
     }
     const data = await swRequest({ type:'vigia-share-claim', id:String(shareId) }, 4000);
     if(!data || !data.ok){ showShareStatus(SHARE_ERROR_MESSAGES.unavailable); return; }
-    showShareStatus(data.truncated ? 'El contenido compartido era muy largo y se ha recortado antes de analizarlo.' : '');
-    applySharedContent(data.text, data.url);
+    handleSharedPayload({ title:data.title, text:data.text, url:data.url, truncatedFields:data.truncatedFields || (data.truncated ? ['text'] : []), limits:data.limits }, 'post');
   }catch(_){
     showShareStatus(SHARE_ERROR_MESSAGES.unavailable);
   }
+}
+/* Método antiguo: los parámetros ya están en la URL de esta ventana. La URL se limpia ANTES de hacer nada con ellos. */
+function receiveLegacyShare(raw){
+  const d = { title:'', text:'', url:'' }; const tf = [];
+  ['title', 'text', 'url'].forEach(k => { let v = String(raw[k] || '').trim(); if(v.length > SHARE_PAGE_LIMITS[k]){ v = v.slice(0, SHARE_PAGE_LIMITS[k]); tf.push(k); } d[k] = v; });
+  d.truncatedFields = tf;
+  handleSharedPayload(d, 'legacy');
 }
 
 function runInitialRoute(){
@@ -2843,13 +2935,13 @@ function runInitialRoute(){
     receiveSharedContent(shareId, shareErr);
     return;
   }
-  // Compatibilidad con instalaciones cuyo manifest aún es el anterior (GET con ?share_text=…): se mantiene solo mientras
-  // esas instalaciones no actualicen el manifest. Ese contenido ya había viajado en la URL antes de llegar aquí.
-  const sharedText = params.get('share_text') || params.get('text') || '';
-  const sharedUrl = params.get('share_url') || params.get('url') || '';
-  if(sharedText || sharedUrl){
-    applySharedContent(sharedText, sharedUrl);
+  // Compatibilidad con instalaciones cuyo manifest aún es el anterior (GET con ?share_text=…): v216 la limita y la planifica para retirarla.
+  // Se leen los parámetros y se LIMPIA la URL de inmediato, antes de clasificar o analizar nada.
+  const LEGACY_KEYS = ['share_title', 'title', 'share_text', 'text', 'share_url', 'url'];
+  if(LEGACY_KEYS.some(k => params.has(k))){
+    const raw = { title: params.get('share_title') || params.get('title') || '', text: params.get('share_text') || params.get('text') || '', url: params.get('share_url') || params.get('url') || '' };
     history.replaceState(null, '', location.pathname + location.hash);
+    receiveLegacyShare(raw);
     return;
   }
   const h = location.hash.replace('#','');
@@ -2899,6 +2991,27 @@ const PRIV_KEYS = Object.freeze({
   privateMode:'vigia_private_mode', localOnly:'vigia_local_only', blocked:'vigia_blocked_providers',
   retentionDays:'vigia_retention_days', historyMax:'vigia_history_max', history:'vigia_history'
 });
+/* v216 — Historial opt-in para instalaciones NUEVAS: sin ninguna clave previa de Vigía en este navegador, el historial nace
+   desactivado («No guardar historial» marcado) y, cuando se active, con 30 días y 100 análisis. Una instalación anterior (con
+   cualquier clave «vigia…» guardada) conserva exactamente lo que tenía: no se cambia ninguna elección. */
+const PRIV_INSTALL_KEY = 'vigia_install_kind';
+const PRIV_NEW_INSTALL_DEFAULTS = Object.freeze({ retentionDays:30, historyMax:100 });
+function privInstallKind(){ return privGet(PRIV_INSTALL_KEY); }
+function privIsExistingInstall(){
+  try{ for(let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i); if(k && /^vigia/i.test(k) && k !== PRIV_INSTALL_KEY) return true; } }catch(_){ /* sin almacenamiento */ }
+  return false;
+}
+function privApplyInstallDefaults(force){
+  try{
+    if(!force && privInstallKind()) return privInstallKind();
+    if(!force && privIsExistingInstall()){ privSet(PRIV_INSTALL_KEY, 'existing'); return 'existing'; }
+    privSet(PRIV_INSTALL_KEY, 'new');
+    privSet(PRIV_KEYS.privateMode, '1');
+    privSet(PRIV_KEYS.retentionDays, String(PRIV_NEW_INSTALL_DEFAULTS.retentionDays));
+    privSet(PRIV_KEYS.historyMax, String(PRIV_NEW_INSTALL_DEFAULTS.historyMax));
+    return 'new';
+  }catch(_){ return null; }
+}
 const PRIV_RETENTION_OPTIONS = Object.freeze([[0,'Sin límite de tiempo'],[1,'1 día'],[7,'7 días'],[30,'30 días'],[90,'90 días'],[365,'1 año']]);
 const PRIV_HISTORY_MAX_OPTIONS = Object.freeze([50,100,300]);
 const PRIV_CONSENT_WINDOW_MS = 120000;   // «Permitir esta vez»: cubre las varias peticiones de UNA comprobación completa
@@ -2921,6 +3034,7 @@ function extSwallow(fallback){ return e => { if(isPrivacyBlockError(e)) throw e;
 function isPrivacyBlockError(err){ return !!(err && PRIV_BLOCK_CODES.indexOf(err.extCode) >= 0); }
 
 function isLocalOnlyMode(){ return privGet(PRIV_KEYS.localOnly) === '1'; }
+privApplyInstallDefaults();   // v216: antes de cualquier saveHistory()
 
 /* ---------------------------- Registro de proveedores ---------------------------- */
 const EXTERNAL_PROVIDERS = Object.freeze({
@@ -3515,12 +3629,76 @@ function privTempStats(){
   return { reports, mail, urls: _privTempUrls.size };
 }
 
+/* ------------------------------ v216 — Borrar la SESIÓN (distinto de borrar el historial) ------------------------------
+   Borra lo que hay ahora en pantalla y en memoria: formularios, archivos elegidos, resultados, informes, referencias, URLs blob:,
+   cámara, workers, OCR y operaciones/consultas externas en curso. NO toca el historial, los ajustes ni las cachés de la app
+   (ni las de otras apps del mismo origen). Después se BLOQUEA que respuestas tardías de lo cancelado vuelvan a pintar resultados,
+   informes o historial; el bloqueo se levanta cuando la persona inicia una acción nueva (pulsar un botón de un módulo o elegir un archivo). */
+let _privSessionBlock = false, _privSessionEpoch = 0;
+function privSessionBlocked(){ return _privSessionBlock; }
+function privSessionUnblock(){ _privSessionBlock = false; }
+function privGuardOutputs(){
+  const ids = ['url-results', 'email-results', 'apps-results', 'sms-results', 'archivos-results', 'ir-results', 'myip-result', 'webrtc-leak-result'];
+  const desc = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
+  ids.forEach(id => {
+    const el = document.getElementById(id); if(!el || el._vgGuarded) return; el._vgGuarded = true;
+    Object.defineProperty(el, 'innerHTML', { configurable:true, get(){ return desc.get.call(this); }, set(v){ if(_privSessionBlock && v !== '') return; desc.set.call(this, v); } });
+    ['insertAdjacentHTML', 'insertAdjacentText', 'append', 'prepend', 'appendChild', 'insertBefore', 'replaceChildren'].forEach(m => {
+      const orig = el[m]; if(typeof orig !== 'function') return;
+      el[m] = function(){ if(_privSessionBlock && !(m === 'replaceChildren' && arguments.length === 0)) return (m === 'appendChild' || m === 'insertBefore') ? arguments[0] : undefined; return orig.apply(this, arguments); };
+    });
+  });
+}
+function privInstallSessionUnblockers(){
+  const lift = e => {
+    const t = e.target; if(!(t && t.closest)) return;
+    if(t.closest('#privacy-center-root, #panel-ajustes, #panel-contacto, .vg-modal')) return;
+    if(e.type === 'click' && !t.closest('.panel button, .panel .btn')) return;
+    privSessionUnblock();
+  };
+  document.addEventListener('click', lift, true);
+  document.addEventListener('change', e => { if(e.target && e.target.type === 'file') lift(e); }, true);
+}
+function privClearSession(){
+  _privSessionEpoch++; _privSessionBlock = true;
+  const done = { forms:0, results:0, reports:0, urls:0, workers:0, camera:false, ocr:false, ops:0 };
+  try{ done.ops = (typeof _privOps !== 'undefined') ? _privOps.size : 0; privRevokeAllGrants('session_cleared'); }catch(_){ /* nada */ }
+  try{ if(typeof qrLive !== 'undefined' && qrLive){ done.camera = true; } stopQrCamera('cleared'); }catch(_){ /* nada */ }
+  try{
+    if(typeof currentOcrRun !== 'undefined' && currentOcrRun) currentOcrRun.userCancelled = true;
+    if(typeof activeOcrWorker !== 'undefined' && activeOcrWorker){ done.ocr = true; activeOcrWorker.terminate().catch(() => {}); activeOcrWorker = null; }
+  }catch(_){ /* nada */ }
+  try{ [..._vigiaWorkerCancels].forEach(c => { c(); done.workers++; }); }catch(_){ /* nada */ }
+  const keepPanels = ':not(#panel-ajustes):not(#panel-contacto):not(#panel-guia)';
+  document.querySelectorAll('.panel' + keepPanels + ' textarea, .panel' + keepPanels + ' input').forEach(el => {
+    const t = (el.type || 'text').toLowerCase();
+    if(['checkbox', 'radio', 'button', 'submit', 'range', 'color'].indexOf(t) >= 0) return;
+    if(t === 'file'){ try{ el.value = ''; }catch(_){ /* nada */ } done.forms++; return; }
+    if(el.value){ el.value = ''; done.forms++; }
+  });
+  ['url-results', 'email-results', 'apps-results', 'sms-results', 'archivos-results', 'ir-results', 'myip-result', 'webrtc-leak-result'].forEach(id => {
+    const el = document.getElementById(id); if(el && el.innerHTML !== ''){ el.innerHTML = ''; done.results++; }
+  });
+  document.querySelectorAll('.panel' + keepPanels + ' [id$="-status"], #url-count-hint, #share-status').forEach(el => { el.textContent = ''; if(el.id === 'share-status') el.style.display = 'none'; });
+  try{ shareClearChoice(); }catch(_){ /* nada */ }
+  try{ if(typeof setShotPreview === 'function') setShotPreview(null); }catch(_){ /* nada */ }
+  document.querySelectorAll('.panel' + keepPanels + ' img[src^="blob:"]').forEach(i => { i.removeAttribute('src'); i.style.display = 'none'; });
+  document.querySelectorAll('canvas').forEach(c => { if(c.closest('.panel' + keepPanels)){ try{ c.width = 0; c.height = 0; }catch(_){ /* nada */ } } });
+  try{ done.reports = Object.keys(reportStore).length; }catch(_){ /* nada */ }
+  done.urls = _privTempUrls.size;
+  privFreeTemporaryData({ all: true });
+  try{ Object.keys(emailAuthCache).forEach(k => { delete emailAuthCache[k]; }); }catch(_){ /* nada */ }
+  return done;
+}
+
 /* Borrado total de lo que Vigía guarda en este dispositivo (ajustes, historial, datos temporales; opcionalmente la copia sin conexión). */
 async function privWipeAll(includeCaches){
+  privClearSession();
   try{ Object.keys(localStorage).forEach(k => { if(/^vigia/i.test(k)) localStorage.removeItem(k); }); }catch(_){ /* nada */ }
   try{ Object.keys(sessionStorage).forEach(k => { if(/^vigia/i.test(k)) sessionStorage.removeItem(k); }); }catch(_){ /* nada */ }
   privFreeTemporaryData({ all: true });
   privRevokeAllGrants('wiped'); _privExtLog.length = 0;
+  privApplyInstallDefaults(true);   // v216: tras borrarlo todo, vuelven los valores de instalación nueva (historial desactivado)
   document.querySelectorAll('.export-pdf-btn, .export-pdf-all-btn, .export-json-btn, .export-json-all-btn').forEach(b => { b.disabled = true; });
   let cachesDeleted = 0;
   if(includeCaches && window.caches){
@@ -3575,7 +3753,7 @@ function privAnonymizeText(input, ctx){
   return s;
 }
 const PRIV_FILE_EXTS = Object.freeze(['pdf','doc','docx','docm','xls','xlsx','xlsm','ppt','pptx','rtf','odt','ods','apk','ipa','exe','dll','msi','zip','rar','7z','gz','tar','eml','msg','png','jpg','jpeg','gif','bmp','webp','svg','txt','js','vbs','ps1','bat','cmd','sh','jar','dmg','iso','lnk','hta']);
-const PRIV_ANON_NOTE = 'Informe anonimizado con reglas automáticas: se han ocultado correos (se conserva el dominio), teléfonos, IP, rutas y parámetros de direcciones, tarjetas, IBAN, documentos de identidad, códigos y tokens detectados. Se conservan los dominios analizados. Puede quedar información personal sin detectar (nombres, direcciones postales, nombres de archivo…): revísalo antes de compartirlo.';
+const PRIV_ANON_NOTE = 'Informe con datos enmascarados mediante reglas automáticas (no es una anonimización): se han ocultado correos (se conserva el dominio), teléfonos, IP, rutas y parámetros de direcciones, tarjetas, IBAN, documentos de identidad, códigos y tokens detectados. Se conservan los dominios analizados. Puede quedar información personal sin detectar (nombres, direcciones postales, nombres de archivo…): revísalo antes de compartirlo.';
 function privAnonymizeReport(r){
   const ctx = { maps: { email: new Map(), phone: new Map(), ip: new Map(), mac: new Map() } };
   const A = t => privAnonymizeText(t, ctx);
@@ -3677,7 +3855,7 @@ function privRenderCenter(){
         <label class="pc-field"><span>Máximo de análisis guardados</span>
           <select id="pc-histmax" data-pc-focus="histmax">${PRIV_HISTORY_MAX_OPTIONS.map(n => `<option value="${n}"${n === max ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
       </div>
-      <p class="hint">Se aplica al guardar, al abrir Vigía y cada pocos minutos. Por defecto no hay límite de tiempo y se conservan hasta 300 análisis. De cada análisis solo se guarda un resumen (tipo, objeto abreviado y saneado, puntuación y fecha), nunca el contenido completo.</p>
+      <p class="hint">Se aplica al guardar, al abrir Vigía y cada pocos minutos. ${privInstallKind() === 'new' ? 'En esta instalación el historial nació desactivado (marca «No guardar historial» más arriba para cambiarlo) y, al activarlo, se conservan 30 días y 100 análisis, ajustable aquí.' : 'Esta instalación conserva sus valores anteriores: por defecto sin límite de tiempo y hasta 300 análisis, salvo que los hayas cambiado.'} De cada análisis solo se guarda un resumen (tipo, objeto abreviado y saneado, puntuación y fecha), nunca el contenido completo.</p>
     </div>
     <div class="pc-section">
       <h4 class="pc-h">Borrar datos</h4>
@@ -3687,14 +3865,16 @@ function privRenderCenter(){
         <button type="button" class="btn ghost" data-pc="del-all" data-pc-focus="del-all">Todo el historial</button>
       </div>
       <div class="row" style="gap:8px;margin-top:10px;">
+        <button type="button" class="btn ghost" data-pc="clear-session" data-pc-focus="clear-session">Borrar la sesión actual</button>
         <button type="button" class="btn ghost" data-pc="free-temp" data-pc-focus="free-temp">Liberar datos temporales ahora</button>
         <button type="button" class="btn ghost vg-danger" data-pc="wipe" data-pc-focus="wipe">Borrar todos los datos de Vigía…</button>
       </div>
+      <p class="hint"><b style="color:var(--text);">Borrar la sesión actual</b> vacía lo que hay ahora en pantalla y en memoria (campos, archivos elegidos, resultados, informes, vistas previas, cámara, OCR y consultas en curso) y NO toca tu historial ni tus ajustes. Los botones de «Historial» borran el historial y NO tocan lo que hay en pantalla. «Borrar todos los datos» hace las dos cosas y además restablece los ajustes.</p>
       <p class="hint">Datos temporales ahora mismo: ${privPlural(tmp.reports, 'informe', 'informes')} en memoria, ${privPlural(tmp.mail, 'comprobación de correo', 'comprobaciones de correo')} y ${privPlural(tmp.urls, 'vista previa', 'vistas previas')} activas. Se liberan solos cuando dejan de estar en pantalla; «Liberar» también suelta las vistas previas. «Borrar todos los datos» elimina además tus ajustes y, si lo eliges, la copia sin conexión de la app.</p>
     </div>
     <div class="pc-section">
-      <h4 class="pc-h">Exportaciones anonimizadas</h4>
-      <p class="hint">Junto a cada botón «Exportar a PDF» hay un botón <b style="color:var(--text);">PDF anonimizado</b>. Oculta correos (conserva el dominio), teléfonos, IP, rutas y parámetros de direcciones, tarjetas, IBAN, documentos de identidad, códigos y tokens, y no incluye el nombre del archivo analizado. Funciona con reglas automáticas: <b style="color:var(--text);">no garantiza el anonimato</b>; revisa el PDF antes de compartirlo.</p>
+      <h4 class="pc-h">Exportaciones con datos enmascarados</h4>
+      <p class="hint">Junto a cada botón «Exportar a PDF» hay un botón <b style="color:var(--text);">PDF con datos enmascarados</b>. Oculta correos (conserva el dominio), teléfonos, IP, rutas y parámetros de direcciones, tarjetas, IBAN, documentos de identidad, códigos y tokens, y no incluye el nombre del archivo analizado. Funciona con reglas automáticas: <b style="color:var(--text);">no garantiza el anonimato</b>; revisa el PDF antes de compartirlo.</p>
     </div>`;
   const status = document.getElementById('pc-status');
   if(status && statusText) status.textContent = statusText;
@@ -3723,6 +3903,14 @@ async function privHandleDelete(kind){
   privRenderCenter();
 }
 
+async function privHandleClearSession(){
+  const ok = await privConfirm('¿Borrar la sesión actual?', '<p>Se vaciarán los campos, los archivos elegidos, los resultados, los informes y las vistas previas que hay ahora en pantalla, se apagará la cámara y se cancelarán el OCR y las consultas en curso. <b>No</b> se borra el historial ni se cambian los ajustes. No se puede deshacer.</p>', 'Borrar sesión');
+  if(!ok){ privStatus('Cancelado: no se ha borrado nada.'); return; }
+  const r = privClearSession();
+  privRenderCenter();
+  privStatus('Sesión borrada: ' + privPlural(r.forms, 'campo/archivo', 'campos/archivos') + ', ' + privPlural(r.results, 'zona de resultados', 'zonas de resultados') + ', ' + privPlural(r.reports, 'informe', 'informes') + ' y ' + privPlural(r.urls, 'vista previa', 'vistas previas') + '.' + (r.camera ? ' Cámara apagada.' : '') + (r.ocr ? ' OCR cancelado.' : ''));
+}
+
 async function privHandleWipe(){
   const ok = await privConfirm('¿Borrar todos los datos de Vigía?',
     '<p>Se eliminarán de este dispositivo: el historial, tus ajustes (modo de resultado, tema, tamaño de texto, bloqueos de servicios…), los permisos de esta sesión, el registro de consultas y todos los informes y vistas previas en memoria. Los resultados que ahora ves en pantalla dejarán de poder exportarse. No se puede deshacer.</p>',
@@ -3730,7 +3918,7 @@ async function privHandleWipe(){
   if(!ok){ privStatus('Cancelado: no se ha borrado nada.'); return; }
   const res = await privWipeAll(!!ok.checks.caches);
   privUpdateChips(); privRefreshHistoryViews(); privRenderCenter();
-  privStatus('Datos borrados.' + (res.cachesDeleted ? ' También se ha eliminado la copia sin conexión.' : '') + ' Algunos ajustes visuales se restablecerán al volver a abrir Vigía.');
+  privStatus('Datos borrados.' + (res.cachesDeleted ? ' También se ha eliminado la copia sin conexión.' : '') + ' El historial queda desactivado (valores de instalación nueva: 30 días y 100 análisis cuando lo actives). Algunos ajustes visuales se restablecerán al volver a abrir Vigía.');
 }
 
 async function privHandleRetention(selectEl){
@@ -3749,6 +3937,7 @@ async function privHandleRetention(selectEl){
 }
 
 function privInitCenter(){
+  privGuardOutputs(); privInstallSessionUnblockers();   // v216
   const root = document.getElementById('privacy-center-root');
   if(root){
     root.addEventListener('click', e => {
@@ -3757,6 +3946,7 @@ function privInitCenter(){
       if(a === 'revoke'){ privRevokeProvider(b.dataset.id, 'revoked'); privStatus('Permiso revocado; si había una consulta a este servicio en curso, se ha cancelado.'); privRenderCenter(); }
       else if(a === 'revoke-all'){ privRevokeAllGrants('revoked'); privStatus('Todos los permisos revocados y consultas en curso canceladas.'); privRenderCenter(); }
       else if(a === 'clear-log'){ _privExtLog.length = 0; privStatus('Registro borrado.'); privRenderCenter(); }
+      else if(a === 'clear-session') privHandleClearSession();
       else if(a === 'free-temp'){ const n = privFreeTemporaryData({ revokeUrls: true }); privStatus(n ? 'Liberado: ' + privPlural(n, 'elemento temporal', 'elementos temporales') + '.' : 'No había datos temporales que liberar.'); privRenderCenter(); }
       else if(a === 'del-hour' || a === 'del-day' || a === 'del-all') privHandleDelete(a);
       else if(a === 'wipe') privHandleWipe();
@@ -3864,16 +4054,19 @@ async function vigiaEnsureVendor(id){
 const VIGIA_WORKER_MIN_BYTES = 512 * 1024;   // por debajo, el coste de crear un worker no compensa: se ejecuta en el hilo principal
 const VIGIA_WORKER_TIMEOUT_MS = 60 * 1000;
 const _vigiaWorkerStats = { started: 0, completed: 0, fallback: 0, lastError: null };
+const _vigiaWorkerCancels = new Set();   // v216: workers en marcha, para poder cancelarlos al borrar la sesión
 function vigiaRunInWorker(fn, fnName, args, transfer){
   return new Promise((resolve, reject) => {
     let worker = null, url = null, done = false, timer = null;
     const finish = (err, val) => {
-      if(done) return; done = true;
+      if(done) return; done = true; _vigiaWorkerCancels.delete(cancel);
       clearTimeout(timer);
       try{ if(worker) worker.terminate(); }catch(_){ /* nada */ }
       try{ if(url) URL.revokeObjectURL(url); }catch(_){ /* nada */ }
       if(err) reject(err); else resolve(val);
     };
+    const cancel = () => finish(new Error('cancelado: sesión borrada'));
+    _vigiaWorkerCancels.add(cancel);
     try{
       if(typeof Worker !== 'function' || typeof Blob !== 'function') throw new Error('Web Workers no disponibles');
       const code = fn.toString() + '\n;self.onmessage=function(e){var d=e.data;try{self.postMessage({ok:true,out:' + fnName + '.apply(null,d.args)});}catch(err){self.postMessage({ok:false,error:String(err&&err.message||err)});}};';
@@ -3973,7 +4166,7 @@ function vigiaExtractIocs(report, opts){
     });
   });
   const list = Array.from(map.values());
-  // Modo anonimizado: solo dominios y huellas de archivo (las IP y las URL completas se omiten, igual que en el PDF anonimizado).
+  // Modo anonimizado: solo dominios y huellas de archivo (las IP y las URL completas se omiten, igual que en el PDF con datos enmascarados).
   return opts.anonymize ? list.filter(i => i.type === 'host' || i.type === 'sha256' || i.type === 'imphash') : list;
 }
 
@@ -4040,7 +4233,7 @@ function vigiaBuildBatchJson(reports, opts){
 }
 function vigiaDownloadJson(obj, baseName){
   const d = new Date(), p = n => String(n).padStart(2, '0');
-  const name = 'vigia-' + baseName + '-' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()) + (obj.anonymized ? '-anonimizado' : '') + '.json';
+  const name = 'vigia-' + baseName + '-' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()) + (obj.anonymized ? '-enmascarado' : '') + '.json';
   const url = URL.createObjectURL(new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' }));
   const a = document.createElement('a'); a.href = url; a.download = name; a.rel = 'noopener'; a.style.display = 'none';
   document.body.appendChild(a); a.click();
@@ -5125,6 +5318,7 @@ function saveHistory(kind, subject, score, extra){ // v209: asunto saneado (sin 
   // se guarda o no en el historial — por eso se cuenta aquí, antes de mirar el modo privado.
   try{ maybeShowInstallBanner(); }catch(e){}
   if(isPrivateMode()) return null;
+  if(typeof privSessionBlocked === 'function' && privSessionBlocked()) return null;   // v216: no repoblar tras borrar la sesión
   try{
     const hist = JSON.parse(localStorage.getItem('vigia_history')||'[]');
     const entry = {kind, subject: sanitizeHistorySubject(kind, subject).slice(0,120), score, ts: Date.now()};
@@ -5219,7 +5413,7 @@ function renderHistory(){
   try{ hist = JSON.parse(localStorage.getItem('vigia_history')||'[]'); }catch(e){}
   const countEl = document.getElementById('history-count');
   if(!hist.length){
-    el.innerHTML = '<p class="hint">Todavía no hay análisis guardados.</p>';
+    el.innerHTML = '<p class="hint">Todavía no hay análisis guardados.' + (isPrivateMode() ? ' El historial está desactivado: puedes activarlo en Ajustes → «No guardar historial» (desmárcalo). Si lo activas, se guarda un resumen de cada análisis durante el tiempo y hasta el máximo que elijas.' : '') + '</p>';
     if(countEl) countEl.textContent = '';
     return;
   }
@@ -5726,10 +5920,11 @@ async function ensureJsPDF(){
 // para poder generar el PDF sin tener que "raspar" el HTML ya renderizado.
 const reportStore = {};
 function registerReport(uid, report){
+  if(typeof privSessionBlocked === 'function' && privSessionBlocked()) return;   // v216: sesión borrada, respuesta tardía
   reportStore[uid] = Object.assign({ ts: Date.now() }, report);
 }
 function exportButtonHtml(uid){
-  return `<button class="btn ghost export-pdf-btn" data-uid="${uid}" data-anon="1" title="Oculta correos, teléfonos, IP, rutas y parámetros de direcciones, tarjetas, IBAN, documentos y tokens detectados; no garantiza el anonimato">PDF anonimizado</button> <button class="btn ghost export-pdf-btn" data-uid="${uid}"><svg aria-hidden="true" style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;vertical-align:-2px;margin-right:5px;"><use href="#icon-download"></use></svg>Exportar a PDF</button> <button class="btn ghost export-json-btn" data-uid="${uid}" data-anon="1" title="JSON con hallazgos, evaluación e indicadores (dominios y huellas) sin evidencias ni datos personales detectados; no garantiza el anonimato">JSON anonimizado</button> <button class="btn ghost export-json-btn" data-uid="${uid}" title="JSON con hallazgos, evidencias e indicadores observados (IOC). Se genera en este dispositivo; las URL y los secretos detectados van enmascarados">Exportar JSON (IOC)</button>`;
+  return `<button class="btn ghost export-pdf-btn" data-uid="${uid}" data-anon="1" title="Oculta correos, teléfonos, IP, rutas y parámetros de direcciones, tarjetas, IBAN, documentos y tokens detectados; no garantiza el anonimato">PDF con datos enmascarados (recomendado)</button> <button class="btn ghost export-pdf-btn" data-uid="${uid}"><svg aria-hidden="true" style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;vertical-align:-2px;margin-right:5px;"><use href="#icon-download"></use></svg>Exportar a PDF</button> <button class="btn ghost export-json-btn" data-uid="${uid}" data-anon="1" title="JSON con hallazgos, evaluación e indicadores (dominios y huellas) sin evidencias ni datos personales detectados; no garantiza el anonimato">JSON con datos enmascarados (recomendado)</button> <button class="btn ghost export-json-btn" data-uid="${uid}" title="JSON con hallazgos, evidencias e indicadores observados (IOC). Se genera en este dispositivo; las URL y los secretos detectados van enmascarados">Exportar JSON (IOC)</button>`;
 }
 
 /* Hash SHA-256 compartido por los 4 analizadores de archivos (imágenes, documentos,
@@ -5910,7 +6105,7 @@ async function generatePdfReport(report){
   const ctx = { y: 20, freshPage: true };
   writeReportSection(doc, ctx, report, marginX, contentW, pageH);
   finalizePdfPages(doc, pageW, pageH, marginX);
-  doc.save(report.anonymized ? `vigia-${report.kind}-anonimizado.pdf` : `vigia-${report.kind}-${safeFilenamePart(report.subject || report.kind)}.pdf`);
+  doc.save(report.anonymized ? `vigia-${report.kind}-enmascarado.pdf` : `vigia-${report.kind}-${safeFilenamePart(report.subject || report.kind)}.pdf`);
 }
 
 async function generateCombinedPdfReport(kind, reports){
@@ -5927,7 +6122,7 @@ async function generateCombinedPdfReport(kind, reports){
     writeReportSection(doc, ctx, report, marginX, contentW, pageH);
   });
   finalizePdfPages(doc, pageW, pageH, marginX);
-  doc.save(reports.every(r => r.anonymized) ? `vigia-${kind}-lote-${reports.length}-anonimizado.pdf` : `vigia-${kind}-lote-${reports.length}-analisis.pdf`);
+  doc.save(reports.every(r => r.anonymized) ? `vigia-${kind}-lote-${reports.length}-enmascarado.pdf` : `vigia-${kind}-lote-${reports.length}-analisis.pdf`);
 }
 
 document.addEventListener('click', async (e)=>{
@@ -8550,8 +8745,8 @@ document.getElementById('url-analyze-btn').addEventListener('click', ()=>{
   if(uids.length > 1){
     out.insertAdjacentHTML('afterbegin', `<div class="row mt" style="margin-bottom:14px;">
       <button class="btn ghost export-pdf-all-btn" data-kind="url" data-uids="${uids.join(',')}"><svg aria-hidden="true" style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;vertical-align:-2px;margin-right:5px;"><use href="#icon-download"></use></svg>Exportar las ${uids.length} URLs en un solo PDF</button>
-      <button class="btn ghost export-pdf-all-btn" data-anon="1" data-kind="url" data-uids="${uids.join(',')}" title="Oculta correos, teléfonos, IP, rutas y parámetros de direcciones, tarjetas, IBAN, documentos y tokens detectados; no garantiza el anonimato">PDF anonimizado (todas)</button>
-      <button class="btn ghost export-json-all-btn" data-anon="1" data-kind="url" data-uids="${uids.join(',')}" title="JSON del lote con dominios y huellas, sin evidencias ni datos personales detectados">JSON anonimizado (todas)</button>
+      <button class="btn ghost export-pdf-all-btn" data-anon="1" data-kind="url" data-uids="${uids.join(',')}" title="Oculta correos, teléfonos, IP, rutas y parámetros de direcciones, tarjetas, IBAN, documentos y tokens detectados; no garantiza el anonimato">PDF con datos enmascarados (todas)</button>
+      <button class="btn ghost export-json-all-btn" data-anon="1" data-kind="url" data-uids="${uids.join(',')}" title="JSON del lote con dominios y huellas, sin evidencias ni datos personales detectados">JSON con datos enmascarados (todas)</button>
       <button class="btn ghost export-json-all-btn" data-kind="url" data-uids="${uids.join(',')}" title="JSON del lote con hallazgos, evidencias e indicadores observados (IOC)">Exportar JSON (todas)</button>
     </div>`);
   }
@@ -21338,10 +21533,10 @@ async function analyzeArchiveFile(file){
    script-src-attr 'none', frame-src 'none', upgrade-insecure-requests y script anti-incrustación; ver comentarios en <head>. */
 /* v209 — Privacy Center: registro cerrado de servicios externos con consentimiento centralizado (proveedor, datos, finalidad), modo
    exclusivamente local separado de «no guardar historial», redacción de URLs antes de enviarlas, retención y borrado del historial,
-   liberación de datos temporales (URLs blob:, informes, cachés de correo) y PDF anonimizado. Ver el bloque «v209» al inicio de los scripts. */
+   liberación de datos temporales (URLs blob:, informes, cachés de correo) y PDF con datos enmascarados. Ver el bloque «v209» al inicio de los scripts. */
 /* v213 — Technical Consolidation: componentes de terceros autohospedados (vendor/) con respaldo a CDN bajo consentimiento, extracción de cadenas
    en Web Worker para binarios grandes, exportación JSON + indicadores observados (IOC) y pruebas/documentación en tests/ y docs/. Ver el bloque «v213». */
-const VIGIA_BUILD = 'v215'; // versión de esta compilación; el nombre de caché del Service Worker (vigia-shell-v215) debe coincidir
+const VIGIA_BUILD = 'v216'; // versión de esta compilación; el nombre de caché del Service Worker (vigia-shell-v216) debe coincidir
 try{ const vEl = document.getElementById('vigia-version'); if(vEl) vEl.textContent = 'Vigía ' + VIGIA_BUILD; }catch(_){ /* sin pie */ }
 const ARTIFACT_EXT_KINDS = Object.freeze({
   png:'image', jpg:'image', jpeg:'image', gif:'image', bmp:'image', webp:'image', svg:'image',
@@ -21659,8 +21854,27 @@ function swRequest(message, timeoutMs){
   });
 }
 
-/* Estado visible del Service Worker (Ajustes → Aplicación). Los errores de registro YA NO se silencian. */
-const vigiaSwStatus = { state:'checking', detail:'', updated:false, shellCached:null };
+/* Estado visible del Service Worker (Ajustes → Aplicación). Los errores de registro YA NO se silencian.
+   v216: actualización COORDINADA. La versión nueva del Service Worker espera (sin skipWaiting automático) hasta que la persona
+   lo confirma y no hay un análisis en curso; entonces se recarga la página, para no mezclar HTML, vendor y reglas de dos versiones. */
+const vigiaSwStatus = { state:'checking', detail:'', updated:false, shellCached:null, waiting:false, requested:false, version:null, resources:null };
+let _vigiaSwReg = null;
+function vigiaAnalysisInProgress(){
+  try{
+    if(typeof _privOps !== 'undefined' && _privOps.size) return true;
+    if(typeof qrLive !== 'undefined' && qrLive) return true;
+    if(typeof activeOcrWorker !== 'undefined' && activeOcrWorker) return true;
+    if(typeof _vigiaWorkerCancels !== 'undefined' && _vigiaWorkerCancels.size) return true;
+  }catch(_){ /* nada */ }
+  return !!document.querySelector('.panel .spinner');
+}
+function vigiaOfflineCapsText(res){
+  if(!res) return '';
+  const ok = k => res[k] === true ? 'sí' : 'no';
+  return 'Sin conexión, con la copia guardada ahora mismo: interfaz ' + (res['(documento)'] ? 'sí' : 'no') + ' · fuentes ' + (['Regular', 'Medium', 'SemiBold', 'Bold'].every(w => res['fonts/AtkinsonHyperlegibleNext-' + w + '.woff2']) ? 'sí' : 'no') +
+    ' · exportar PDF ' + ok('vendor/jspdf-4.2.1.umd.min.js') + ' · leer APK/IPA/ZIP/Office ' + ok('vendor/jszip.min.js') + ' · lector de QR de imagen ' + ok('vendor/jsQR.js') +
+    ' · OCR no (descarga Tesseract bajo demanda y con tu permiso) · consultas a servicios externos no.';
+}
 function renderSwStatus(){
   const el = document.getElementById('sw-status-line');
   if(!el) return;
@@ -21676,15 +21890,46 @@ function renderSwStatus(){
       break;
     default: msg = '';
   }
-  if(vigiaSwStatus.updated) msg += ' Se ha instalado una versión nueva de Vigía: recarga la página para usarla.';
+  if(vigiaSwStatus.version && vigiaSwStatus.version !== 'vigia-shell-' + VIGIA_BUILD){
+    msg += ' ⚠ La versión de esta página (' + VIGIA_BUILD + ') y la del Service Worker (' + String(vigiaSwStatus.version).replace('vigia-shell-', '') + ') no coinciden: actualiza o recarga para no mezclar versiones.';
+  }
+  if(vigiaSwStatus.waiting) msg += ' Hay una versión nueva de Vigía lista; se instalará cuando lo confirmes y no haya análisis en curso.';
+  if(vigiaSwStatus.updated) msg += ' Vigía se ha actualizado en otra ventana: recarga esta página para no mezclar versiones.';
   el.textContent = msg;
+  const row = document.getElementById('sw-update-row'); if(row) row.style.display = (vigiaSwStatus.waiting || vigiaSwStatus.updated) ? '' : 'none';
+  const btn = document.getElementById('sw-update-btn'); if(btn) btn.textContent = vigiaSwStatus.waiting ? 'Actualizar Vigía ahora' : 'Recargar esta página';
+  const caps = document.getElementById('sw-offline-caps'); if(caps) caps.textContent = vigiaSwStatus.state === 'registered' ? vigiaOfflineCapsText(vigiaSwStatus.resources) : '';
 }
 async function refreshSwStatus(){
   try{
     const r = await swRequest({ type:'vigia-sw-status' }, 2500);
-    if(r && r.ok) vigiaSwStatus.shellCached = !!r.shellCached;
+    if(r && r.ok){ vigiaSwStatus.shellCached = !!r.shellCached; vigiaSwStatus.version = r.version || null; vigiaSwStatus.resources = r.resources || null; }
   }catch(_){ /* sin controlador todavía: se mostrará el estado «activándose» */ }
   renderSwStatus();
+}
+function vigiaShowUpdateBanner(){
+  const prev = document.getElementById('update-banner'); if(prev) prev.remove();   // se reconstruye: el texto depende del estado
+  const b = document.createElement('div'); b.id = 'update-banner'; b.className = 'install-banner'; b.setAttribute('role', 'status');
+  b.style.top = '14px'; b.style.bottom = 'auto';
+  const body = document.createElement('div'); body.className = 'ib-body';
+  const t = document.createElement('p'); t.className = 'ib-title'; t.textContent = vigiaSwStatus.waiting ? 'Hay una versión nueva de Vigía' : 'Vigía se ha actualizado en otra ventana';
+  const sub = document.createElement('p'); sub.className = 'ib-sub'; sub.textContent = vigiaSwStatus.waiting ? 'No se instala sola para no interrumpir un análisis ni mezclar versiones. Al actualizar se recarga la página y se pierde lo que haya en pantalla.' : 'Recarga esta ventana para no mezclar dos versiones.';
+  const act = document.createElement('div'); act.className = 'ib-actions';
+  const ok = document.createElement('button'); ok.type = 'button'; ok.className = 'btn'; ok.textContent = vigiaSwStatus.waiting ? 'Actualizar ahora' : 'Recargar';
+  ok.addEventListener('click', vigiaRequestUpdate);
+  const later = document.createElement('button'); later.type = 'button'; later.className = 'ib-snooze'; later.textContent = 'Más tarde'; later.addEventListener('click', () => b.remove());
+  act.appendChild(ok); act.appendChild(later); body.appendChild(t); body.appendChild(sub); body.appendChild(act); b.appendChild(body); document.body.appendChild(b);
+}
+async function vigiaRequestUpdate(){
+  const busy = vigiaAnalysisInProgress();
+  const r = await vgDialog({
+    title: busy ? 'Hay un análisis en curso' : (vigiaSwStatus.waiting ? 'Actualizar Vigía' : 'Recargar Vigía'),
+    bodyHtml: '<p>' + (busy ? 'Hay un análisis en marcha: si actualizas ahora se interrumpirá. ' : '') + 'Al continuar se recargará la página y se perderá lo que haya ahora en pantalla (campos, archivos y resultados). El historial y los ajustes no se tocan.</p>',
+    alert: busy, buttons: [{ id:'cancel', label: busy ? 'Esperar a que termine' : 'Más tarde', focus:true }, { id:'ok', label: vigiaSwStatus.waiting ? 'Actualizar y recargar' : 'Recargar', primary:true, danger: busy }]
+  });
+  if(!r || r.act !== 'ok') return;
+  if(vigiaSwStatus.waiting && _vigiaSwReg && _vigiaSwReg.waiting){ vigiaSwStatus.requested = true; _vigiaSwReg.waiting.postMessage({ type:'vigia-skip-waiting' }); }
+  else location.reload();
 }
 
 (function setupPWA(){
@@ -21692,13 +21937,21 @@ async function refreshSwStatus(){
   if(!window.isSecureContext){ vigiaSwStatus.state = 'insecure'; renderSwStatus(); return; }
   const hadController = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange', ()=>{
-    if(hadController){ vigiaSwStatus.updated = true; }
+    if(vigiaSwStatus.requested){ location.reload(); return; }       // la persona lo pidió desde esta ventana
+    if(hadController){ vigiaSwStatus.updated = true; vigiaSwStatus.waiting = false; vigiaShowUpdateBanner(); }   // lo activó otra ventana: no se recarga sola
     refreshSwStatus();
   });
+  const noteWaiting = reg => {
+    if(reg.waiting && navigator.serviceWorker.controller){ vigiaSwStatus.waiting = true; renderSwStatus(); vigiaShowUpdateBanner(); }
+  };
   // updateViaCache:'none' → sw.js se comprueba siempre contra la red (no contra la caché HTTP), para que las actualizaciones lleguen.
   navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(reg=>{
+    _vigiaSwReg = reg;
     vigiaSwStatus.state = 'registered';
+    reg.addEventListener('updatefound', () => { const nw = reg.installing; if(nw) nw.addEventListener('statechange', () => { if(nw.state === 'installed') noteWaiting(reg); }); });
+    noteWaiting(reg);
     reg.update().catch(()=>{ /* sin red: se reintentará en la próxima carga */ });
+    document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible') reg.update().catch(() => {}); });
     navigator.serviceWorker.ready.then(refreshSwStatus);
     renderSwStatus();
   }).catch(err=>{
@@ -21707,6 +21960,7 @@ async function refreshSwStatus(){
     try{ console.warn('[Vigía] No se pudo registrar el Service Worker:', err); }catch(_){}
     renderSwStatus();
   });
+  document.addEventListener('DOMContentLoaded', () => { const b = document.getElementById('sw-update-btn'); if(b) b.addEventListener('click', vigiaRequestUpdate); });
 })();
 </script>
 

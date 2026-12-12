@@ -1,11 +1,22 @@
-/* Service Worker de Vigía — v215 (Security Hardening II: jsPDF 4.2.1 con copia local versionada
-   vendor/jspdf-4.2.1.umd.min.js; sin cambios de lógica en este worker salvo esa ruta de precaché).
+/* Service Worker de Vigía — v216 (Privacy & PWA Hardening II).
+
+   Cambios de v216 respecto a v215:
+   - «Compartir» (POST): el identificador ?vigia_share=<id> y los códigos de error se atienden AQUÍ, con la copia local
+     de la app, sin enviar nada al alojamiento. Lo mismo para el método antiguo (GET con ?share_text=…/?text=…/?url=…):
+     se intercepta antes de cualquier fetch y NUNCA se reenvía ni se guarda. El contenido se reclama una sola vez,
+     solo desde la ventana a la que se redirigió, dentro del ámbito y antes de caducar.
+   - Actualizaciones coordinadas: YA NO hay skipWaiting automático. La versión nueva espera hasta que la página (con el
+     usuario y sin análisis en curso) lo pida con el mensaje «vigia-skip-waiting»; así HTML, vendor y reglas no se mezclan.
+   - Recursos estáticos (vendor/, fuentes, iconos, manifest): la copia precacheada de ESTA versión se sirve siempre,
+     sin actualizarla en segundo plano (cambian solo al cambiar CACHE_VERSION). Se añaden las fuentes (fonts/*.woff2),
+     que hasta v215 no estaban en la lista y no funcionaban sin conexión.
+   - El estado (mensaje «vigia-sw-status») informa de la versión y de qué recursos hay realmente guardados.
 
    Sube este archivo a GitHub en la MISMA carpeta que el .html (index.html o
-   vigia-analisis-amenazas.html), manifest.json y las carpetas icons/ y vendor/.
+   vigia-analisis-amenazas.html), manifest.json y las carpetas icons/, fonts/ y vendor/.
 
    IMPORTANTE al publicar una versión nueva del .html: sube también este archivo
-   con CACHE_VERSION incrementado (v215 -> v216 -> ...). El navegador solo
+   con CACHE_VERSION incrementado (v216 -> v217 -> ...). El navegador solo
    reinstala el Service Worker cuando sw.js cambia byte a byte; cambiar
    CACHE_VERSION es la forma de forzarlo y de que se purguen las cachés viejas.
 
@@ -13,15 +24,17 @@
    - Recibe «Compartir» por POST y lo intercepta AQUÍ, en el dispositivo. El contenido
      compartido no se reenvía a ningún servidor, no se escribe en ninguna caché ni en
      IndexedDB: vive en la memoria de este worker unos segundos hasta que la página lo
-     reclama una sola vez (o caduca). Si este worker no estuviera activo cuando llega el
-     POST, el navegador enviaría el formulario al servidor que aloja Vigía: es una
-     limitación del navegador que un Service Worker no puede evitar si no está activo.
+     reclama una sola vez (o caduca).
+     RIESGO RESIDUAL: si este worker no estuviera activo cuando llega el POST (primera instalación sin activar, worker
+     terminado o desinstalado, otra ventana de navegador sin controlador), el navegador enviaría el formulario al servidor que
+     aloja Vigía. Un Service Worker no puede evitarlo, y rechazar el POST en el servidor NO impide que el servidor ya haya
+     recibido el cuerpo. Alternativas: copiar y pegar, o retirar share_target de manifest.json.
    - Solo guarda en caché una lista cerrada de recursos propios (el documento de la app,
-     el manifest, los iconos y los componentes JavaScript de vendor/). Nunca guarda respuestas con parámetros de consulta,
-     peticiones a otros orígenes, ni respuestas con Cache-Control: no-store.
+     el manifest, los iconos, las fuentes y los componentes JavaScript de vendor/). Nunca guarda respuestas con parámetros de
+     consulta, peticiones a otros orígenes, ni respuestas con Cache-Control: no-store.
    - Cada ámbito (scope) usa su propia caché; limpiar una no toca las de otras apps del
      mismo origen. */
-const CACHE_VERSION = 'vigia-shell-v215';
+const CACHE_VERSION = 'vigia-shell-v216';
 const CACHE_PREFIX  = 'vigia-shell-';
 
 const SCOPE_URL  = new URL(self.registration.scope);      // p. ej. https://host/vigia-pwa/
@@ -34,6 +47,7 @@ const DOCUMENT_RE = /^(?:index\.html|vigia-analisis-amenazas(?:_v\d+)?\.html)?$/
 const MANIFEST_PATH = 'manifest.json';
 const ICON_RE = /^icons\/[A-Za-z0-9._-]+\.(?:png|svg|ico|webp)$/;
 const VENDOR_RE = /^vendor\/[A-Za-z0-9._-]+\.js$/;
+const FONT_RE = /^fonts\/[A-Za-z0-9._-]+\.woff2$/;
 
 const PRECACHE_REQUIRED = [ { rel: '', kind: 'document' } ];
 const PRECACHE_OPTIONAL = [
@@ -43,6 +57,11 @@ const PRECACHE_OPTIONAL = [
   { rel: 'icons/favicon-16.png',   kind: 'icon' },
   { rel: 'icons/favicon.ico',      kind: 'icon' },
   { rel: 'icons/icon-192.png',     kind: 'icon' },
+  { rel: 'icons/icon-512.png',     kind: 'icon' },
+  { rel: 'fonts/AtkinsonHyperlegibleNext-Regular.woff2',  kind: 'font' },
+  { rel: 'fonts/AtkinsonHyperlegibleNext-Medium.woff2',   kind: 'font' },
+  { rel: 'fonts/AtkinsonHyperlegibleNext-SemiBold.woff2', kind: 'font' },
+  { rel: 'fonts/AtkinsonHyperlegibleNext-Bold.woff2',     kind: 'font' },
   { rel: 'vendor/jspdf-4.2.1.umd.min.js', kind: 'script' },
   { rel: 'vendor/jszip.min.js',     kind: 'script' },
   { rel: 'vendor/jsQR.js',          kind: 'script' }
@@ -53,7 +72,10 @@ const SHARE_TTL_MS   = 60 * 1000;                 // el contenido compartido cad
 const SHARE_MAX_PENDING = 5;
 const SHARE_MAX_BODY = 256 * 1024;                // cuerpo máximo que se acepta leer
 const SHARE_LIMITS   = { title: 300, text: 20000, url: 4000 };
-const sharePending   = new Map();                 // id -> { title, text, url, truncated, timer, release }
+const sharePending   = new Map();                 // id -> { title, text, url, truncated, truncatedFields, timer, release, expiresAt, clientIds, navSeen }
+/* Parámetros del método ANTIGUO (GET con el contenido en la dirección). Se interceptan antes de cualquier fetch. */
+const LEGACY_SHARE_PARAMS = ['share_text', 'share_url', 'share_title', 'text', 'url', 'title'];
+const SHARE_RECEIPT_PARAMS = ['vigia_share', 'vigia_share_error'];
 
 const NAV_TIMEOUT_MS = 6000;                      // con copia local disponible, no esperar más a la red
 
@@ -68,6 +90,7 @@ function assetKind(url){
   if(rel === MANIFEST_PATH) return 'manifest';
   if(ICON_RE.test(rel)) return 'icon';
   if(VENDOR_RE.test(rel)) return 'script';
+  if(FONT_RE.test(rel)) return 'font';
   return null;
 }
 function cleanKey(url){ return url.origin + url.pathname; } // clave de caché SIN consulta ni fragmento
@@ -81,6 +104,7 @@ function isCacheable(res, kind){
   if(kind === 'manifest') return ct.includes('json');
   if(kind === 'icon')     return ct.startsWith('image/');
   if(kind === 'script')   return /javascript|ecmascript/.test(ct);
+  if(kind === 'font')     return /font|woff|octet-stream/.test(ct);
   return false;
 }
 
@@ -128,7 +152,8 @@ async function precache(){
 }
 
 self.addEventListener('install', e => {
-  e.waitUntil(precache().then(() => self.skipWaiting()));
+  // v216: SIN skipWaiting automático. La versión nueva espera a que la página lo pida (mensaje «vigia-skip-waiting»).
+  e.waitUntil(precache());
 });
 
 self.addEventListener('activate', e => {
@@ -163,6 +188,27 @@ function dropShare(id){
 function shareRedirect(query){
   return Response.redirect(SCOPE_URL.href + '?' + query, 303);
 }
+function hasAnyParam(url, names){ return names.some(k => url.searchParams.has(k)); }
+function isShareNavigation(url){
+  return inScope(url) && url.search !== '' && (hasAnyParam(url, SHARE_RECEIPT_PARAMS) || hasAnyParam(url, LEGACY_SHARE_PARAMS));
+}
+/* Comprueba que quien reclama es una VENTANA de este ámbito y, si se conoce, la ventana a la que se redirigió el contenido. */
+function claimRejection(entry, src){
+  if(!src || src.type !== 'window') return 'bad_client';
+  let u; try{ u = new URL(src.url); }catch(_){ return 'bad_client'; }
+  if(!inScope(u)) return 'bad_scope';
+  if(entry.clientIds.size && !entry.clientIds.has(src.id)) return 'client_mismatch';
+  return null;
+}
+function shareFallbackResponse(){
+  const html = '<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
+    '<meta name="referrer" content="no-referrer"><title>Vigía · contenido compartido no recibido</title></head>' +
+    '<body style="font-family:system-ui,sans-serif;max-width:34em;margin:12vh auto;padding:0 1.2em;line-height:1.5">' +
+    '<h1 style="font-size:1.3em">No se ha podido abrir Vigía desde la copia local</h1>' +
+    '<p>El contenido compartido se ha descartado y no se ha enviado a ningún servidor desde este dispositivo. Abre Vigía con conexión una vez para guardar la copia local, y copia y pega el texto en la app.</p>' +
+    '<p><a href="' + SCOPE_URL.pathname + '">Abrir Vigía</a></p></body></html>';
+  return new Response(html, { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' } });
+}
 
 /* Lee el cuerpo de la petición con un tope de bytes; si lo supera, cancela la lectura y no guarda nada. */
 async function readBounded(request, max){
@@ -194,12 +240,12 @@ function handleShare(e){
       if(bounded.tooLarge){ release(); return shareRedirect('vigia_share_error=too_large'); }
       const form = await new Response(bounded.blob, { headers: { 'Content-Type': e.request.headers.get('Content-Type') || '' } }).formData();
       const data = { title: '', text: '', url: '' };
-      let truncated = false, any = false;
+      let truncated = false, any = false; const truncatedFields = [];
       for(const k of ['title', 'text', 'url']){
         const v = form.get(k);
         if(typeof v !== 'string') continue;          // los archivos (File) se ignoran y NUNCA se leen
         let s = v.trim();
-        if(s.length > SHARE_LIMITS[k]){ s = safeSlice(s, SHARE_LIMITS[k]); truncated = true; }
+        if(s.length > SHARE_LIMITS[k]){ s = safeSlice(s, SHARE_LIMITS[k]); truncated = true; truncatedFields.push(k); }
         data[k] = s;
         if(s && k !== 'title') any = true;           // solo texto o URL cuentan como contenido analizable
       }
@@ -210,7 +256,8 @@ function handleShare(e){
 
       const id = crypto.randomUUID();
       const timer = setTimeout(() => dropShare(id), SHARE_TTL_MS);
-      sharePending.set(id, Object.assign(data, { truncated, timer, release }));
+      const clientIds = new Set(); if(e.resultingClientId) clientIds.add(e.resultingClientId);
+      sharePending.set(id, Object.assign(data, { truncated, truncatedFields, timer, release, expiresAt: Date.now() + SHARE_TTL_MS, clientIds, navSeen: false }));
       return shareRedirect('vigia_share=' + id);
     }catch(_){
       release();
@@ -222,14 +269,28 @@ function handleShare(e){
 /* Canal de mensajes con la página (MessageChannel): reclamar contenido compartido (un solo uso) y consultar estado. */
 self.addEventListener('message', e => {
   const msg = e.data, port = e.ports && e.ports[0];
-  if(!msg || typeof msg.type !== 'string' || !port) return;
+  if(!msg || typeof msg.type !== 'string') return;
   if(e.origin && e.origin !== self.location.origin) return;
+  const src = e.source;
+
+  // Activar una versión nueva en espera: solo la pide una ventana de este ámbito (la página lo hace con el usuario y sin análisis en curso).
+  if(msg.type === 'vigia-skip-waiting'){
+    let ok = false;
+    try{ ok = !!(src && src.type === 'window' && inScope(new URL(src.url))); }catch(_){ ok = false; }
+    if(ok) e.waitUntil(self.skipWaiting());
+    return;
+  }
+  if(!port) return;
 
   if(msg.type === 'vigia-share-claim'){
-    const id = typeof msg.id === 'string' && /^[0-9a-f-]{36}$/.test(msg.id) ? msg.id : null;
+    const id = typeof msg.id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(msg.id) ? msg.id : null;
     const entry = id ? sharePending.get(id) : null;
     if(!entry){ port.postMessage({ ok: false, reason: 'unknown_or_expired' }); return; }
-    const payload = { ok: true, title: entry.title, text: entry.text, url: entry.url, truncated: entry.truncated };
+    if(Date.now() > entry.expiresAt){ dropShare(id); port.postMessage({ ok: false, reason: 'unknown_or_expired' }); return; }
+    const why = claimRejection(entry, src);
+    if(why){ port.postMessage({ ok: false, reason: why }); return; }   // se rechaza SIN consumir: otra ventana no puede «quemarlo»
+    const payload = { ok: true, title: entry.title, text: entry.text, url: entry.url, truncated: entry.truncated, truncatedFields: entry.truncatedFields.slice(),
+                      limits: SHARE_LIMITS };
     dropShare(id);                                   // un solo uso: tras entregarlo, se olvida
     port.postMessage(payload);
     return;
@@ -237,9 +298,15 @@ self.addEventListener('message', e => {
 
   if(msg.type === 'vigia-sw-status'){
     e.waitUntil((async () => {
-      let shellCached = false;
-      try{ shellCached = !!(await caches.match(cleanKey(SCOPE_URL), { cacheName: CACHE_NAME })); }catch(_){}
-      port.postMessage({ ok: true, version: CACHE_VERSION, scope: SCOPE_PATH, shellCached });
+      let shellCached = false; const resources = {};
+      try{
+        shellCached = !!(await caches.match(cleanKey(SCOPE_URL), { cacheName: CACHE_NAME }));
+        const cache = await caches.open(CACHE_NAME);
+        for(const item of PRECACHE_REQUIRED.concat(PRECACHE_OPTIONAL)){
+          resources[item.rel || '(documento)'] = !!(await cache.match(cleanKey(new URL(item.rel, SCOPE_URL))));
+        }
+      }catch(_){}
+      port.postMessage({ ok: true, version: CACHE_VERSION, scope: SCOPE_PATH, shellCached, resources });
     })());
   }
 });
@@ -250,6 +317,22 @@ async function matchShell(url){
   if(!isDocumentPath(url)) return null;
   const cache = await caches.open(CACHE_NAME);
   return (await cache.match(cleanKey(url))) || (await cache.match(cleanKey(SCOPE_URL))) || null;
+}
+
+/* Navegaciones con contenido compartido (recibo ?vigia_share=…, error, o método antiguo GET): se sirven SIEMPRE desde la copia
+   local, sin fetch. Así el identificador y el contenido no llegan nunca al alojamiento. Nunca se guarda esta respuesta. */
+async function handleShareNavigation(e, url){
+  const id = url.searchParams.get('vigia_share');
+  const entry = id ? sharePending.get(id) : null;
+  if(entry){ entry.navSeen = true; if(e.resultingClientId) entry.clientIds.add(e.resultingClientId); }
+  let cached = null;
+  try{
+    const cache = await caches.open(CACHE_NAME);
+    cached = (await cache.match(cleanKey(SCOPE_URL))) || (await cache.match(cleanKey(new URL('index.html', SCOPE_URL)))) || null;
+  }catch(_){ cached = null; }
+  if(cached) return cached;
+  if(id) dropShare(id);                                  // sin copia local no se puede entregar: se descarta
+  return shareFallbackResponse();
 }
 
 async function handleNavigation(e, url){
@@ -277,16 +360,19 @@ async function handleNavigation(e, url){
   return cached || offlineResponse();
 }
 
+/* v216: los recursos estáticos (vendor/, fuentes, iconos, manifest) se sirven de la copia precacheada de ESTA versión y NO se
+   actualizan en segundo plano: cambian solo al cambiar CACHE_VERSION, para no mezclar componentes de dos versiones. Si no están en
+   la caché (no se pudieron precachear) se piden a la red y se guardan. */
 async function handleAsset(e, url, kind){
   const key = cleanKey(url);
   const cache = await caches.open(CACHE_NAME);
   const cached = await cache.match(key);
-  const network = fetch(e.request).then(res => {
+  if(cached) return cached;
+  try{
+    const res = await fetch(e.request);
     if(isCacheable(res, kind)) e.waitUntil(putSafe(key, res.clone()));
     return res;
-  }).catch(() => null);
-  if(cached){ e.waitUntil(network); return cached; }     // copia inmediata y actualización en segundo plano
-  return (await network) || Response.error();
+  }catch(_){ return Response.error(); }
 }
 
 self.addEventListener('fetch', e => {
@@ -307,6 +393,7 @@ self.addEventListener('fetch', e => {
       e.respondWith(Response.redirect(SCOPE_URL.href, 303));
       return;
     }
+    if(isShareNavigation(url)){ e.respondWith(handleShareNavigation(e, url)); return; }
     e.respondWith(handleNavigation(e, url));
     return;
   }
