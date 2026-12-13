@@ -3060,6 +3060,10 @@ const EXTERNAL_PROVIDERS = Object.freeze({
     purpose:'Ver si el dominio ya tiene análisis PÚBLICOS previos en ScanMalware y leer el resumen (fecha y clasificación del propio servicio) del más reciente. Solo lectura: Vigía no envía ninguna URL para que la escaneen.',
     sends:'Solo el dominio registrable (p. ej. «ejemplo.com»): nunca el subdominio, la ruta, los parámetros, el fragmento ni credenciales de la URL. Dos peticiones GET: la lista de análisis del dominio y el resumen del más reciente.',
     notes:'ScanMalware (Triop AB, Suecia; detrás de Cloudflare) registra tu IP y lo que consultas durante unos 14-30 días, y los dominios consultados pueden entrar en una lista interna que usa para decidir qué analiza su propio escáner (esos análisis son «no listados»). Si el dominio es privado o propio de una persona, plantéate no consultarlo. Solo se ven análisis públicos: que no haya ninguno no significa que nunca se haya analizado. No se usa ni se pide clave de API.' },
+  circl_hashlookup: { kind:'query', name:'CIRCL hashlookup · archivos conocidos (hash)', hosts:['hashlookup.circl.lu'],
+    purpose:'Comprobar si el hash SHA-256 de un archivo que has analizado figura en las bases de archivos conocidos de CIRCL (NSRL, paquetes de distribuciones Linux, CDNJS, compilaciones de Windows…). Solo lectura.',
+    sends:'Solo el hash SHA-256 (64 caracteres) calculado en tu dispositivo: nunca el nombre, el tamaño ni el contenido del archivo. Una petición GET.',
+    notes:'CIRCL (CERT de Luxemburgo) ve tu IP y el hash consultado. Un hash puede identificar un archivo concreto, también uno privado o interno: si el archivo es confidencial, plantéate no consultarlo. Los datos son de CIRCL (licencia CC-BY; referencia: circl.lu/services/hashlookup) y el servicio es gratuito «a mejor esfuerzo». Su política de registros no se ha verificado desde Vigía: consúltala en circl.lu/privacy.' },
   redirectcheck: { kind:'query', name:'redirectcheck.org · trazado de redirecciones', hosts:['redirectcheck.org'],
     purpose:'Seguir la cadena de redirecciones de un enlace acortado hasta su destino final.',
     sends:'La dirección completa del enlace, SIN usuario:contraseña@, SIN el fragmento (#…) y con los valores sensibles de los parámetros sustituidos por «REDACTED».',
@@ -3106,6 +3110,8 @@ const PRIV_PROVIDER_IDS = Object.freeze(Object.keys(EXTERNAL_PROVIDERS));
    ============================================================================================================================ */
 const EXTERNAL_NAV = Object.freeze({
   virustotal:   { data:true, name:'VirusTotal', hosts:['virustotal.com'], sends:'El dominio, la IP o el hash SHA-256 del archivo que aparece en la dirección. El hash puede identificar un archivo concreto.' },
+  bazaar:       { data:true, name:'MalwareBazaar (abuse.ch)', hosts:['bazaar.abuse.ch'], sends:'El hash SHA-256 del archivo que aparece en la dirección. El hash puede identificar un archivo concreto.' },
+  circl_hashlookup: { data:true, name:'CIRCL hashlookup (consulta en el navegador)', hosts:['hashlookup.circl.lu'], sends:'El hash SHA-256 del archivo que aparece en la dirección. El hash puede identificar un archivo concreto.' },
   urlscan:      { data:true, name:'urlscan.io', hosts:['urlscan.io'], sends:'El dominio analizado.' },
   scanmalware:  { data:true, name:'ScanMalware', hosts:['scanmalware.com'], sends:'El dominio analizado (búsqueda).' },
   gtransparency:{ data:true, name:'Google Transparency Report', hosts:['transparencyreport.google.com'], sends:'El dominio analizado.' },
@@ -3117,7 +3123,7 @@ const EXTERNAL_NAV = Object.freeze({
   googleplay:   { data:true, name:'Google Play', hosts:['play.google.com'], sends:'El nombre del paquete de la app o el texto buscado.' },
   exodus:       { data:true, name:'εxodus Privacy', hosts:['exodus-privacy.eu.org'], sends:'El nombre del paquete de la app.' },
   google:       { data:true, name:'Google (búsqueda)', hosts:['google.com'], sends:'El texto buscado: puede ser un número de teléfono completo o el nombre de una app. Google lo recibe junto con tu IP.' },
-  info:         { data:false, name:'Páginas informativas (sin datos de tu análisis)', hosts:['incibe.es','github.com','jorgebayanescobar.es','dnsleaktest.com','browserleaks.com','policia.es','guardiacivil.sede.gob.es','bde.es','listaspam.com','apple.com','scanmalware.com'], sends:'Nada de tu análisis: la dirección es fija o procede de un servicio ya consultado.' }
+  info:         { data:false, name:'Páginas informativas (sin datos de tu análisis)', hosts:['incibe.es','github.com','jorgebayanescobar.es','dnsleaktest.com','browserleaks.com','policia.es','guardiacivil.sede.gob.es','bde.es','listaspam.com','apple.com','scanmalware.com','circl.lu'], sends:'Nada de tu análisis: la dirección es fija o procede de un servicio ya consultado.' }
 });
 function privNavAllowed(dest, url){
   const d = EXTERNAL_NAV[dest];
@@ -3207,6 +3213,7 @@ function describeExternalRequest(id, url, opts){
     else if(id === 'crtsh') t = 'Búsqueda «' + g('q') + '»';
     else if(id === 'urlscan') t = 'Búsqueda «' + g('q') + '»';
     else if(id === 'scanmalware') t = decodeURIComponent(u.pathname.replace(/^\/api\/v1\//,''));
+    else if(id === 'circl_hashlookup') t = 'Hash SHA-256 ' + decodeURIComponent(u.pathname.split('/').pop() || '').slice(0, 16) + '…';
     else if(id === 'ipify') t = '(sin datos tuyos: devuelve la IP desde la que te conectas)';
     else if(id === 'ipapi') t = decodeURIComponent(u.pathname.replace(/^\//,''));
     else if(id === 'binlist') t = 'BIN ' + decodeURIComponent(u.pathname.replace(/^\//,''));
@@ -3838,7 +3845,7 @@ function privRenderCenter(){
         : 'Cada servicio te pide permiso antes de recibir nada. Aquí ves quién es, para qué se usa y qué datos recibe. Los permisos viven solo en memoria: al cerrar o recargar Vigía se olvidan.'}</p>
       <h5 class="pc-h5">Consultas con datos del análisis</h5>${queries}
       <h5 class="pc-h5">Descarga de componentes <span class="only-avanzado">(sin enviar tus datos)</span></h5>${libs}
-      <p class="hint" style="margin-top:10px;">Los <b style="color:var(--text);">enlaces manuales</b> (VirusTotal, urlscan.io, ScanMalware, AbuseIPDB, Shodan, Whois, Google…) se abren en otra pestaña solo cuando los pulsas. El enlace lleva únicamente el dominio, la IP, el hash del archivo o el número de teléfono analizados, y el sitio de destino lo recibe al abrirlo; Vigía no los bloquea.</p>
+      <p class="hint" style="margin-top:10px;">Los <b style="color:var(--text);">enlaces manuales</b> (VirusTotal, MalwareBazaar, urlscan.io, ScanMalware, AbuseIPDB, Shodan, Whois, Google…) se abren en otra pestaña solo cuando los pulsas. El enlace lleva únicamente el dominio, la IP, el hash del archivo o el número de teléfono analizados, y el sitio de destino lo recibe al abrirlo; Vigía no los bloquea.</p>
     </div>
     <div class="pc-section">
       <h4 class="pc-h">Enlaces a otros sitios <span class="only-avanzado">(navegación voluntaria)</span></h4>
@@ -5943,13 +5950,33 @@ async function computeFileHash(file){
     return await sha256Hex(new Uint8Array(buf));
   }catch(e){ return null; }
 }
-function renderHashBlock(hash){
+/* v218 — Componente común de «Comprobaciones por hash» para los 5 puntos donde se muestra el hash (imágenes, documentos, ejecutables,
+   comprimidos, APK/IPA). Sin consultas automáticas: pide permiso, muestra qué se envía y solo envía el hash del archivo completo. */
+function fiRemember(uid, hash){
+  const h = fiNormalizeHash(hash);
+  if(!uid || !h || typeof reportStore === 'undefined' || !reportStore[uid] || privSessionBlocked()) return false;
+  cePrune(); fiStore[uid] = h; return true;
+}
+function renderFileIntelligence(uid){
+  const ad = CE_ADAPTERS.circl_hashlookup;
+  return `<div class="ce-file mt" data-ce-uid="${escapeHtml(uid)}" data-ce-kind="file">
+    <p class="hint"><b>Comprobación complementaria (opcional): ¿es un archivo conocido?</b> Vigía puede preguntar a CIRCL, un servicio público de Luxemburgo, si la huella de este archivo figura en sus listas de archivos conocidos. Solo se enviaría la huella (el hash), no el archivo ni su nombre. «Conocido» no significa seguro, y «desconocido» no significa peligroso.</p>
+    <p class="hint"><b>Aviso:</b> una huella puede identificar un archivo concreto. Si el archivo es privado o confidencial, mejor no la consultes.</p>
+    <div class="only-basico"><div class="row mt"><button type="button" class="btn ghost ce-run-btn" data-ce="circl_hashlookup">Comprobar si es un archivo conocido</button></div></div>
+    <div class="only-avanzado"><div class="ce-row"><div><b>${escapeHtml(ad.label)}</b><div class="hint">${escapeHtml(ad.providerName)} · Se envía: ${escapeHtml(ad.minimalData)}</div></div><button type="button" class="btn ghost ce-run-btn" data-ce="circl_hashlookup">Consultar</button></div></div>
+    <div class="ce-out mt" aria-live="polite"></div>
+  </div>`;
+}
+function renderHashBlock(hash, uid){
   if(!hash){
     return `<div class="result-block"><h3>Huella digital del archivo <span class="only-avanzado">(hash SHA-256)</span></h3><p class="hint">No se pudo calcular en este navegador (requiere un contexto seguro: https:// o localhost, algunos navegadores lo bloquean si el archivo se abre en local con file://).</p></div>`;
   }
+  const enc = encodeURIComponent(hash);
+  const intel = (uid && typeof fiRemember === 'function' && typeof renderFileIntelligence === 'function' && fiRemember(uid, hash)) ? renderFileIntelligence(uid) : '';   // v218
   return `<div class="result-block"><h3>Huella digital del archivo <span class="only-avanzado">(hash SHA-256)</span></h3>
     <div class="hint" style="font-family:var(--mono);word-break:break-all;background:var(--input-bg);padding:8px;border-radius:6px;">${escapeHtml(hash)}</div>
-    <div class="manual-links mt">${privNavLink('virustotal', 'https://www.virustotal.com/gui/file/' + encodeURIComponent(hash), 'Buscar este hash en VirusTotal ↗')}</div>
+    <div class="manual-links mt">${privNavLink('virustotal', 'https://www.virustotal.com/gui/file/' + enc, 'Buscar este hash en VirusTotal ↗')}${privNavLink('bazaar', 'https://bazaar.abuse.ch/sample/' + enc + '/', 'Buscar en MalwareBazaar ↗', { cls:'only-avanzado' })}${privNavLink('circl_hashlookup', FI_CIRCL_BASE + enc, 'CIRCL hashlookup (JSON, en el navegador) ↗', { cls:'only-avanzado' })}</div>
+    <p class="hint only-avanzado">Accesos manuales: no se sube ni se descarga ninguna muestra; solo viaja el hash, y únicamente cuando pulsas el enlace y lo confirmas. La API de MalwareBazaar exige una clave, por eso Vigía no la consulta por ti.</p>${intel}
   </div>`;
 }
 
@@ -7799,6 +7826,8 @@ const CE_REASON_TEXT = Object.freeze({
   non_public_name: 'El nombre parece interno o no público: no se envía a ningún servicio externo.',
   invalid_target: 'No hay un nombre o una IP válidos que consultar.',
   ipv6_unsupported: 'Estas listas solo cubren IPv4 y nombres de dominio, no IPv6.',
+  not_sha256: 'No hay un hash SHA-256 válido que consultar: no se envía nada.',
+  empty_file: 'El archivo está vacío: su hash es el de «sin contenido» y no identifica ningún archivo concreto, así que no se consulta.',
   private_target: 'Dirección privada o reservada: no se consulta ni se envía fuera.',
   provider_inconclusive: 'Ninguna fuente dio una respuesta concluyente.',
   error: 'No se ha podido completar la consulta.'
@@ -7884,7 +7913,7 @@ function ceRegisterAdapter(def){
   const hosts = def.destinationHosts || prov.hosts;
   if(!hosts.every(h => prov.hosts.indexOf(h) >= 0)) throw new Error('Destino fuera del registro de proveedores: ' + def.id);
   if(CE_ADAPTERS[def.id]) throw new Error('Adaptador duplicado: ' + def.id);
-  const ad = Object.freeze(Object.assign({ documented404: false, ownConsent: false, cancellable: true, reportHosts: hosts.slice(), warnings: () => [], providerName: prov.name.split(' · ')[0] }, def, { destinationHosts: Object.freeze(hosts.slice()) }));
+  const ad = Object.freeze(Object.assign({ documented404: false, ownConsent: false, cancellable: true, scope: 'domain', reportHosts: hosts.slice(), warnings: () => [], providerName: prov.name.split(' · ')[0] }, def, { destinationHosts: Object.freeze(hosts.slice()) }));
   CE_ADAPTERS[def.id] = ad; CE_ORDER.push(def.id);
   return ad;
 }
@@ -8013,6 +8042,100 @@ ceRegisterAdapter({
     return Object.assign(base, { status:'not_found', reason:'no_matches' });
   }
 });
+
+/* =========================================================================
+   v218 — File Intelligence. Reutiliza el motor de v217 (registro de proveedores, consentimiento por operación, evidencia normalizada,
+   estados, exportación opcional): no hay otro centro de privacidad, otro diálogo ni otro formato de evidencia.
+   · CIRCL hashlookup (consulta integrada, opcional): SOLO el SHA-256 del archivo completo, calculado en el dispositivo. Nunca nombre,
+     tamaño ni contenido. Un solo hash por comprobación: Vigía no consulta en masa los hashes de archivos internos de un comprimido.
+     Documentado por CIRCL: 200 = el hash está en alguna base; 404 = no está en ninguna (404 documentado → «sin coincidencias»);
+     400 = hash mal formado. Coincidencia = archivo CONOCIDO, no prueba de benignidad; hash desconocido ≠ malware.
+   · MalwareBazaar y CIRCL (en el navegador) quedan como accesos MANUALES por hash bajo la política de v215. MalwareBazaar exige una clave
+     (Auth-Key) para su API: no se integra (Vigía no usa ni guarda claves) y no se sube ni descarga ninguna muestra.
+   · NO verificado desde aquí: la política CORS real de hashlookup.circl.lu desde el origen publicado (no figura en su documentación).
+     Si el navegador la bloquea, el estado es «No disponible» (red/CORS), nunca «sin coincidencias», y queda el acceso manual. */
+const FI_SHA256_RE = /^[0-9a-f]{64}$/;
+const FI_EMPTY_SHA256 = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';   // SHA-256 de 0 bytes
+const FI_CIRCL_BASE = 'https://hashlookup.circl.lu/lookup/sha256/';
+const FI_CIRCL_INFO_URL = 'https://www.circl.lu/services/hashlookup/';
+const FI_CIRCL_MAX_BYTES = 4 * 1024 * 1024;
+function fiNormalizeHash(v){ const s = typeof v === 'string' ? v.trim().toLowerCase() : ''; return FI_SHA256_RE.test(s) ? s : null; }
+function fiEpochToIso(v, nowMs){
+  const n = typeof v === 'number' ? v : (typeof v === 'string' && /^\d{1,12}(?:\.\d{1,9})?$/.test(v) ? Number(v) : NaN);
+  if(!Number.isFinite(n)) return null;
+  const ms = n * 1000; if(!Number.isFinite(ms) || ms < 0 || ms > 8.64e15) return null;
+  return ceSafeIso(new Date(ms).toISOString(), nowMs);
+}
+/* Valida y reduce la respuesta de CIRCL: solo escalares acotados; el hash devuelto debe ser el consultado. */
+function fiParseCirclRecord(data, hash, nowMs){
+  const bad = m => { throw extError('bad_circl_shape', 'Respuesta de CIRCL hashlookup con forma inesperada: ' + m); };
+  if(!data || typeof data !== 'object' || Array.isArray(data)) bad('no es un objeto');
+  if(!['SHA-256', 'SHA-1', 'MD5', 'FileName', 'FileSize', 'source', 'db'].some(k => Object.prototype.hasOwnProperty.call(data, k))) bad('sin campos de archivo');
+  if(data['SHA-256'] != null){ const got = fiNormalizeHash(data['SHA-256']); if(!got || got !== hash) bad('el hash devuelto no coincide con el consultado'); }
+  const str = (v, n) => typeof v === 'string' ? smCleanText(v, n) : '';
+  const int = v => { const n = typeof v === 'string' && /^\d{1,15}$/.test(v) ? Number(v) : v; return (typeof n === 'number' && Number.isFinite(n) && n >= 0) ? Math.floor(n) : null; };
+  const trustRaw = data['hashlookup:trust'], trustNum = typeof trustRaw === 'string' && /^\d{1,3}(?:\.\d+)?$/.test(trustRaw) ? Number(trustRaw) : trustRaw;
+  const trust = (typeof trustNum === 'number' && Number.isFinite(trustNum) && trustNum >= 0 && trustNum <= 100) ? Math.round(trustNum) : null;
+  const names = [];
+  (Array.isArray(data.parents) ? data.parents.slice(0, 30) : []).forEach(p => {
+    if(!p || typeof p !== 'object') return;
+    const n = str(p.PackageName, 80) || str(p.ProductName, 80);
+    if(n && names.indexOf(n) < 0 && names.length < 3) names.push(n);
+  });
+  return {
+    fileName: str(data.FileName, 120), fileSize: int(data.FileSize), source: str(data.source, 80), db: str(data.db, 40),
+    product: (data.ProductCode && typeof data.ProductCode === 'object' && !Array.isArray(data.ProductCode)) ? str(data.ProductCode.ProductName, 80) : '',
+    trust, parentTotal: int(data['hashlookup:parent-total']), parentCount: Array.isArray(data.parents) ? data.parents.length : 0, parentNames: names,
+    insertedAt: fiEpochToIso(data['insert-timestamp'], nowMs || Date.now())
+  };
+}
+ceRegisterAdapter({
+  id:'circl_hashlookup', label:'Archivos conocidos (CIRCL hashlookup)', providerId:'circl_hashlookup', scope:'file', indicatorType:'sha256', queryType:'known_file_lookup', documented404:true,
+  purpose:'Ver si el hash SHA-256 del archivo figura en las bases de archivos conocidos de CIRCL (software de referencia: NSRL, distribuciones, CDNJS…).',
+  method:'GET · /lookup/sha256/<hash> (solo lectura)',
+  minimalData:'Solo el hash SHA-256 del archivo, calculado en tu dispositivo; nunca el nombre, el tamaño ni el contenido.',
+  timeoutMs: EXT_LIMITS.timeoutMs, maxBytes: FI_CIRCL_MAX_BYTES,
+  limits:'Solo archivos conocidos para CIRCL: «conocido» no es «benigno» y «desconocido» no es «malicioso».',
+  reportDest:'circl_hashlookup', reportLabel:'Respuesta original (JSON)', attribution:{ label:'CIRCL hashlookup (datos CC-BY) ↗', url: FI_CIRCL_INFO_URL },
+  eligibility(hash){
+    const h = fiNormalizeHash(hash);
+    if(!h) return { ok:false, reason:'not_sha256' };
+    if(h === FI_EMPTY_SHA256) return { ok:false, reason:'empty_file' };
+    return { ok:true, target:h };
+  },
+  preview: el => 'Hash SHA-256 del archivo «' + el.target + '»: ¿es un archivo conocido? (CIRCL hashlookup)',
+  warnings: () => ['Un hash puede identificar un archivo concreto (también uno privado o interno). Si el archivo es confidencial, no lo consultes.', 'CIRCL ve también tu dirección IP.'],
+  run: async (el, rc) => {
+    let data;
+    try{ data = await fetchExternalJson(FI_CIRCL_BASE + el.target, { headers:{ accept:'application/json' }, maxBytes: FI_CIRCL_MAX_BYTES, op: rc.op }); }
+    catch(err){ if(err && err.extCode === 'http' && err.status === 404) return { notFound:true }; throw err; }   // 404 DOCUMENTADO: el hash no está en ninguna base
+    return { record: fiParseCirclRecord(data, el.target, rc.nowMs) };
+  },
+  interpret(res, el){
+    const base = { indicator: el.target, indicatorType:'sha256' };
+    if(res && res.notFound){
+      return Object.assign(base, { status:'not_found', reason:'http_404_documented', coverage:'partial',
+        coverageNotes:['Solo las bases que reúne CIRCL hashlookup (NSRL, distribuciones Linux, CDNJS, Snap, compilaciones de Windows…); no cubre todo el software ni es una lista de malware.'],
+        limitations:['Un hash desconocido NO significa que el archivo sea malicioso: puede ser software poco común, un documento propio o una versión modificada.', 'La ausencia de coincidencias no equivale a seguridad.'],
+        findings:[{ sev:'low', dim:'threat', id:'external.circl_hash_unknown', role:'limitation', confidence:1, evidence:{ provider:'CIRCL hashlookup', state:'not_found', reason:'http_404_documented' },
+          title:'CIRCL hashlookup: hash no presente en sus bases', desc:'El servicio documenta que no tiene este hash. Eso no indica que el archivo sea malicioso ni que sea seguro: solo que no es un archivo conocido para ese servicio.' }] });
+    }
+    const r = res.record, bits = [];
+    if(r.fileName) bits.push('Nombre registrado por el servicio: ' + r.fileName);
+    if(r.fileSize != null) bits.push('Tamaño registrado: ' + r.fileSize + ' bytes');
+    if(r.source) bits.push('Fuente: ' + r.source + (r.db ? ' (' + r.db + ')' : ''));
+    if(r.product) bits.push('Producto: ' + r.product);
+    if(r.parentTotal != null || r.parentCount) bits.push('Aparece en ' + (r.parentTotal != null ? r.parentTotal : r.parentCount) + ' paquete(s) o conjunto(s)' + (r.parentNames.length ? ' (p. ej. ' + r.parentNames.join(', ') + ')' : ''));
+    if(r.trust != null) bits.push('Confianza del servicio (hashlookup:trust): ' + r.trust + '/100. 50 = el servicio no opina; por debajo, menos confianza en que sea legítimo; por encima, aparece en varias fuentes.');
+    return Object.assign(base, { status:'found', reason:'matches', coverage:'partial', observedAt: r.insertedAt,
+      coverageNotes:['Solo las bases que reúne CIRCL hashlookup: no es una lista de malware ni cubre todo el software.', 'La fecha «observada» es la de inserción del registro en CIRCL, no la de creación del archivo.'],
+      limitations:['Una coincidencia indica que el archivo es CONOCIDO para ese servicio, no que sea benigno (CIRCL aclara que por sí sola no indica si es malicioso).', 'El hash identifica el contenido exacto: una versión modificada tendrá otro hash y no coincidirá.'],
+      counts:{ trust: r.trust, parents: r.parentTotal != null ? r.parentTotal : r.parentCount },
+      reportUrl: FI_CIRCL_BASE + el.target,
+      findings:[{ sev:'low', dim:'threat', id:'external.circl_known_file', role:'context', confidence:1, evidence:{ provider:'CIRCL hashlookup', state:'found', source:r.source || null, trust:r.trust },
+        title:'Archivo conocido por CIRCL hashlookup (no prueba que sea seguro)', desc: (bits.length ? bits.join('\n') + '\n' : '') + 'Que un archivo sea conocido no lo hace benigno: CIRCL solo describe archivos que aparecen en sus bases.' }] });
+  }
+});
 Object.freeze(CE_ORDER);
 
 /* Hallazgo «no hubo respuesta útil»: siempre una limitación (role:'limitation'), nunca una señal sobre el dominio. */
@@ -8020,7 +8143,7 @@ function ceStatusFinding(adOrId, k){
   const ad = typeof adOrId === 'string' ? CE_ADAPTERS[adOrId] : adOrId; const label = ad ? ad.label : 'Comprobación externa';
   return { sev:'low', dim:'threat', id:'external.' + (ad ? ad.id : 'check') + '_' + k.status, role:'limitation', confidence:1,
     evidence:{ provider: ad ? ad.providerName : null, state:k.status, reason:k.reason }, title: label + ': ' + (CE_STATUS_TEXT[k.status] || k.status).toLowerCase(),
-    desc: ceReasonText(k.reason) + ' No es una señal sobre el dominio.' };
+    desc: ceReasonText(k.reason) + ' No es una señal sobre ' + (ad && ad.scope === 'file' ? 'el archivo' : 'el dominio') + '.' };
 }
 
 /* ---------------------------- Ejecución ---------------------------- */
@@ -8049,8 +8172,9 @@ async function ceRunCheck(checkId, host, opts){
 
 /* ---------------------------- Evidencia en memoria + informes ---------------------------- */
 const ceStore = {};   // uid del informe -> { adapterId -> { evidence, include } }   SOLO memoria; jamás historial ni localStorage
-function ceClearAll(){ Object.keys(ceStore).forEach(k => { delete ceStore[k]; }); }
-function cePrune(){ Object.keys(ceStore).forEach(k => { if(typeof reportStore === 'undefined' || !reportStore[k]) delete ceStore[k]; }); }
+const fiStore = {};   // v218: uid del informe -> hash SHA-256 del archivo analizado. SOLO memoria (no va al DOM ni al historial); se borra con el resto de la evidencia
+function ceClearAll(){ Object.keys(ceStore).forEach(k => { delete ceStore[k]; }); Object.keys(fiStore).forEach(k => { delete fiStore[k]; }); }
+function cePrune(){ Object.keys(ceStore).forEach(k => { if(typeof reportStore === 'undefined' || !reportStore[k]) delete ceStore[k]; }); Object.keys(fiStore).forEach(k => { if(typeof reportStore === 'undefined' || !reportStore[k]) delete fiStore[k]; }); }
 function ceRemember(uid, ev){
   if(typeof reportStore === 'undefined' || !reportStore[uid] || privSessionBlocked()) return false;
   cePrune(); (ceStore[uid] = ceStore[uid] || {})[ev.adapter] = { evidence: ev, include: false };
@@ -8059,7 +8183,7 @@ function ceRemember(uid, ev){
 function ceIncluded(uid){ const s = ceStore[uid]; return s ? Object.keys(s).map(k => s[k]).filter(x => x.include).map(x => x.evidence) : []; }
 const CE_EXPORT_NOTE = 'La evidencia externa (external_evidence), si se incluye, es información de terceros en la fecha indicada: no modifica la puntuación local, no es un veredicto y la ausencia de coincidencias no indica que algo sea seguro.';
 function ceExportEvidence(e, anon){
-  const o = { provider:e.provider, indicatorType:e.indicatorType, indicator:e.indicator, queryType:e.queryType, status:e.status, reason:e.reason, observedAt:e.observedAt, queriedAt:e.queriedAt,
+  const o = { provider:e.provider, indicatorType:e.indicatorType, indicator:(anon && e.indicatorType === 'sha256' && e.indicator) ? e.indicator.slice(0, 12) + '… (hash enmascarado)' : e.indicator, queryType:e.queryType, status:e.status, reason:e.reason, observedAt:e.observedAt, queriedAt:e.queriedAt,
     coverage:{ state:e.coverage.state, notes:e.coverage.notes.slice() }, limitations:e.limitations.slice(), counts:e.counts || null };
   if(anon){ o.findings = e.findings.map(f => ({ id:f.id, sev:f.sev })); o.reportUrl = null; }   // enmascarado: sin texto de terceros ni enlaces a informes ajenos
   else { o.findings = e.findings.map(f => ({ id:f.id, sev:f.sev, title:f.title })); o.reportUrl = e.reportUrl; }
@@ -8073,7 +8197,7 @@ function ceAttachEvidence(uid, report, anon){
 
 /* ---------------------------- Componente «Comprobaciones complementarias» ---------------------------- */
 function renderComplementaryChecks(host, uid){
-  const rows = CE_ORDER.map(id => { const a = CE_ADAPTERS[id];
+  const rows = CE_ORDER.filter(id => CE_ADAPTERS[id].scope !== 'file').map(id => { const a = CE_ADAPTERS[id];
     return `<div class="ce-row"><div><b>${escapeHtml(a.label)}</b><div class="hint">${escapeHtml(a.providerName)} · Se envía: ${escapeHtml(a.minimalData)}</div></div><button type="button" class="btn ghost ce-run-btn" data-ce="${id}">Consultar</button></div>`; }).join('');
   return `<div class="result-block" data-ce-uid="${escapeHtml(uid)}" data-ce-host="${encodeURIComponent(host)}">
     <h3>Comprobaciones complementarias</h3>
@@ -8087,6 +8211,14 @@ function renderComplementaryChecks(host, uid){
 function ceFmtDate(iso){ return iso ? iso.slice(0, 16).replace('T', ' ') + ' UTC' : null; }
 function ceSimpleText(e){
   const p = e.provider;
+  if(e.indicatorType === 'sha256'){   // v218: archivos
+    switch(e.status){
+      case 'found': return p + ': este archivo figura en su base de archivos conocidos (consultado el ' + ceFmtDate(e.queriedAt) + '). «Conocido» no significa seguro ni peligroso: el detalle está en el modo Técnico.';
+      case 'not_found': return p + ': no conoce este archivo. Eso no lo hace peligroso (puede ser poco común o propio), ni un archivo conocido sería por eso seguro: solo indica que ese servicio no lo tiene.';
+      case 'denied': case 'not_applicable': case 'not_queried': return p + ': no se ha consultado. ' + ceReasonText(e.reason);
+      default: return p + ': no se pudo comprobar ahora. ' + ceReasonText(e.reason) + ' No es una señal sobre el archivo.';
+    }
+  }
   switch(e.status){
     case 'found': return p + ': tiene datos sobre este dominio (consultado el ' + ceFmtDate(e.queriedAt) + '). Es información de un tercero, no una conclusión de Vigía: el detalle está en el modo Técnico.';
     case 'not_found': return p + ': sin coincidencias. Eso no significa que sea seguro: solo que ese servicio no tiene datos.';
@@ -8101,23 +8233,27 @@ function ceRenderResult(res, uid){
     row('Estado', '<b>' + escapeHtml(CE_STATUS_TEXT[e.status]) + '</b>'), row('Consultado por Vigía', escapeHtml(ceFmtDate(e.queriedAt))),
     row('Observado por el servicio', e.observedAt ? escapeHtml(ceFmtDate(e.observedAt)) : 'no indicado / no aplica'), row('Cobertura', escapeHtml(CE_COVERAGE_TEXT[e.coverage.state])),
     row('Dato enviado', escapeHtml(ad.minimalData))];
-  if(e.reportUrl){ const dest = ad.reportDest || (EXTERNAL_NAV[ad.id] ? ad.id : 'info'); rows.push(row('Informe original', privNavLink(dest, e.reportUrl, 'abrir ↗'))); }
+  if(ad.scope === 'file' && e.indicator) rows.splice(1, 0, row('Hash consultado', '<code style="word-break:break-all;">' + escapeHtml(e.indicator) + '</code>'));   // v218
+  if(e.reportUrl){ const dest = ad.reportDest || (EXTERNAL_NAV[ad.id] ? ad.id : 'info'); rows.push(row(ad.reportLabel || 'Informe original', privNavLink(dest, e.reportUrl, 'abrir ↗'))); }
+  if(ad.attribution) rows.push(row('Fuente y licencia', privNavLink('info', ad.attribution.url, ad.attribution.label)));   // v218: CC-BY exige citar la página del servicio
   const lim = e.coverage.notes.concat(e.limitations).filter(Boolean);
   const limHtml = `<div class="assess-lim"><b>Límites</b>: <span>${escapeHtml(ceReasonText(e.reason))}</span><ul>${lim.map(t => '<li>' + escapeHtml(t) + '</li>').join('')}</ul></div>`;
   const canInclude = ['found', 'not_found', 'inconclusive'].indexOf(e.status) >= 0;
   const incl = canInclude ? `<label class="hint only-avanzado" style="display:flex;gap:8px;align-items:center;margin-top:8px;"><input type="checkbox" class="ce-include" data-ce-id="${ad.id}" data-ce-uid="${escapeHtml(uid)}"> Incluir esta evidencia en los informes JSON/PDF de este análisis (no se guarda en el historial)</label>` : '';
   return `<div class="ce-box" data-ce-box="${ad.id}"><p class="only-basico hint">${escapeHtml(ceSimpleText(e))}</p>
     <div class="assess-panel only-avanzado"><h3>${escapeHtml(ad.label)}</h3>${rows.join('')}${limHtml}${incl}</div>
-    <div class="only-avanzado">${renderFindings(res.findings, 'url')}</div></div>`;
+    <div class="only-avanzado">${ad.scope === 'file' ? '<div class="factors-list">' + res.findings.map(renderFinding).join('') + '</div>' : renderFindings(res.findings, 'url')}</div></div>`;
 }
 document.addEventListener('click', async e => {
   const btn = e.target.closest && e.target.closest('.ce-run-btn'); if(!btn) return;
   const wrap = btn.closest('[data-ce-uid]'); if(!wrap) return;
-  const uid = wrap.dataset.ceUid, host = decodeURIComponent(wrap.dataset.ceHost), out = wrap.querySelector('.ce-out');
+  const uid = wrap.dataset.ceUid, out = wrap.querySelector('.ce-out');
+  const host = wrap.dataset.ceHost != null ? decodeURIComponent(wrap.dataset.ceHost) : (fiStore[uid] || '');   // v218: en un archivo el indicador es su hash (solo en memoria)
+  if(!host){ if(out) out.innerHTML = '<p class="hint">Ya no hay datos de este análisis en memoria (se borraron o se limpió la sesión): analiza el archivo de nuevo para consultar.</p>'; return; }
   const ids = btn.dataset.ce === 'recommended' ? CE_RECOMMENDED.slice() : [btn.dataset.ce];
   if(!ids.every(id => CE_ADAPTERS[id])) return;
   const original = btn.innerHTML; btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> comprobando…';
-  const op = privOpBegin('Comprobaciones complementarias · ' + host);
+  const op = privOpBegin(ids.every(id => CE_ADAPTERS[id].scope === 'file') ? 'Archivo conocido (hash)' : 'Comprobaciones complementarias · ' + host);
   try{
     let consented = false, denial = null;
     const eligible = ids.filter(id => CE_ADAPTERS[id].eligibility(host).ok && !CE_ADAPTERS[id].ownConsent);
@@ -8151,7 +8287,8 @@ document.addEventListener('change', e => {
 });
 /* Superficie mínima para pruebas y documentación. No expone datos de ningún análisis. */
 window.VigiaEvidence = Object.freeze({ statuses: CE_STATUSES, adapters: () => CE_ORDER.slice(), adapter: id => CE_ADAPTERS[id] || null, classifyError: ceClassifyError,
-  makeEvidence: ceMakeEvidence, validate: ceValidateEvidence, run: ceRunCheck, attach: ceAttachEvidence, exportEvidence: ceExportEvidence, recommended: CE_RECOMMENDED });
+  makeEvidence: ceMakeEvidence, validate: ceValidateEvidence, run: ceRunCheck, attach: ceAttachEvidence, exportEvidence: ceExportEvidence, recommended: CE_RECOMMENDED,
+  fileIntelligence: Object.freeze({ normalizeHash: fiNormalizeHash, parseCirclRecord: fiParseCirclRecord, emptyHash: FI_EMPTY_SHA256 }) });
 
 /* v206 fase 5 — Análisis DNS avanzado: primero un panel de CONSENTIMIENTO que enumera qué se consultará; solo se ejecuta al confirmar. */
 document.addEventListener('click', async (e)=>{
@@ -15515,7 +15652,7 @@ document.getElementById('appfile-analyze-btn').addEventListener('click', async (
       ${res.splitApkHtml || ''}
       ${renderDimensionBars(computeDimensionScores(res.findings, 'app'))}
       <div class="result-block">${renderFindings(res.findings, 'apps')}</div>
-      ${renderHashBlock(hash)}
+      ${renderHashBlock(hash, uid)}
       <p class="disclaimer"><b>Alcance:</b> extracción heurística de metadatos del paquete (${isApk?'APK':'IPA'}): permisos y permisos peligrosos, librerías/SDKs de terceros, trackers, SDKs de publicidad, Firebase, dominios embebidos, certificado de firma y detección de protectores/empaquetadores conocidos. No incluye análisis de código, comportamiento en ejecución, ni verificación criptográfica completa de la firma. Úsalo como apoyo, no como veredicto final de tu MTD.</p>
     </div>`;
     pulseSignal(score);
@@ -19038,7 +19175,7 @@ document.getElementById('image-analyze-btn').addEventListener('click', async ()=
       <div class="result-block">${renderFindings(res.findings, 'archivos')}</div>
       ${renderImageCoverageBlock(res)}${renderImageStegoBlock(res)}
       ${ocrRes && ocrRes.text ? `<div class="result-block"><h3>Texto reconocido por OCR</h3><textarea rows="5" readonly>${escapeHtml(ocrRes.text.slice(0, 5000))}</textarea><p class="hint">Puede contener errores de lectura (0/O, 1/l): verifica dominios, números y cuentas en la imagen original.</p></div>${ocrRes.urlSection || ''}${ocrRes.binSection || ''}` : ''}
-      ${renderHashBlock(hash)}
+      ${renderHashBlock(hash, uid)}
     </div>${renderFileHyperlinks(res.urls)}
     <p class="disclaimer">Análisis heurístico local: cabeceras, datos tras el final del archivo, metadatos EXIF y (en SVG) estructura y código fuente. No sustituye un antivirus ni una sandbox especializada en esteganografía.</p>`;
     pulseSignal(score);
@@ -19085,7 +19222,7 @@ document.getElementById('doc-analyze-btn').addEventListener('click', async ()=>{
       ${renderDimensionBars(computeDimensionScores(res.findings, 'documento'))}
       <div class="result-block">${renderFindings(res.findings, 'archivos')}</div>
       ${docCov ? renderDocCoverageBlock(docCov) : ''}
-      ${renderHashBlock(hash)}
+      ${renderHashBlock(hash, uid)}
     </div>${renderFileHyperlinks(res.hyperlinks)}
     <p class="disclaimer">Análisis heurístico local: macros, acciones automáticas, plantillas/objetos remotos e hipervínculos. No sustituye un antivirus ni un sandbox de detonación de documentos. Trata con especial cautela cualquier documento con macros de origen desconocido.</p>`;
     pulseSignal(score);
@@ -21052,7 +21189,7 @@ document.getElementById('exe-analyze-btn').addEventListener('click', async ()=>{
       ${renderDimensionBars(computeDimensionScores(res.findings, 'ejecutable'))}
       <div class="result-block">${renderFindings(res.findings, 'archivos')}</div>
       ${res.extraText ? `<div class="result-block"><h3>${escapeHtml(res.extraTitle)}</h3><textarea rows="4" readonly>${escapeHtml(res.extraText)}</textarea></div>` : ''}
-      ${renderHashBlock(hash)}
+      ${renderHashBlock(hash, uid)}
     </div>${renderFileHyperlinks(res.urls)}
     <p class="disclaimer">Análisis estático local (cabeceras binarias, entropía, secciones de empaquetadores, y patrones de texto en scripts). Vigía nunca ejecuta el archivo. Esto no sustituye un antivirus ni una sandbox de análisis dinámico.</p>`;
     pulseSignal(score);
@@ -21880,7 +22017,7 @@ async function analyzeArchiveFile(file){
    liberación de datos temporales (URLs blob:, informes, cachés de correo) y PDF con datos enmascarados. Ver el bloque «v209» al inicio de los scripts. */
 /* v213 — Technical Consolidation: componentes de terceros autohospedados (vendor/) con respaldo a CDN bajo consentimiento, extracción de cadenas
    en Web Worker para binarios grandes, exportación JSON + indicadores observados (IOC) y pruebas/documentación en tests/ y docs/. Ver el bloque «v213». */
-const VIGIA_BUILD = 'v217'; // versión de esta compilación; el nombre de caché del Service Worker (vigia-shell-v217) debe coincidir
+const VIGIA_BUILD = 'v218'; // versión de esta compilación; el nombre de caché del Service Worker (vigia-shell-v218) debe coincidir
 try{ const vEl = document.getElementById('vigia-version'); if(vEl) vEl.textContent = 'Vigía ' + VIGIA_BUILD; }catch(_){ /* sin pie */ }
 const ARTIFACT_EXT_KINDS = Object.freeze({
   png:'image', jpg:'image', jpeg:'image', gif:'image', bmp:'image', webp:'image', svg:'image',
@@ -22156,7 +22293,7 @@ document.getElementById('archive-analyze-btn').addEventListener('click', async (
       ${renderDimensionBars(computeDimensionScores(res.findings, 'comprimido'))}
       <div class="result-block">${renderFindings(res.findings, 'archivos')}</div>
       ${renderArchiveCoverageBlock(res.archiveCoverage)}
-      ${renderHashBlock(hash)}
+      ${renderHashBlock(hash, uid)}
     </div>${renderArchiveListing(res.listing)}
     <p class="disclaimer">Análisis heurístico local del contenedor. Revisa individualmente cualquier archivo interno sospechoso en el sub-módulo correspondiente (imágenes, ejecutables/scripts, documentos) antes de abrirlo.</p>`;
     pulseSignal(score);
