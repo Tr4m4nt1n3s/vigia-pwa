@@ -1,4 +1,10 @@
-/* Service Worker de Vigía — v216 (Privacy & PWA Hardening II).
+/* Service Worker de Vigía — v217 (External Intelligence Engine).
+
+   Cambios de v217 respecto a v216: ninguno de comportamiento en este archivo. v217 añade el motor común de evidencia externa
+   en el .html (comprobaciones complementarias); este worker solo sube CACHE_VERSION para que HTML y caché vayan juntos.
+   Las consultas externas siguen sin pasar por el Service Worker (van directas del navegador al proveedor, tras el permiso).
+
+   --- Notas de v216 (siguen vigentes) ---
 
    Cambios de v216 respecto a v215:
    - «Compartir» (POST): el identificador ?vigia_share=<id> y los códigos de error se atienden AQUÍ, con la copia local
@@ -16,7 +22,7 @@
    vigia-analisis-amenazas.html), manifest.json y las carpetas icons/, fonts/ y vendor/.
 
    IMPORTANTE al publicar una versión nueva del .html: sube también este archivo
-   con CACHE_VERSION incrementado (v216 -> v217 -> ...). El navegador solo
+   con CACHE_VERSION incrementado (v217 -> v218 -> ...). El navegador solo
    reinstala el Service Worker cuando sw.js cambia byte a byte; cambiar
    CACHE_VERSION es la forma de forzarlo y de que se purguen las cachés viejas.
 
@@ -34,7 +40,7 @@
      consulta, peticiones a otros orígenes, ni respuestas con Cache-Control: no-store.
    - Cada ámbito (scope) usa su propia caché; limpiar una no toca las de otras apps del
      mismo origen. */
-const CACHE_VERSION = 'vigia-shell-v216';
+const CACHE_VERSION = 'vigia-shell-v217';
 const CACHE_PREFIX  = 'vigia-shell-';
 
 const SCOPE_URL  = new URL(self.registration.scope);      // p. ej. https://host/vigia-pwa/

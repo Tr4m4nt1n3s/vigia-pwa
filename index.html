@@ -808,6 +808,9 @@ body.mode-avanzado .only-basico{display:none !important;}
 .assess-panel h3{margin:0 0 8px;font-family:var(--sans);font-size:calc(12.5px * var(--fs-scale));color:var(--text-dim);text-transform:uppercase;letter-spacing:.06em;}
 .assess-row{display:flex;gap:12px;justify-content:space-between;flex-wrap:wrap;padding:4px 0;border-bottom:1px solid var(--line);font-size:calc(13px * var(--fs-scale));}
 .assess-row>span:first-child{color:var(--text-dim);}
+.ce-row{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line);}
+.ce-row .btn{flex:0 0 auto;}
+.ce-box{margin-top:10px;}
 .assess-lim{margin-top:8px;font-size:calc(13px * var(--fs-scale));}
 .assess-lim ul{margin:4px 0 0;padding-left:18px;}
 .assess-note{margin:8px 0 0;}
@@ -3616,6 +3619,7 @@ function privFreeTemporaryData(opts){
       }
     }
   }catch(_){ /* nada */ }
+  try{ if(opts.all){ if(typeof ceClearAll === 'function') ceClearAll(); } else if(typeof cePrune === 'function') cePrune(); }catch(_){ /* v217 */ }
   if(opts.all || opts.revokeUrls){
     document.querySelectorAll('img').forEach(i => { if(i._vgUrl){ releaseObjectUrl(i._vgUrl); i._vgUrl = null; } });
     [..._privTempUrls].forEach(u => { releaseObjectUrl(u); freed++; });
@@ -3688,6 +3692,7 @@ function privClearSession(){
   done.urls = _privTempUrls.size;
   privFreeTemporaryData({ all: true });
   try{ Object.keys(emailAuthCache).forEach(k => { delete emailAuthCache[k]; }); }catch(_){ /* nada */ }
+  try{ if(typeof ceClearAll === 'function') ceClearAll(); }catch(_){ /* v217: evidencia externa en memoria */ }
   return done;
 }
 
@@ -4210,7 +4215,7 @@ function vigiaBuildReportJson(report, opts){
     return o;
   });
   const iocs = vigiaExtractIocs(src, { anonymize: anon });
-  return {
+  const out = {
     schema: VIGIA_JSON_SCHEMA,
     generator: { app: 'Vigía', build: (typeof VIGIA_BUILD === 'string' ? VIGIA_BUILD : null) },
     exported_at: new Date().toISOString(),
@@ -4220,8 +4225,10 @@ function vigiaBuildReportJson(report, opts){
     assessment,
     findings: outFindings,
     iocs,
-    limitations: VIGIA_JSON_LIMITATIONS.slice()
+    limitations: VIGIA_JSON_LIMITATIONS.slice().concat((Array.isArray(src.externalEvidence) && src.externalEvidence.length) ? [CE_EXPORT_NOTE] : [])
   };
+  if(Array.isArray(src.externalEvidence) && src.externalEvidence.length) out.external_evidence = src.externalEvidence.slice(0, 10);   // v217: solo si la persona la eligió; no entra en la puntuación
+  return out;
 }
 function vigiaBuildBatchJson(reports, opts){
   const items = reports.map(r => vigiaBuildReportJson(r, opts));
@@ -4229,7 +4236,7 @@ function vigiaBuildBatchJson(reports, opts){
   items.forEach(it => it.iocs.forEach(i => { const k = i.type + '\u0000' + i.value; if(!seen.has(k)) seen.set(k, i); }));
   return { schema: VIGIA_JSON_BATCH_SCHEMA, generator: { app: 'Vigía', build: (typeof VIGIA_BUILD === 'string' ? VIGIA_BUILD : null) }, exported_at: new Date().toISOString(),
     anonymized: !!(opts && opts.anonymize), reports: items.map(it => { const c = Object.assign({}, it); delete c.limitations; delete c.generator; delete c.exported_at; return c; }),
-    iocs: Array.from(seen.values()), limitations: VIGIA_JSON_LIMITATIONS.slice() };
+    iocs: Array.from(seen.values()), limitations: VIGIA_JSON_LIMITATIONS.slice().concat(items.some(it => it.external_evidence) ? [CE_EXPORT_NOTE] : []) };
 }
 function vigiaDownloadJson(obj, baseName){
   const d = new Date(), p = n => String(n).padStart(2, '0');
@@ -4248,9 +4255,9 @@ document.addEventListener('click', e => {
     const anon = (one || all).dataset.anon === '1';
     if(one){
       const stored = reportStore[one.dataset.uid]; if(!stored) return;
-      vigiaDownloadJson(vigiaBuildReportJson(stored, { anonymize: anon }), stored.kind || 'informe');
+      vigiaDownloadJson(vigiaBuildReportJson(ceAttachEvidence(one.dataset.uid, stored, anon), { anonymize: anon }), stored.kind || 'informe');
     } else {
-      const reports = (all.dataset.uids || '').split(',').filter(Boolean).map(u => reportStore[u]).filter(Boolean); if(!reports.length) return;
+      const reports = (all.dataset.uids || '').split(',').filter(u => u && reportStore[u]).map(u => ceAttachEvidence(u, reportStore[u], anon)); if(!reports.length) return;
       vigiaDownloadJson(vigiaBuildBatchJson(reports, { anonymize: anon }), (all.dataset.kind || 'lote') + '-lote-' + reports.length);
     }
   }catch(err){ alert('No se pudo generar el JSON: ' + ((err && err.message) || 'error desconocido')); }
@@ -6051,6 +6058,25 @@ function writeReportSection(doc, ctx, report, marginX, contentW, pageH){
     ctx.y += descLines.length*4.6 + 6;
   });
 
+  if(Array.isArray(report.externalEvidence) && report.externalEvidence.length){   // v217: evidencia externa elegida por la persona
+    ensureSpace(16);
+    doc.setFont('helvetica','bold'); doc.setFontSize(11); doc.setTextColor(15,20,30);
+    doc.text('Comprobaciones complementarias (evidencia de terceros)', marginX, ctx.y); ctx.y += 6.5;
+    report.externalEvidence.forEach(ev => {
+      const head = pdfSafeText(String(ev.provider) + ' — ' + (CE_STATUS_TEXT[ev.status] || ev.status) + (ev.indicator ? ' · ' + ev.indicator : ''));
+      const l1 = doc.splitTextToSize(head, contentW - 4);
+      doc.setFont('helvetica','bold'); doc.setFontSize(9.5); ensureSpace(l1.length*5 + 2); doc.setTextColor(15,20,30); doc.text(l1, marginX + 2, ctx.y); ctx.y += l1.length*5 + 1;
+      const info = 'Consultado: ' + (ceFmtDate(ev.queriedAt) || '—') + ' · Observado por el servicio: ' + (ceFmtDate(ev.observedAt) || 'no indicado') + ' · Cobertura: ' + (CE_COVERAGE_TEXT[ev.coverage && ev.coverage.state] || '—') + (ev.reason ? '. ' + ceReasonText(ev.reason) : '');
+      const lim = (ev.coverage && ev.coverage.notes || []).concat(ev.limitations || []).map(t => '• ' + t).join('\n');
+      const l2 = doc.splitTextToSize(pdfSafeText(info + (lim ? '\n' + lim : '')), contentW - 4);
+      doc.setFont('helvetica','normal'); doc.setFontSize(8.5); doc.setTextColor(100,110,128);
+      l2.forEach(line => { ensureSpace(4.4); doc.text(line, marginX + 2, ctx.y); ctx.y += 4.4; });
+      ctx.y += 3;
+    });
+    const nl = doc.splitTextToSize(pdfSafeText(CE_EXPORT_NOTE), contentW);
+    doc.setFont('helvetica','italic'); doc.setFontSize(8); ensureSpace(nl.length*4.2 + 4); doc.text(nl, marginX, ctx.y); ctx.y += nl.length*4.2 + 6;
+  }
+
   if(report.extraText){
     ensureSpace(9);
     doc.setFont('helvetica','bold'); doc.setFontSize(11); doc.setTextColor(15,20,30);
@@ -6130,7 +6156,7 @@ document.addEventListener('click', async (e)=>{
   if(!btn) return;
   const stored = reportStore[btn.dataset.uid];
   if(!stored) return;
-  const report = btn.dataset.anon === '1' ? privAnonymizeReport(stored) : stored; // v209: exportación anonimizada
+  const report = ceAttachEvidence(btn.dataset.uid, btn.dataset.anon === '1' ? privAnonymizeReport(stored) : stored, btn.dataset.anon === '1'); // v209: exportación anonimizada · v217: + evidencia externa elegida
   const original = btn.innerHTML;
   btn.disabled = true;
   btn.innerHTML = '<span class="spinner"></span> generando PDF…';
@@ -6149,9 +6175,8 @@ document.addEventListener('click', async (e)=>{
   const btn = e.target.closest('.export-pdf-all-btn');
   if(!btn) return;
   const uids = (btn.dataset.uids||'').split(',').filter(Boolean);
-  let reports = uids.map(u=>reportStore[u]).filter(Boolean);
+  let reports = uids.filter(u => reportStore[u]).map(u => ceAttachEvidence(u, btn.dataset.anon === '1' ? privAnonymizeReport(reportStore[u]) : reportStore[u], btn.dataset.anon === '1')); // v209 · v217: + evidencia externa elegida
   if(!reports.length) return;
-  if(btn.dataset.anon === '1') reports = reports.map(privAnonymizeReport); // v209
   const original = btn.innerHTML;
   btn.disabled = true;
   btn.innerHTML = '<span class="spinner"></span> generando PDF…';
@@ -7263,9 +7288,9 @@ async function lookupCrtSh(query, signal){
   try{ parsed = JSON.parse(text); }
   catch(e){
     try{ parsed = JSON.parse('['+text.trim().replace(/}\s*{/g,'},{')+']'); }
-    catch(e2){ throw new Error('respuesta de crt.sh no interpretable'); }
+    catch(e2){ throw extError('unexpected_shape', 'respuesta de crt.sh no interpretable'); }
   }
-  if(!Array.isArray(parsed)) throw new Error('respuesta de crt.sh con forma inesperada');
+  if(!Array.isArray(parsed)) throw extError('unexpected_shape', 'respuesta de crt.sh con forma inesperada');
   const clean = sanitizeExternalData(parsed, { maxArray: 50000, maxString: 8000, maxNodes: 900000, maxDepth: 4 }).data;
   return clean.filter(e => e && typeof e === 'object' && !Array.isArray(e));
 }
@@ -7459,12 +7484,14 @@ async function checkDnsblLists(host){
       return Object.assign(base, v);
     }catch(err){
       if(isPrivacyBlockError(err)) throw err; // v209: sin permiso / bloqueado / modo local ≠ lista caída
-      return Object.assign(base, { state:'error', codes:[], reason: (err && err.message) || 'error de red' });
+      return Object.assign(base, { state:'error', codes:[], reason: (err && err.message) || 'error de red', errCode: (err && err.extCode) || null, httpStatus: (err && err.status) || null, errName: (err && err.name) || null });  // v217: el motor común distingue 429, CORS, etc.
     }
   }));
 }
 async function lookupUrlscanHistory(domain){
   const data = await fetchExternalJson(`https://urlscan.io/api/v1/search/?q=domain:${encodeURIComponent(domain)}`, { maxBytes: 4*1024*1024 });
+  /* v217: una respuesta sin «results» NO es «sin resultados»: es una forma inesperada (antes se leía como lista vacía → «sin escaneos previos»). */
+  if(!data || Array.isArray(data) || !Array.isArray(data.results)) throw extError('bad_urlscan_shape', 'Respuesta de urlscan.io con forma inesperada');
   /* v208: forma validada — solo se conservan, como cadenas acotadas, la fecha de la tarea y el enlace del informe. */
   const results = Array.isArray(data.results) ? data.results.slice(0, 100).filter(r => r && typeof r === 'object').map(r => ({
     task: { time: (r.task && typeof r.task.time === 'string') ? r.task.time.slice(0, 40) : null },
@@ -7503,31 +7530,6 @@ function analyzeReputationEvidence(dnsblResults, urlscanData){
   return findings;
 }
 document.addEventListener('click', async (e)=>{
-  const btn = e.target.closest('.ct-profile-btn');
-  if(!btn) return;
-  const domain = decodeURIComponent(btn.dataset.domain);
-  const box = document.getElementById(btn.dataset.target);
-  const originalText = btn.textContent;
-  { const _pv = privInternalHostReason(domain); if(_pv){ if(box) box.innerHTML = privPrivateTargetHtml(_pv); return; } }
-  btn.disabled = true;
-  const _op = privOpBegin('Certificate Transparency · ' + domain);
-  btn.innerHTML = '<span class="spinner"></span> consultando crt.sh…';
-  try{
-    const [rawWild, rawExact] = await Promise.all([
-      lookupCrtSh('%.'+domain).catch(extSwallow([])),
-      lookupCrtSh(domain).catch(extSwallow([])),
-    ]);
-    const certs = parseCrtShEntries([...(rawWild||[]), ...(rawExact||[])]);
-    const { findings } = analyzeCtProfile(domain, certs);
-    box.innerHTML = renderFindings(findings, 'url');
-  }catch(err){
-    box.innerHTML = renderFindings([{sev:'low', id:'ct.query_unavailable', confidence:1, evidence:{errorMessage:err.message||null}, title:'Consulta externa no disponible: Certificate Transparency', desc:isPrivacyBlockError(err) ? (privBlockLead(err) + err.message + '). Esto no es una señal sobre el dominio.') : `No es una señal sobre el dominio: crt.sh no ha respondido aquí (${err.message||'error de red'}). Puedes comprobarlo manualmente con el enlace de más abajo.`}], 'url');
-  }
-  privOpEnd(_op);
-  btn.disabled = false;
-  btn.textContent = originalText;
-});
-document.addEventListener('click', async (e)=>{
   const btn = e.target.closest('.ct-siblings-btn');
   if(!btn) return;
   const brand = decodeURIComponent(btn.dataset.brand);
@@ -7547,31 +7549,6 @@ document.addEventListener('click', async (e)=>{
     box.innerHTML = renderFindings([{sev:'low', id:'ct.siblings_query_unavailable', confidence:1, evidence:{errorMessage:err.message||null}, title:'Consulta externa no disponible: búsqueda de dominios similares', desc:isPrivacyBlockError(err) ? (privBlockLead(err) + err.message + '). Esto no es una señal sobre el dominio.') : `crt.sh no ha respondido a tiempo aquí (${err.name==='AbortError'?'tardó demasiado':(err.message||'error de red')}). Puedes intentarlo de nuevo, o buscar manualmente en crt.sh.`}], 'url');
   }finally{
     clearTimeout(timeoutId);
-  }
-  privOpEnd(_op);
-  btn.disabled = false;
-  btn.textContent = originalText;
-});
-document.addEventListener('click', async (e)=>{
-  const btn = e.target.closest('.reputation-evidence-btn');
-  if(!btn) return;
-  const host = decodeURIComponent(btn.dataset.host);
-  const box = document.getElementById(btn.dataset.target);
-  const originalText = btn.textContent;
-  { const _pv = privInternalHostReason(host); if(_pv){ if(box) box.innerHTML = privPrivateTargetHtml(_pv); return; } }
-  btn.disabled = true;
-  const _op = privOpBegin('Reputación externa · ' + host);
-  btn.innerHTML = '<span class="spinner"></span> consultando listas de reputación y urlscan.io…';
-  try{
-    await requestExternalConsent(['cloudflare_doh', 'urlscan'], { preview: 'Dominio «' + host + '»: listas DNSBL (vía Cloudflare DoH) y búsqueda en urlscan.io' }); // v209: un solo diálogo
-    const [dnsblResults, urlscanData] = await Promise.all([
-      checkDnsblLists(host).catch(extSwallow([])),
-      lookupUrlscanHistory(host).catch(extSwallow(null)),
-    ]);
-    const findings = analyzeReputationEvidence(dnsblResults, urlscanData);
-    box.innerHTML = `<p class="hint" style="margin-bottom:8px;"><b style="color:var(--text);">Evidencia externa</b> — esto es lo que dicen terceros ajenos a Vigía. No se mezcla con el veredicto ni con la puntuación calculados arriba, que se basan solo en el análisis de patrones local.</p>${renderFindings(findings, 'url')}`;
-  }catch(err){
-    box.innerHTML = renderFindings([{sev:'low', id:'reputation.query_unavailable', confidence:1, evidence:{errorMessage:err.message||null}, title:'Consulta externa no disponible: reputación', desc:isPrivacyBlockError(err) ? (privBlockLead(err) + err.message + '). Esto no es una señal sobre el dominio.') : `No se ha podido completar la consulta (${err.message||'error de red'}). Puedes comprobarlo manualmente con los enlaces de más abajo.`}], 'url');
   }
   privOpEnd(_op);
   btn.disabled = false;
@@ -7774,26 +7751,407 @@ async function runScanMalwareLookup(host, nowMs){
   }
   return { ctx, findings: analyzeScanMalwareEvidence(ctx) };
 }
-document.addEventListener('click', async (e)=>{
-  const btn = e.target.closest('.scanmalware-btn');
-  if(!btn) return;
-  const host = decodeURIComponent(btn.dataset.host);
-  const box = document.getElementById(btn.dataset.target);
-  if(!box) return;
-  const originalText = btn.textContent;
-  btn.disabled = true;
-  const _op = privOpBegin('ScanMalware · ' + host);
-  btn.innerHTML = '<span class="spinner"></span> consultando ScanMalware…';
-  try{
-    const r = await runScanMalwareLookup(host);
-    box.innerHTML = `<p class="hint" style="margin-bottom:8px;"><b style="color:var(--text);">Evidencia externa</b> — esto es lo que dice un tercero ajeno a Vigía, en una fecha concreta. No se mezcla con el veredicto ni con la puntuación calculados arriba.</p>${renderScanMalwareMeta(r.ctx)}${renderFindings(r.findings, 'url')}`;
-  }catch(err){
-    box.innerHTML = renderFindings([{ sev:'low', id:'reputation.scanmalware_unavailable', role:'limitation', confidence:1, evidence:{ provider:'ScanMalware', state:'unavailable', errorMessage:(err && err.message) || null }, title:'Consulta externa no disponible: ScanMalware', desc: smErrorText(err) }], 'url');
-  }
-  privOpEnd(_op);
-  btn.disabled = false;
-  btn.textContent = originalText;
+
+/* =========================================================================
+   v217 — External Intelligence Engine (motor común de evidencia externa).
+   Qué es: una capa SOBRE el registro de proveedores y el Centro de privacidad que ya existen (EXTERNAL_PROVIDERS,
+   requestExternalConsent, fetchExternalJson…). No crea otro centro de privacidad, otro diálogo ni otro registro de destinos.
+   · Adaptadores comunes (CE_ADAPTERS): cada comprobación declara proveedor, indicador, finalidad, método, datos mínimos, destino,
+     validación, tiempo máximo, tamaño máximo, cancelación, límites y tratamiento de errores. Un adaptador cuyo proveedor o
+     destino no esté en EXTERNAL_PROVIDERS no se registra.
+   · Evidencia normalizada (ceMakeEvidence): provider, indicatorType, queryType, status, observedAt, queriedAt, coverage, findings,
+     limitations, reportUrl. observedAt (cuándo lo vio el servicio) es DISTINTA de queriedAt (cuándo preguntó Vigía).
+   · Estados: found, not_found, inconclusive, rate_limited, unavailable, denied, not_applicable, not_queried. Un error (429, CORS,
+     tiempo agotado, respuesta inválida, falta de permiso) NUNCA se presenta como «sin coincidencias»; y un «sin coincidencias» nunca
+     declara cobertura completa ni equivale a «seguro».
+   · Componente «Comprobaciones complementarias»: en Sencillo, una acción recomendada; en Técnico, cada fuente con sus datos,
+     fechas y límites. Nada se consulta solo.
+   · La evidencia vive solo en memoria (ceStore), NO entra en la puntuación local, NO se guarda en el historial y solo pasa a un
+     informe JSON/PDF si la persona marca «Incluir en los informes».
+   Hallazgo corregido de v216 (verificado leyendo el código): `.catch(extSwallow([]))` en crt.sh convertía un fallo de red/CORS/429
+   en «Sin certificados en Certificate Transparency», y en urlscan.io un fallo desaparecía sin mostrar nada. Ahora cada fallo
+   tiene su propio estado.
+   No se añade ningún proveedor nuevo en v217: antes de hacerlo hay que verificar documentación, CORS real desde el origen
+   publicado, cuota y licencia (lo que no puede comprobarse desde aquí NO se da por hecho). */
+const CE_STATUSES = Object.freeze(['found', 'not_found', 'inconclusive', 'rate_limited', 'unavailable', 'denied', 'not_applicable', 'not_queried']);
+const CE_STATUS_TEXT = Object.freeze({ found:'Con datos', not_found:'Sin coincidencias', inconclusive:'No concluyente', rate_limited:'Límite de peticiones', unavailable:'No disponible', denied:'No consultado: sin permiso', not_applicable:'No aplicable', not_queried:'No consultado' });
+const CE_COVERAGE_TEXT = Object.freeze({ complete:'completa para lo que se preguntó', partial:'parcial', none:'ninguna' });
+const CE_NO_DATA_STATUSES = Object.freeze(['denied', 'not_applicable', 'not_queried', 'unavailable', 'rate_limited']);   // sin respuesta útil: cobertura «none»
+const CE_REASON_TEXT = Object.freeze({
+  matches: 'El servicio devolvió datos.',
+  no_matches: 'El servicio respondió y no tiene datos de este indicador. Eso no significa que sea seguro: solo cubre lo que ese servicio conoce.',
+  http_404_documented: 'El servicio documenta que «no encontrado» (HTTP 404) significa que no tiene ese dato.',
+  http_404_undocumented: 'El servicio respondió «no encontrado» (HTTP 404), pero no está documentado que eso signifique «sin datos»: no se interpreta como tal.',
+  http_429: 'El servicio ha limitado las peticiones (HTTP 429). Espera un momento antes de repetirlo.',
+  http_auth: 'El servicio rechazó la petición por falta de autorización (HTTP 401/403). Vigía no usa ni guarda claves de API.',
+  http_5xx: 'El servicio tuvo un error interno (HTTP 5xx).',
+  http_other: 'El servicio respondió con un error HTTP inesperado.',
+  cors_or_network: 'El navegador no pudo completar la petición: sin conexión, bloqueo de red, redirección rechazada o política CORS del servicio (desde aquí no se puede distinguir cuál).',
+  timeout: 'El servicio tardó demasiado en responder.',
+  invalid_response: 'El servicio devolvió una respuesta con forma inesperada y Vigía la ha descartado entera.',
+  insecure_destination: 'La petición se rechazó porque el destino no era HTTPS o no estaba autorizado.',
+  no_permission: 'No se envió nada: no has dado permiso para esta consulta.',
+  local_only: 'No se envió nada: el modo exclusivamente local está activado.',
+  blocked: 'No se envió nada: has bloqueado este servicio en Ajustes → Privacidad.',
+  cancelled: 'La comprobación se canceló (revocación de permisos, borrado de datos o cancelación): la respuesta, si llegó, se descartó.',
+  not_domain: 'El nombre no es un dominio registrable: no se envía nada.',
+  ip_literal: 'Es una dirección IP y esta comprobación solo cubre nombres de dominio: no se envía nada.',
+  non_public_name: 'El nombre parece interno o no público: no se envía a ningún servicio externo.',
+  invalid_target: 'No hay un nombre o una IP válidos que consultar.',
+  ipv6_unsupported: 'Estas listas solo cubren IPv4 y nombres de dominio, no IPv6.',
+  private_target: 'Dirección privada o reservada: no se consulta ni se envía fuera.',
+  provider_inconclusive: 'Ninguna fuente dio una respuesta concluyente.',
+  error: 'No se ha podido completar la consulta.'
 });
+function ceReasonText(reason){ return CE_REASON_TEXT[reason] || CE_REASON_TEXT.error; }
+
+/* Error → estado normalizado. Distingue: 404 documentado ≠ 404 sin documentar, 429, CORS/red, falta de permiso, respuesta inválida. */
+function ceClassifyError(err, ad){
+  const code = err && err.extCode;
+  if(isPrivacyBlockError(err)){
+    if(code === 'revoked') return { status:'not_queried', reason:'cancelled' };
+    if(code === 'private_target') return { status:'not_applicable', reason:'private_target' };
+    return { status:'denied', reason: code === 'local_only' ? 'local_only' : (code === 'blocked' ? 'blocked' : 'no_permission') };
+  }
+  if(code === 'http'){
+    const s = err.status;
+    if(s === 429) return { status:'rate_limited', reason:'http_429' };
+    if(s === 404) return (ad && ad.documented404) ? { status:'not_found', reason:'http_404_documented' } : { status:'inconclusive', reason:'http_404_undocumented' };
+    if(s === 401 || s === 403) return { status:'unavailable', reason:'http_auth' };
+    if(s >= 500) return { status:'unavailable', reason:'http_5xx' };
+    return { status:'unavailable', reason:'http_other' };
+  }
+  if(code === 'timeout') return { status:'unavailable', reason:'timeout' };
+  if(code === 'aborted') return { status:'not_queried', reason:'cancelled' };
+  if(code === 'not_json' || code === 'unexpected_shape' || code === 'too_large' || /^bad_[a-z_]*shape$/.test(String(code || ''))) return { status:'inconclusive', reason:'invalid_response' };
+  if(code === 'insecure_protocol' || code === 'insecure_redirect' || code === 'invalid_url') return { status:'unavailable', reason:'insecure_destination' };
+  if(err && err.name === 'TypeError') return { status:'unavailable', reason:'cors_or_network' };
+  return { status:'unavailable', reason:'error' };
+}
+
+/* Fecha de un tercero → ISO o null. Sin zona horaria se interpreta como UTC (crt.sh); fuera de 2005..ahora+1 día se descarta. */
+function ceSafeIso(v, nowMs){
+  if(typeof v !== 'string' || v.length > 40) return null;
+  const s = /(?:Z|[+-]\d\d:?\d\d)$/.test(v) || !/T\d/.test(v) ? v : v + 'Z';
+  const t = Date.parse(s);
+  if(!Number.isFinite(t) || t < Date.UTC(2005, 0, 1) || t > nowMs + 86400000) return null;
+  return new Date(t).toISOString();
+}
+function ceValidateEvidence(e){
+  const bad = m => { throw extError('bad_evidence', 'Evidencia no válida: ' + m); };
+  if(!e || typeof e !== 'object') bad('no es un objeto');
+  if(CE_STATUSES.indexOf(e.status) < 0) bad('estado desconocido');
+  if(!e.provider || !e.indicatorType || !e.queryType) bad('faltan proveedor, indicador o tipo de consulta');
+  if(!e.coverage || ['complete', 'partial', 'none'].indexOf(e.coverage.state) < 0) bad('cobertura no válida');
+  const q = Date.parse(e.queriedAt || ''); if(!Number.isFinite(q)) bad('queriedAt no es una fecha válida');
+  if(e.observedAt !== null){ const o = Date.parse(e.observedAt || ''); if(!Number.isFinite(o)) bad('observedAt no es una fecha válida'); if(o > q + 86400000) bad('observedAt es posterior a la consulta'); }
+  if(CE_NO_DATA_STATUSES.indexOf(e.status) >= 0 && e.coverage.state !== 'none') bad('un estado sin respuesta útil no puede declarar cobertura');
+  if(e.status === 'not_found' && e.coverage.state === 'complete') bad('«sin coincidencias» no puede declarar cobertura completa');
+  if(e.status === 'found' && e.coverage.state === 'none') bad('«con datos» sin cobertura');
+  if(e.reportUrl !== null && typeof e.reportUrl !== 'string') bad('reportUrl no válida');
+  return true;
+}
+function ceMakeEvidence(ad, o){
+  const nowMs = Date.parse(o.queriedAt) || Date.now();
+  const clean = (t, n) => smCleanText(String(t == null ? '' : t), n);
+  const e = {
+    provider: ad.providerName, providerId: ad.providerId, adapter: ad.id,
+    indicatorType: o.indicatorType || ad.indicatorType,
+    indicator: o.indicator == null ? null : clean(o.indicator, 253),
+    queryType: ad.queryType, status: o.status, reason: o.reason || null,
+    observedAt: o.observedAt ? ceSafeIso(o.observedAt, nowMs) : null,
+    queriedAt: o.queriedAt,
+    coverage: { state: o.coverage || 'none', notes: (o.coverageNotes || []).slice(0, 6).map(t => clean(t, 240)) },
+    findings: (o.findings || []).slice(0, 30).map(f => ({ id: String(f && f.id || '').slice(0, 80), sev: String(f && f.sev || '').slice(0, 8), title: clean(f && f.title, 160) })),
+    limitations: (o.limitations || []).slice(0, 8).map(t => clean(t, 400)),
+    reportUrl: o.reportUrl ? safeHttpUrl(o.reportUrl, { hosts: ad.reportHosts }) : null,
+    counts: o.counts ? pickScalars(o.counts, 60) : null
+  };
+  ceValidateEvidence(e);
+  e.coverage = Object.freeze(e.coverage); e.findings = Object.freeze(e.findings.map(Object.freeze)); e.limitations = Object.freeze(e.limitations);
+  return Object.freeze(e);
+}
+
+/* ---------------------------- Registro de adaptadores ---------------------------- */
+const CE_ADAPTERS = {};
+const CE_ORDER = [];
+function ceRegisterAdapter(def){
+  const need = ['id', 'label', 'providerId', 'indicatorType', 'queryType', 'purpose', 'method', 'minimalData', 'timeoutMs', 'maxBytes', 'limits'];
+  for(const k of need){ if(def[k] == null || def[k] === '') throw new Error('Adaptador sin «' + k + '»'); }
+  for(const k of ['eligibility', 'preview', 'run', 'interpret']){ if(typeof def[k] !== 'function') throw new Error('Adaptador sin función «' + k + '»'); }
+  const prov = EXTERNAL_PROVIDERS[def.providerId];
+  if(!prov || prov.kind !== 'query') throw new Error('Proveedor no registrado en el Centro de privacidad: ' + def.providerId);
+  const hosts = def.destinationHosts || prov.hosts;
+  if(!hosts.every(h => prov.hosts.indexOf(h) >= 0)) throw new Error('Destino fuera del registro de proveedores: ' + def.id);
+  if(CE_ADAPTERS[def.id]) throw new Error('Adaptador duplicado: ' + def.id);
+  const ad = Object.freeze(Object.assign({ documented404: false, ownConsent: false, cancellable: true, reportHosts: hosts.slice(), warnings: () => [], providerName: prov.name.split(' · ')[0] }, def, { destinationHosts: Object.freeze(hosts.slice()) }));
+  CE_ADAPTERS[def.id] = ad; CE_ORDER.push(def.id);
+  return ad;
+}
+const CE_RECOMMENDED = Object.freeze(['dnsbl', 'urlscan']);
+
+/* Elegibilidad común: nada interno, nada que no sea un nombre público, sin enviar a ciegas. */
+function ceHostEligibility(host, opts){
+  opts = opts || {};
+  const h = String(host == null ? '' : host).trim().toLowerCase().replace(/\.$/, '').replace(/^\[|\]$/g, '');
+  if(!h || h.length > 253) return { ok:false, reason:'invalid_target' };
+  if(h.indexOf(':') >= 0) return { ok:false, reason: opts.allowIp ? 'ipv6_unsupported' : 'ip_literal' };
+  if(isValidIPv4(h)){
+    if(matchPrivateIpRangeName(h)) return { ok:false, reason:'private_target' };
+    return opts.allowIp ? { ok:true, target:h, isIp:true } : { ok:false, reason:'ip_literal' };
+  }
+  if(privInternalHostReason(h)) return { ok:false, reason:'private_target' };
+  const cls = (typeof atsClassifyDomain === 'function') ? atsClassifyDomain(h) : 'normal';
+  if(cls !== 'normal') return { ok:false, reason:'non_public_name' };
+  const parts = getRegistrableDomainParts(h);
+  if(!h.includes('.') || !parts || parts.isPublicSuffix || !parts.registrable) return { ok:false, reason:'not_domain' };
+  return { ok:true, target:h, registrable:String(parts.registrable).toLowerCase(), isIp:false };
+}
+const CE_WARN_PUBLIC_SCANS = 'Solo se consultan datos que el servicio ya tiene: Vigía no pide que se escanee nada.';
+
+/* --- DNSBL (Cloudflare DNS sobre HTTPS) --- */
+ceRegisterAdapter({
+  id:'dnsbl', label:'Listas de bloqueo públicas (DNSBL)', providerId:'cloudflare_doh', indicatorType:'domain_or_ipv4', queryType:'dnsbl_lookup',
+  purpose:'Ver si el dominio o la IP aparecen en listas de bloqueo públicas.', method:'GET · DNS sobre HTTPS (JSON), una consulta por lista',
+  minimalData:'El dominio registrable (o la IPv4 invertida) junto al nombre de cada lista; nunca la ruta ni los parámetros.',
+  timeoutMs: EXT_LIMITS.timeoutMs, maxBytes: EXT_LIMITS.maxBytes, limits:'Solo las listas del registro de Vigía; un «no listado» solo vale para esas listas.',
+  eligibility: host => ceHostEligibility(host, { allowIp:true }),
+  preview: el => 'Dominio o IP «' + el.target + '»: listas DNSBL (vía Cloudflare DoH)',
+  warnings: () => ['Cloudflare ve también tu dirección IP.'],
+  run: async el => checkDnsblLists(el.target),
+  interpret(results, el){
+    const list = Array.isArray(results) ? results : [];
+    const listed = list.filter(r => r.state === 'listed'), clean = list.filter(r => r.state === 'not_listed'), errs = list.filter(r => r.state === 'error'), ind = list.filter(r => r.state === 'indeterminate');
+    const findings = analyzeReputationEvidence(list, null);
+    const limitations = ['Un «no listado» solo vale para las listas consultadas (' + list.length + ') y no indica que el dominio sea seguro.', 'Una lista puede reflejar un estado antiguo o tener falsos positivos.'];
+    const partial = errs.length + ind.length > 0;
+    const base = { indicator: el.target, findings, limitations, counts:{ lists:list.length, listed:listed.length, not_listed:clean.length, errors:errs.length, indeterminate:ind.length } };
+    if(listed.length) return Object.assign(base, { status:'found', reason:'matches', coverage: partial ? 'partial' : 'partial', coverageNotes:['Las listas consultadas no cubren todo internet.'] });
+    if(clean.length) return Object.assign(base, { status:'not_found', reason:'no_matches', coverage:'partial', coverageNotes: partial ? [(errs.length + ind.length) + ' lista(s) no dieron respuesta concluyente.'] : ['Solo las listas consultadas.'] });
+    if(errs.length && errs.length === list.length){
+      const cls = errs.map(r => ceClassifyError({ extCode: r.errCode, status: r.httpStatus, name: r.errName }));
+      const all429 = cls.every(c => c.status === 'rate_limited');
+      return Object.assign(base, all429 ? { status:'rate_limited', reason:'http_429', coverage:'none' } : { status:'unavailable', reason: cls[0].reason, coverage:'none' });
+    }
+    return Object.assign(base, { status:'inconclusive', reason:'provider_inconclusive', coverage:'none' });
+  }
+});
+/* --- urlscan.io (solo búsqueda de análisis públicos) --- */
+ceRegisterAdapter({
+  id:'urlscan', label:'Análisis públicos previos (urlscan.io)', providerId:'urlscan', indicatorType:'domain', queryType:'public_scan_search',
+  purpose:'Buscar si el dominio ya aparece en análisis públicos previos.', method:'GET · búsqueda (solo lectura)',
+  minimalData:'El nombre de host buscado; no se lanza ningún escaneo.', timeoutMs: EXT_LIMITS.timeoutMs, maxBytes: 4 * 1024 * 1024,
+  limits:'Solo análisis públicos; un dominio nunca escaneado, o escaneado en privado, no aparece.',
+  eligibility: host => ceHostEligibility(host),
+  preview: el => 'Dominio «' + el.target + '»: búsqueda en urlscan.io',
+  warnings: () => [CE_WARN_PUBLIC_SCANS],
+  run: async el => lookupUrlscanHistory(el.target),
+  interpret(data, el, nowMs){
+    const rows = (data && Array.isArray(data.results)) ? data.results : [];
+    const dated = rows.map(r => ({ t: ceSafeIso(r.task && r.task.time, nowMs), url: r.result })).filter(x => x.t).sort((a, b) => Date.parse(b.t) - Date.parse(a.t));
+    const findings = analyzeReputationEvidence([], data).filter(f => f.id !== 'reputation.manual_only_sources');
+    const limitations = ['Solo análisis públicos de urlscan.io: la ausencia de resultados no indica que el dominio sea seguro ni que nunca se haya analizado.'];
+    const base = { indicator: el.target, findings, limitations, counts:{ results: rows.length, dated: dated.length } };
+    if(rows.length){
+      const more = rows.length >= 100;
+      return Object.assign(base, { status:'found', reason:'matches', coverage:'partial', coverageNotes: more ? ['Se leen como máximo 100 resultados.'] : [], observedAt: dated.length ? dated[0].t : null,
+        reportUrl: dated.length ? dated[0].url : null });
+    }
+    return Object.assign(base, { status:'not_found', reason:'no_matches', coverage:'partial', coverageNotes:['Solo análisis públicos.'] });
+  }
+});
+/* --- ScanMalware (adaptador histórico v211 reutilizado: elegibilidad, consentimiento, lectura y validación son los de siempre) --- */
+ceRegisterAdapter({
+  id:'scanmalware', label:'Historial de análisis (ScanMalware)', providerId:'scanmalware', indicatorType:'registrable_domain', queryType:'public_scan_history',
+  purpose:'Ver si el dominio tiene análisis públicos previos y leer la clasificación del más reciente.', method:'GET · lista de análisis y resumen del más reciente (solo lectura)',
+  minimalData:'Solo el dominio registrable; nunca subdominio, ruta, parámetros ni credenciales.', timeoutMs: SM_LIMITS.timeoutMs, maxBytes: SM_LIMITS.maxBytes,
+  limits:'Solo análisis públicos; la clasificación es la del propio servicio en esa fecha.', ownConsent:true, reportHosts:['scanmalware.com'], reportDest:'info',
+  eligibility(host){ const q = smQueryDomain(host); return q.ok ? { ok:true, target:q.host, registrable:q.domain } : { ok:false, reason: q.reason === 'ip_literal' ? 'ip_literal' : (q.reason === 'non_public_name' ? 'non_public_name' : 'invalid_target') }; },
+  preview: el => 'Dominio «' + el.registrable + '»: análisis públicos previos (ScanMalware)',
+  run: async (el, rc) => runScanMalwareLookup(el.target, rc.nowMs),
+  interpret(r, el){
+    const c = r.ctx, findings = r.findings;
+    const limitations = ['Solo análisis públicos: no incluye análisis no listados ni privados.', 'La clasificación es la opinión del servicio en esa fecha; puede haber falsos positivos y negativos.'];
+    const base = { indicator: c.domain || el.target, findings, limitations, counts:{ scans: c.scans.length, ignored: c.ignored } };
+    if(c.notQueried) return Object.assign(base, { status:'not_applicable', reason: c.notQueried === 'ip_literal' ? 'ip_literal' : (c.notQueried === 'non_public_name' ? 'non_public_name' : 'invalid_target'), coverage:'none' });
+    if(c.error){ const k = ceClassifyError(c.error, CE_ADAPTERS.scanmalware || null); return Object.assign(base, { status:k.status, reason:k.reason, coverage:'none' }); }
+    if(c.scans.length){
+      const notes = []; if(c.mayBeIncomplete) notes.push('La lista puede estar truncada (máximo del servicio).'); if(c.ignored) notes.push(c.ignored + ' fila(s) descartada(s) por forma inesperada.'); if(c.summaryError) notes.push('No se pudo leer el resumen del análisis más reciente.');
+      return Object.assign(base, { status:'found', reason:'matches', coverage:'partial', coverageNotes:notes, observedAt: new Date(c.scans[0].when).toISOString(), reportUrl: SM_UUID_RE.test(c.scans[0].id) ? SM_REPORT_BASE + c.scans[0].id : null });
+    }
+    return Object.assign(base, { status:'not_found', reason:'no_matches', coverage:'partial', coverageNotes:['Solo análisis públicos.'] });
+  }
+});
+/* --- crt.sh (Certificate Transparency) --- */
+ceRegisterAdapter({
+  id:'crtsh', label:'Certificados emitidos (crt.sh)', providerId:'crtsh', indicatorType:'domain', queryType:'certificate_transparency_search',
+  purpose:'Contar los certificados TLS públicos emitidos para el dominio y sus subdominios.', method:'GET · dos búsquedas (el dominio y «%.dominio»)',
+  minimalData:'El nombre de host buscado.', timeoutMs: 60000, maxBytes: 25 * 1024 * 1024,
+  limits:'Solo certificados registrados en logs públicos; el servicio puede tardar o truncar respuestas grandes.',
+  eligibility: host => ceHostEligibility(host),
+  preview: el => 'Dominio «' + el.target + '»: certificados emitidos (crt.sh, dos búsquedas)',
+  warnings: () => ['crt.sh puede tardar hasta un minuto con dominios con muchos certificados.'],
+  run: async (el, rc) => {
+    const ctl = new AbortController(); if(rc.op && rc.op.ctl) rc.op.ctl.signal.addEventListener('abort', () => ctl.abort(), { once:true });
+    const settled = await Promise.allSettled([lookupCrtSh('%.' + el.target, ctl.signal), lookupCrtSh(el.target, ctl.signal)]);
+    return settled;
+  },
+  interpret(settled, el, nowMs){
+    const fail = settled.filter(s => s.status === 'rejected');
+    const priv = fail.find(s => isPrivacyBlockError(s.reason)); if(priv) throw priv.reason;
+    if(fail.length === settled.length){ const k = ceClassifyError(fail[0].reason, CE_ADAPTERS.crtsh || null); return { indicator: el.target, status:k.status, reason:k.reason, coverage:'none', findings:[ceStatusFinding('crtsh', k)], limitations:[ceReasonText(k.reason)] }; }
+    const raw = settled.filter(s => s.status === 'fulfilled').flatMap(s => s.value || []);
+    const certs = parseCrtShEntries(raw);
+    const an = analyzeCtProfile(el.target, certs);
+    const limitations = ['crt.sh solo refleja certificados de logs públicos y puede estar incompleto o truncado.'];
+    const notes = []; if(fail.length){ notes.push('Una de las dos búsquedas falló: el resultado es parcial.'); limitations.push('Una de las dos búsquedas no se completó (' + ceReasonText(ceClassifyError(fail[0].reason).reason) + ')'); }
+    const stamps = certs.map(c => ceSafeIso(c.entryTimestamp, nowMs)).filter(Boolean).sort();
+    const base = { indicator: el.target, findings: an.findings, limitations, coverage:'partial', coverageNotes:notes, counts:{ certificates: certs.length, names: an.allNames.length, subdomains: an.subdomains.length } };
+    if(certs.length) return Object.assign(base, { status:'found', reason:'matches', observedAt: stamps.length ? stamps[stamps.length - 1] : null });
+    // Sin certificados con una de las dos búsquedas caída NO es «sin coincidencias»: es no concluyente.
+    if(fail.length) return Object.assign(base, { status:'inconclusive', reason:'provider_inconclusive' });
+    return Object.assign(base, { status:'not_found', reason:'no_matches' });
+  }
+});
+Object.freeze(CE_ORDER);
+
+/* Hallazgo «no hubo respuesta útil»: siempre una limitación (role:'limitation'), nunca una señal sobre el dominio. */
+function ceStatusFinding(adOrId, k){
+  const ad = typeof adOrId === 'string' ? CE_ADAPTERS[adOrId] : adOrId; const label = ad ? ad.label : 'Comprobación externa';
+  return { sev:'low', dim:'threat', id:'external.' + (ad ? ad.id : 'check') + '_' + k.status, role:'limitation', confidence:1,
+    evidence:{ provider: ad ? ad.providerName : null, state:k.status, reason:k.reason }, title: label + ': ' + (CE_STATUS_TEXT[k.status] || k.status).toLowerCase(),
+    desc: ceReasonText(k.reason) + ' No es una señal sobre el dominio.' };
+}
+
+/* ---------------------------- Ejecución ---------------------------- */
+/* Una comprobación. NUNCA lanza por culpa del proveedor: devuelve siempre { ad, evidence, findings } o { ad, dropped:true } si la sesión
+   se borró / se revocó el permiso mientras llegaba la respuesta (una respuesta tardía no repuebla resultados borrados). */
+async function ceRunCheck(checkId, host, opts){
+  opts = opts || {};
+  const ad = CE_ADAPTERS[checkId]; if(!ad) throw new Error('Comprobación desconocida: ' + checkId);
+  const nowMs = Date.now(), queriedAt = new Date(nowMs).toISOString(), epoch = _privSessionEpoch, op = opts.op || null;
+  const build = (o, fullFindings) => ({ ad, evidence: ceMakeEvidence(ad, Object.assign({ queriedAt, indicator: host }, o)), findings: fullFindings || o.findings || [] });
+  const failed = err => { const k = ceClassifyError(err, ad); return build({ status:k.status, reason:k.reason, coverage:'none', limitations:[ceReasonText(k.reason)] }, [ceStatusFinding(ad, k)]); };
+  const el = ad.eligibility(host);
+  if(!el.ok) return build({ status:'not_applicable', reason:el.reason, coverage:'none', limitations:[ceReasonText(el.reason)] }, [ceStatusFinding(ad, { status:'not_applicable', reason:el.reason })]);
+  let raw;
+  try{
+    if(!ad.ownConsent && !opts.consented) await requestExternalConsent([ad.providerId], { preview: ad.preview(el), warnings: ad.warnings(el), op });
+    if(op && !privOpAlive(op)) throw privError('revoked', 'la comprobación ya no está en curso');
+    raw = await ad.run(el, { op, nowMs });
+  }catch(err){ if(epoch !== _privSessionEpoch || privSessionBlocked()) return { ad, dropped:true }; return failed(err); }
+  if(epoch !== _privSessionEpoch || privSessionBlocked() || (op && !privOpAlive(op))) return { ad, dropped:true };
+  let it;
+  try{ it = ad.interpret(raw, el, nowMs); }
+  catch(err){ return failed(isPrivacyBlockError(err) ? err : extError('unexpected_shape', 'interpretación fallida')); }
+  return build(it);
+}
+
+/* ---------------------------- Evidencia en memoria + informes ---------------------------- */
+const ceStore = {};   // uid del informe -> { adapterId -> { evidence, include } }   SOLO memoria; jamás historial ni localStorage
+function ceClearAll(){ Object.keys(ceStore).forEach(k => { delete ceStore[k]; }); }
+function cePrune(){ Object.keys(ceStore).forEach(k => { if(typeof reportStore === 'undefined' || !reportStore[k]) delete ceStore[k]; }); }
+function ceRemember(uid, ev){
+  if(typeof reportStore === 'undefined' || !reportStore[uid] || privSessionBlocked()) return false;
+  cePrune(); (ceStore[uid] = ceStore[uid] || {})[ev.adapter] = { evidence: ev, include: false };
+  return true;
+}
+function ceIncluded(uid){ const s = ceStore[uid]; return s ? Object.keys(s).map(k => s[k]).filter(x => x.include).map(x => x.evidence) : []; }
+const CE_EXPORT_NOTE = 'La evidencia externa (external_evidence), si se incluye, es información de terceros en la fecha indicada: no modifica la puntuación local, no es un veredicto y la ausencia de coincidencias no indica que algo sea seguro.';
+function ceExportEvidence(e, anon){
+  const o = { provider:e.provider, indicatorType:e.indicatorType, indicator:e.indicator, queryType:e.queryType, status:e.status, reason:e.reason, observedAt:e.observedAt, queriedAt:e.queriedAt,
+    coverage:{ state:e.coverage.state, notes:e.coverage.notes.slice() }, limitations:e.limitations.slice(), counts:e.counts || null };
+  if(anon){ o.findings = e.findings.map(f => ({ id:f.id, sev:f.sev })); o.reportUrl = null; }   // enmascarado: sin texto de terceros ni enlaces a informes ajenos
+  else { o.findings = e.findings.map(f => ({ id:f.id, sev:f.sev, title:f.title })); o.reportUrl = e.reportUrl; }
+  return o;
+}
+/* Devuelve una COPIA del informe con la evidencia que la persona marcó. Sin marcas, devuelve el mismo informe. */
+function ceAttachEvidence(uid, report, anon){
+  const list = ceIncluded(uid); if(!report || !list.length) return report;
+  return Object.assign({}, report, { externalEvidence: list.map(e => ceExportEvidence(e, !!anon)) });
+}
+
+/* ---------------------------- Componente «Comprobaciones complementarias» ---------------------------- */
+function renderComplementaryChecks(host, uid){
+  const rows = CE_ORDER.map(id => { const a = CE_ADAPTERS[id];
+    return `<div class="ce-row"><div><b>${escapeHtml(a.label)}</b><div class="hint">${escapeHtml(a.providerName)} · Se envía: ${escapeHtml(a.minimalData)}</div></div><button type="button" class="btn ghost ce-run-btn" data-ce="${id}">Consultar</button></div>`; }).join('');
+  return `<div class="result-block" data-ce-uid="${escapeHtml(uid)}" data-ce-host="${encodeURIComponent(host)}">
+    <h3>Comprobaciones complementarias</h3>
+    <p class="hint">Opcionales: Vigía no consulta nada por su cuenta. Cada una pide tu permiso, muestra qué se envía y el resultado es la opinión o el dato de un tercero en una fecha concreta: no cambia la puntuación de arriba y ausencia de resultados no significa que sea seguro.</p>
+    <div class="only-basico"><p class="hint">Recomendado: comprobar si listas públicas y servicios de análisis ya tienen datos sobre este dominio.</p>
+      <div class="row mt"><button type="button" class="btn ghost ce-run-btn" data-ce="recommended">Comprobar si otros servicios ya lo conocen</button></div></div>
+    <div class="only-avanzado">${rows}<div class="row mt"><button type="button" class="btn ghost ce-run-btn" data-ce="recommended">Comprobación recomendada: listas de bloqueo + urlscan.io</button></div></div>
+    <div class="ce-out mt" aria-live="polite"></div>
+  </div>`;
+}
+function ceFmtDate(iso){ return iso ? iso.slice(0, 16).replace('T', ' ') + ' UTC' : null; }
+function ceSimpleText(e){
+  const p = e.provider;
+  switch(e.status){
+    case 'found': return p + ': tiene datos sobre este dominio (consultado el ' + ceFmtDate(e.queriedAt) + '). Es información de un tercero, no una conclusión de Vigía: el detalle está en el modo Técnico.';
+    case 'not_found': return p + ': sin coincidencias. Eso no significa que sea seguro: solo que ese servicio no tiene datos.';
+    case 'denied': case 'not_applicable': case 'not_queried': return p + ': no se ha consultado. ' + ceReasonText(e.reason);
+    default: return p + ': no se pudo comprobar ahora. ' + ceReasonText(e.reason) + ' No es una señal sobre el dominio.';
+  }
+}
+function ceRenderResult(res, uid){
+  const e = res.evidence, ad = res.ad;
+  const row = (k, v) => `<div class="assess-row"><span>${escapeHtml(k)}</span><span>${v}</span></div>`;
+  const rows = [row('Fuente', escapeHtml(e.provider) + ' (tercero, ajeno a Vigía)'), row('Comprobación', escapeHtml(ad.purpose)),
+    row('Estado', '<b>' + escapeHtml(CE_STATUS_TEXT[e.status]) + '</b>'), row('Consultado por Vigía', escapeHtml(ceFmtDate(e.queriedAt))),
+    row('Observado por el servicio', e.observedAt ? escapeHtml(ceFmtDate(e.observedAt)) : 'no indicado / no aplica'), row('Cobertura', escapeHtml(CE_COVERAGE_TEXT[e.coverage.state])),
+    row('Dato enviado', escapeHtml(ad.minimalData))];
+  if(e.reportUrl){ const dest = ad.reportDest || (EXTERNAL_NAV[ad.id] ? ad.id : 'info'); rows.push(row('Informe original', privNavLink(dest, e.reportUrl, 'abrir ↗'))); }
+  const lim = e.coverage.notes.concat(e.limitations).filter(Boolean);
+  const limHtml = `<div class="assess-lim"><b>Límites</b>: <span>${escapeHtml(ceReasonText(e.reason))}</span><ul>${lim.map(t => '<li>' + escapeHtml(t) + '</li>').join('')}</ul></div>`;
+  const canInclude = ['found', 'not_found', 'inconclusive'].indexOf(e.status) >= 0;
+  const incl = canInclude ? `<label class="hint only-avanzado" style="display:flex;gap:8px;align-items:center;margin-top:8px;"><input type="checkbox" class="ce-include" data-ce-id="${ad.id}" data-ce-uid="${escapeHtml(uid)}"> Incluir esta evidencia en los informes JSON/PDF de este análisis (no se guarda en el historial)</label>` : '';
+  return `<div class="ce-box" data-ce-box="${ad.id}"><p class="only-basico hint">${escapeHtml(ceSimpleText(e))}</p>
+    <div class="assess-panel only-avanzado"><h3>${escapeHtml(ad.label)}</h3>${rows.join('')}${limHtml}${incl}</div>
+    <div class="only-avanzado">${renderFindings(res.findings, 'url')}</div></div>`;
+}
+document.addEventListener('click', async e => {
+  const btn = e.target.closest && e.target.closest('.ce-run-btn'); if(!btn) return;
+  const wrap = btn.closest('[data-ce-uid]'); if(!wrap) return;
+  const uid = wrap.dataset.ceUid, host = decodeURIComponent(wrap.dataset.ceHost), out = wrap.querySelector('.ce-out');
+  const ids = btn.dataset.ce === 'recommended' ? CE_RECOMMENDED.slice() : [btn.dataset.ce];
+  if(!ids.every(id => CE_ADAPTERS[id])) return;
+  const original = btn.innerHTML; btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> comprobando…';
+  const op = privOpBegin('Comprobaciones complementarias · ' + host);
+  try{
+    let consented = false, denial = null;
+    const eligible = ids.filter(id => CE_ADAPTERS[id].eligibility(host).ok && !CE_ADAPTERS[id].ownConsent);
+    if(eligible.length > 1){   // una sola autorización para las peticiones previstas de ESTA operación
+      try{ await requestExternalConsent([...new Set(eligible.map(id => CE_ADAPTERS[id].providerId))], { op, preview: 'Dominio «' + host + '»: ' + eligible.map(id => CE_ADAPTERS[id].label).join(' + '), warnings: [CE_WARN_PUBLIC_SCANS] }); consented = true; }
+      catch(err){ denial = err; }
+    }
+    const results = await Promise.all(ids.map(async id => {
+      if(denial && eligible.indexOf(id) >= 0){
+        const ad = CE_ADAPTERS[id], k = ceClassifyError(denial, ad);
+        return { ad, findings:[ceStatusFinding(ad, k)], evidence: ceMakeEvidence(ad, { queriedAt:new Date().toISOString(), indicator:host, status:k.status, reason:k.reason, coverage:'none', limitations:[ceReasonText(k.reason)] }) };
+      }
+      return ceRunCheck(id, host, { op, consented: consented && eligible.indexOf(id) >= 0 });
+    }));
+    if(!document.contains(wrap) || privSessionBlocked()) return;
+    results.forEach(r => {
+      if(r.dropped) return;
+      let box = [...out.children].find(c => c.dataset && c.dataset.ceBox === r.ad.id);
+      const holder = document.createElement('div'); holder.innerHTML = ceRenderResult(r, uid); const fresh = holder.firstElementChild;
+      if(box) box.replaceWith(fresh); else out.appendChild(fresh);
+      ceRemember(uid, r.evidence);
+    });
+  }finally{
+    privOpEnd(op); btn.disabled = false; btn.innerHTML = original;
+  }
+});
+document.addEventListener('change', e => {
+  const c = e.target.closest && e.target.closest('.ce-include'); if(!c) return;
+  const s = ceStore[c.dataset.ceUid] && ceStore[c.dataset.ceUid][c.dataset.ceId];
+  if(s) s.include = !!c.checked; else c.checked = false;
+});
+/* Superficie mínima para pruebas y documentación. No expone datos de ningún análisis. */
+window.VigiaEvidence = Object.freeze({ statuses: CE_STATUSES, adapters: () => CE_ORDER.slice(), adapter: id => CE_ADAPTERS[id] || null, classifyError: ceClassifyError,
+  makeEvidence: ceMakeEvidence, validate: ceValidateEvidence, run: ceRunCheck, attach: ceAttachEvidence, exportEvidence: ceExportEvidence, recommended: CE_RECOMMENDED });
 
 /* v206 fase 5 — Análisis DNS avanzado: primero un panel de CONSENTIMIENTO que enumera qué se consultará; solo se ejecuta al confirmar. */
 document.addEventListener('click', async (e)=>{
@@ -8693,27 +9051,13 @@ function renderUrlResult(res){
       <div class="row mt"><button class="btn ghost dns-adv-btn" data-domain="${encodeURIComponent(res.host)}" data-target="dnsadv-${intelUid}">Análisis DNS avanzado (DNSSEC, CNAME, TLS)</button></div>
       <div id="dnsadv-${intelUid}" class="mt"></div>
     </div>
-    <div class="result-block only-avanzado">
-      <h3>Certificate Transparency (crt.sh)</h3>
-      <p class="hint">Con tu permiso, se consulta el registro público de Certificate Transparency para ver cuántos certificados TLS se han emitido para este dominio, qué subdominios cubren, y cuándo se emitió el más reciente.</p>
-      <div class="row mt"><button class="btn ghost ct-profile-btn" data-domain="${encodeURIComponent(res.host)}" data-target="ct-${intelUid}">Consultar certificados emitidos (crt.sh)</button></div>
-      <div id="ct-${intelUid}" class="mt"></div>
-      ${brand ? `<p class="hint mt">Como el dominio coincide con la marca "${escapeHtml(brand)}", también puedes buscar otros dominios (no oficiales) que la mencionen en sus certificados — útil para encontrar "dominios hermanos" de una misma campaña de phishing.</p>
+    ${renderComplementaryChecks(res.host, uid)}
+    ${brand ? `<div class="result-block only-avanzado">
+      <h3>Certificate Transparency · dominios similares (crt.sh)</h3>
+      <p class="hint">Como el dominio coincide con la marca "${escapeHtml(brand)}", con tu permiso también puedes buscar otros dominios (no oficiales) que la mencionen en sus certificados — útil para encontrar "dominios hermanos" de una misma campaña de phishing.</p>
       <div class="row mt"><button class="btn ghost ct-siblings-btn" data-brand="${encodeURIComponent(brand)}" data-domain="${encodeURIComponent(res.host)}" data-target="ctsib-${intelUid}">Buscar dominios similares a "${escapeHtml(brand)}" (crt.sh)</button></div>
-      <div id="ctsib-${intelUid}" class="mt"></div>` : ''}
-    </div>
-    <div class="result-block only-avanzado">
-      <h3>Evidencia externa (reputación)</h3>
-      <p class="hint">Con tu permiso, se consultan listas de bloqueo públicas (DNSBL, sin necesidad de clave de API; vía cloudflare-dns.com se envía el nombre de dominio —o la IP, invertida— y, si la lista da «no listado», una entrada de prueba fija de la propia lista, sin datos tuyos) y el historial público de escaneos de urlscan.io. Un resultado puede ser listado, no listado, error o no concluyente: este último no significa ni lo uno ni lo otro. VirusTotal, Google Safe Browsing y AbuseIPDB no se consultan automáticamente porque requieren una clave de API que Vigía no pide ni guarda — se dejan como enlaces manuales más abajo. El resultado se muestra siempre por separado, como evidencia de terceros, sin mezclarse con el veredicto calculado arriba.</p>
-      <div class="row mt"><button class="btn ghost reputation-evidence-btn" data-host="${encodeURIComponent(res.host)}" data-target="rep-${intelUid}">Consultar reputación externa</button></div>
-      <div id="rep-${intelUid}" class="mt"></div>
-    </div>
-    <div class="result-block only-avanzado">
-      <h3>Evidencia externa (ScanMalware · historial)</h3>
-      <p class="hint">Consulta manual y de solo lectura: con tu permiso, Vigía pregunta a ScanMalware.com si el dominio ya tiene análisis públicos previos y lee el resumen del más reciente. Solo se envía el dominio registrable (nunca la ruta, los parámetros ni el fragmento) y <b style="color:var(--text);">Vigía no pide que se escanee nada</b>: no se lanza ningún escaneo, público ni de otro tipo. ScanMalware registra tu IP y la consulta unos 14-30 días. No hace falta clave de API y Vigía no la guarda. El resultado es la opinión de un tercero en una fecha concreta: se muestra por separado y no cambia la puntuación de arriba. Ausencia de resultados no significa que sea seguro.</p>
-      <div class="row mt"><button class="btn ghost scanmalware-btn" data-host="${encodeURIComponent(res.host)}" data-target="sm-${intelUid}">Consultar historial en ScanMalware</button></div>
-      <div id="sm-${intelUid}" class="mt"></div>
-    </div>
+      <div id="ctsib-${intelUid}" class="mt"></div>
+    </div>` : ''}
     <div class="result-block only-avanzado">
       <h3>Verificación manual recomendada</h3>
       <p class="hint">Antes de confiar del todo, contrástalo también en fuentes externas:</p>
@@ -21536,7 +21880,7 @@ async function analyzeArchiveFile(file){
    liberación de datos temporales (URLs blob:, informes, cachés de correo) y PDF con datos enmascarados. Ver el bloque «v209» al inicio de los scripts. */
 /* v213 — Technical Consolidation: componentes de terceros autohospedados (vendor/) con respaldo a CDN bajo consentimiento, extracción de cadenas
    en Web Worker para binarios grandes, exportación JSON + indicadores observados (IOC) y pruebas/documentación en tests/ y docs/. Ver el bloque «v213». */
-const VIGIA_BUILD = 'v216'; // versión de esta compilación; el nombre de caché del Service Worker (vigia-shell-v216) debe coincidir
+const VIGIA_BUILD = 'v217'; // versión de esta compilación; el nombre de caché del Service Worker (vigia-shell-v217) debe coincidir
 try{ const vEl = document.getElementById('vigia-version'); if(vEl) vEl.textContent = 'Vigía ' + VIGIA_BUILD; }catch(_){ /* sin pie */ }
 const ARTIFACT_EXT_KINDS = Object.freeze({
   png:'image', jpg:'image', jpeg:'image', gif:'image', bmp:'image', webp:'image', svg:'image',
