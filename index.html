@@ -1949,6 +1949,14 @@ footer .credits .license-line{letter-spacing:0.01em;}
       </div>
     </div>
 
+    <details class="card" id="hibp-block">
+      <summary style="cursor:pointer;font-weight:600;">Proteger mis propias cuentas (opcional)</summary>
+      <p class="hint mt">Have I Been Pwned permite comprobar si <b>tu propia</b> dirección de correo aparece en filtraciones de datos conocidas. Es independiente del análisis de mensajes: Vigía no le envía ninguna dirección; la escribes tú en su web.</p>
+      <p class="hint">Que una dirección aparezca en una filtración <b>no</b> significa que un correo recibido sea phishing, ni que su remitente sea quien dice. Y no comprobar direcciones de otras personas sin su permiso.</p>
+      <p class="hint only-avanzado">Si aparece: cambia la contraseña de esa cuenta (y de otras donde la repitas) y activa la verificación en dos pasos. Vigía no integra la API de Have I Been Pwned (requiere clave) ni guarda direcciones.</p>
+      <div class="manual-links mt"><a href="https://haveibeenpwned.com/" target="_blank" rel="noopener noreferrer" data-vg-nav="hibp">Abrir Have I Been Pwned ↗</a></div>
+    </details>
+
     <div id="email-results" aria-live="polite" aria-atomic="false"></div>
   </section>
 
@@ -3141,6 +3149,10 @@ const EXTERNAL_NAV = Object.freeze({
   ripestat:     { data:true, name:'RIPEstat', hosts:['stat.ripe.net'], sends:'La IP analizada.' },
   internetdb:   { data:true, name:'InternetDB de Shodan (JSON)', hosts:['internetdb.shodan.io'], sends:'La IP analizada.' },
   threatfox:    { data:true, name:'ThreatFox (abuse.ch)', hosts:['threatfox.abuse.ch'], sends:'La IP analizada (búsqueda de indicadores).' },
+  /* v220 — Email, SMS & Phone Intelligence: accesos MANUALES. Vigía no consulta nada por sí misma en ninguno de los tres. */
+  internetnl:   { data:true, name:'Internet.nl (prueba de correo de un dominio)', hosts:['internet.nl'], sends:'El dominio de correo que aparece en la dirección (…/mail/<dominio>/). Al abrir esa página, Internet.nl INICIA una prueba activa del dominio: sus servidores consultan el DNS del dominio y se conectan a los servidores de correo del dominio (SPF, DKIM, DMARC, DNSSEC, STARTTLS, DANE…). El informe tiene un enlace permanente que cualquiera con la dirección puede abrir. No se envía el mensaje, la dirección de correo completa, las cabeceras ni los adjuntos. Úsalo solo con dominios que tengas motivo para comprobar.' },
+  cnmc:         { data:false, name:'CNMC · numeración y portabilidad (España)', hosts:['numeracionyoperadores.cnmc.es'], sends:'Nada de tu análisis: Vigía no pasa el número. Escribes tú el número en esa página; el servicio tiene un límite diario de consultas y no admite consultas automáticas.' },
+  hibp:         { data:false, name:'Have I Been Pwned (solo cuentas propias)', hosts:['haveibeenpwned.com'], sends:'Nada de tu análisis: Vigía no pasa ninguna dirección. Si compruebas una cuenta, la escribes tú en esa página.' },
   info:         { data:false, name:'Páginas informativas (sin datos de tu análisis)', hosts:['incibe.es','github.com','jorgebayanescobar.es','dnsleaktest.com','browserleaks.com','policia.es','guardiacivil.sede.gob.es','bde.es','listaspam.com','apple.com','scanmalware.com','circl.lu','internet.nl'], sends:'Nada de tu análisis: la dirección es fija o procede de un servicio ya consultado.' }
 });
 function privNavAllowed(dest, url){
@@ -3865,7 +3877,7 @@ function privRenderCenter(){
         : 'Cada servicio te pide permiso antes de recibir nada. Aquí ves quién es, para qué se usa y qué datos recibe. Los permisos viven solo en memoria: al cerrar o recargar Vigía se olvidan.'}</p>
       <h5 class="pc-h5">Consultas con datos del análisis</h5>${queries}
       <h5 class="pc-h5">Descarga de componentes <span class="only-avanzado">(sin enviar tus datos)</span></h5>${libs}
-      <p class="hint" style="margin-top:10px;">Los <b style="color:var(--text);">enlaces manuales</b> (VirusTotal, MalwareBazaar, urlscan.io, ScanMalware, AbuseIPDB, ThreatFox, GreyNoise, RIPEstat, Shodan, Whois, Google…) se abren en otra pestaña solo cuando los pulsas. El enlace lleva únicamente el dominio, la IP, el hash del archivo o el número de teléfono analizados, y el sitio de destino lo recibe al abrirlo; Vigía no los bloquea.</p>
+      <p class="hint" style="margin-top:10px;">Los <b style="color:var(--text);">enlaces manuales</b> (VirusTotal, MalwareBazaar, urlscan.io, ScanMalware, AbuseIPDB, ThreatFox, GreyNoise, RIPEstat, Shodan, Whois, Internet.nl, Google…) se abren en otra pestaña solo cuando los pulsas. El enlace lleva únicamente el dominio, la IP, el hash del archivo o el número de teléfono analizados, y el sitio de destino lo recibe al abrirlo; Vigía no los bloquea.</p>
     </div>
     <div class="pc-section">
       <h4 class="pc-h">Enlaces a otros sitios <span class="only-avanzado">(navegación voluntaria)</span></h4>
@@ -8379,7 +8391,7 @@ async function ceRunCheck(checkId, host, opts){
   if(!el.ok) return build({ status:'not_applicable', reason:el.reason, coverage:'none', limitations:[ceReasonText(el.reason)] }, [ceStatusFinding(ad, { status:'not_applicable', reason:el.reason })]);
   let raw;
   try{
-    if(!ad.ownConsent && !opts.consented) await requestExternalConsent([ad.providerId], { preview: ad.preview(el), warnings: ad.warnings(el), op });
+    if(!ad.ownConsent && !opts.consented) await requestExternalConsent([ad.providerId], { preview: ad.preview(el), warnings: ad.warnings(el).concat(opts.extraWarnings || []), op });
     if(op && !privOpAlive(op)) throw privError('revoked', 'la comprobación ya no está en curso');
     raw = await ad.run(el, { op, nowMs });
   }catch(err){ if(epoch !== _privSessionEpoch || privSessionBlocked()) return { ad, dropped:true }; return failed(err); }
@@ -8423,14 +8435,15 @@ function ceAttachEvidence(uid, report, anon){
 }
 
 /* ---------------------------- Componente «Comprobaciones complementarias» ---------------------------- */
-function renderComplementaryChecks(host, uid){
+function renderComplementaryChecks(host, uid, opts){
+  opts = opts || {};   // v220: opts.keyed (una evidencia por dominio), opts.origin (email|sms|qr), opts.title, opts.label
   const rows = CE_ORDER.filter(id => CE_ADAPTERS[id].scope === 'domain').map(id => { const a = CE_ADAPTERS[id];
     return `<div class="ce-row"><div><b>${escapeHtml(a.label)}</b><div class="hint">${escapeHtml(a.providerName)} · Se envía: ${escapeHtml(a.minimalData)}</div></div><button type="button" class="btn ghost ce-run-btn" data-ce="${id}">Consultar</button></div>`; }).join('');
-  return `<div class="result-block" data-ce-uid="${escapeHtml(uid)}" data-ce-host="${encodeURIComponent(host)}">
-    <h3>Comprobaciones complementarias</h3>
+  return `<div class="result-block" data-ce-uid="${escapeHtml(uid)}" data-ce-host="${encodeURIComponent(host)}"${opts.keyed ? ' data-ce-keyed="1"' : ''}${opts.origin ? ' data-ce-origin="' + escapeHtml(opts.origin) + '"' : ''}>
+    <h3>${opts.title ? escapeHtml(opts.title) : 'Comprobaciones complementarias'}</h3>
     <p class="hint">Opcionales: Vigía no consulta nada por su cuenta. Cada una pide tu permiso, muestra qué se envía y el resultado es la opinión o el dato de un tercero en una fecha concreta: no cambia la puntuación de arriba y ausencia de resultados no significa que sea seguro.</p>
     <div class="only-basico"><p class="hint">Recomendado: comprobar si listas públicas y servicios de análisis ya tienen datos sobre este dominio.</p>
-      <div class="row mt"><button type="button" class="btn ghost ce-run-btn" data-ce="recommended">Comprobar si otros servicios ya lo conocen</button></div></div>
+      <div class="row mt"><button type="button" class="btn ghost ce-run-btn" data-ce="recommended">${opts.label ? escapeHtml(opts.label) : 'Comprobar si otros servicios ya lo conocen'}</button></div></div>
     <div class="only-avanzado">${rows}<div class="row mt"><button type="button" class="btn ghost ce-run-btn" data-ce="recommended">Comprobación recomendada: listas de bloqueo + urlscan.io</button></div></div>
     <div class="ce-out mt" aria-live="polite"></div>
   </div>`;
@@ -8456,6 +8469,166 @@ function renderNetworkChecks(ip, uid, opts){
     <div class="ce-out mt" aria-live="polite"></div>
   </div>`;
 }
+/* =========================================================================
+   v220 — Email, SMS & Phone Intelligence. Reutiliza el motor de v217 (registro de proveedores, consentimiento por operación,
+   evidencia normalizada, estados, exportación opcional): no hay otro centro de privacidad, otro diálogo ni otro formato de evidencia.
+   Qué añade (todo a petición; nada se consulta solo):
+   · Los ENLACES de correo, SMS, QR y documentos ya pasaban por la tarjeta de URL (con sus comprobaciones complementarias y su permiso
+     propio): se conserva tal cual. Faltaba lo que NO es un enlace: el dominio del remitente de un correo (From, Return-Path, Reply-To),
+     los dominios escritos sin «https://» en un SMS y el destinatario de un QR de correo (mailto:/MATMSG). Se extraen EN EL DISPOSITIVO y
+     cada dominio es una operación distinta, con su propio permiso y su propia evidencia (clave «adaptador@dominio»).
+   · Solo viaja el DOMINIO: nunca el mensaje, las cabeceras, los adjuntos, la dirección completa, la imagen del QR ni el número.
+   · No se ofrecen comprobaciones para servicios de correo gratuito (gmail.com…: su reputación no dice nada del remitente), acortadores
+     (su reputación no describe el destino), IP literales ni nombres internos o no públicos.
+   · Internet.nl: ACCESO MANUAL a la prueba de correo del dominio (SPF/DKIM/DMARC/DNSSEC/STARTTLS/DANE). Es una prueba ACTIVA que lanza
+     Internet.nl contra el dominio; se avisa en el diálogo de apertura. Describe la configuración del dominio, no la autenticidad del
+     mensaje. No se usa su API por lotes.
+   · CNMC: ACCESO MANUAL a numeración y portabilidad (España). El servicio es de consulta única, con límite diario y sin acceso
+     automático permitido (lo indica su ficha en datos.gob.es): Vigía no consulta nada ni pasa el número; lo escribe la persona.
+     Operador y numeración no identifican al titular ni prueban fraude; el identificador de llamada/SMS puede suplantarse.
+   · Have I Been Pwned: bloque aparte y manual, solo para cuentas propias; una filtración no prueba phishing. Sin API ni direcciones.
+   · ListaSpam se conserva como reportes comunitarios (orientativos).
+   NO verificado desde aquí (sin red real): CORS real de los proveedores desde el origen publicado ni el comportamiento actual de las
+   páginas de Internet.nl, CNMC y Have I Been Pwned más allá de lo que documentan; si un proveedor falla, el estado es «No disponible»,
+   nunca «sin coincidencias». */
+const EI_MAX_DOMAINS = 4;
+const EI_ORIGIN_NOUN = Object.freeze({ email:'correo', sms:'SMS', qr:'código QR' });
+const EI_SKIP_TEXT = Object.freeze({
+  free_mail:'es un servicio de correo gratuito: su reputación no dice nada de quién escribió el mensaje',
+  shortener:'es un acortador de enlaces: su reputación no describe a dónde lleva realmente',
+  ip_literal:'es una dirección IP, no un nombre de dominio',
+  private_target:'es un nombre interno o de red privada: no sale del dispositivo',
+  non_public_name:'no es un nombre de dominio público',
+  not_domain:'no es un dominio registrable',
+  invalid_target:'no tiene forma de dominio'
+});
+function eiOriginWarnings(origin){
+  const m = {
+    email:'Este dominio sale de un correo que has recibido. Solo se envía el dominio: nunca el mensaje, las cabeceras, los adjuntos ni la dirección completa. Aun así, consultarlo indica a ese servicio que te interesa ese dominio.',
+    sms:'Este dominio sale de un SMS que has recibido. Solo se envía el dominio: nunca el texto del mensaje ni el número del remitente. Aun así, consultarlo indica a ese servicio que te interesa ese dominio.',
+    qr:'Este dominio sale de un código QR. Solo se envía el dominio: nunca la imagen ni el resto del contenido. Aun así, consultarlo indica a ese servicio que te interesa ese dominio.'
+  };
+  return m[origin] ? [m[origin], 'La reputación de un dominio no demuestra que este mensaje sea auténtico ni falso: un dominio legítimo puede ser suplantado y uno poco conocido puede ser honesto.'] : [];
+}
+function eiCleanDomain(d){
+  const t = String(d == null ? '' : d).trim().toLowerCase().replace(/^[<\s.]+/, '').replace(/[>\s.,;:'")\]]+$/, '');
+  return (t && t.length <= 253) ? t : '';
+}
+/* Clasifica un dominio candidato: { ok:true, domain, registrable } o { ok:false, domain, skip } con el motivo. */
+function eiClassify(domain){
+  const d = eiCleanDomain(domain);
+  if(!d) return { ok:false, domain:'', skip:'invalid_target' };
+  const el = ceHostEligibility(d);
+  if(!el.ok) return { ok:false, domain:d, skip:el.reason };
+  const reg = String(el.registrable || '').toLowerCase();
+  if(typeof FREE_WEBMAIL_DOMAINS !== 'undefined' && (FREE_WEBMAIL_DOMAINS.indexOf(d) >= 0 || FREE_WEBMAIL_DOMAINS.indexOf(reg) >= 0)) return { ok:false, domain:d, skip:'free_mail' };
+  if(typeof isKnownShortenerHost === 'function' && isKnownShortenerHost(d)) return { ok:false, domain:d, skip:'shortener' };
+  return { ok:true, domain:d, registrable:reg };
+}
+function eiHostOfUrl(u){
+  try{ const s = String(u || '').trim(); return new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(s) ? s : 'https://' + s).hostname.toLowerCase().replace(/\.$/, ''); }catch(_){ return ''; }
+}
+function eiDomainOfAddress(addr){
+  const m = /^[^\s@<>,;]+@([^\s@<>,;]+)$/.exec(String(addr == null ? '' : addr).trim().replace(/^<|>$/g, ''));
+  return m ? eiCleanDomain(m[1]) : '';
+}
+/* SMS: dominios escritos en el texto que NO son ya un enlace analizado (esos tienen su propia tarjeta con sus comprobaciones). */
+function eiSmsDomains(text){
+  const t = String(text == null ? '' : text);
+  let covered = new Set();
+  try{ covered = new Set(extractSmsLinks(t).map(eiHostOfUrl).filter(Boolean)); }catch(_){ /* sin enlaces */ }
+  let found = [];
+  try{ found = extractDomains(t); }catch(_){ found = []; }
+  /* extractDomains solo reconoce los TLD habituales: en un SMS de fraude son frecuentes los TLD baratos (.tk, .work, .click…). Se añaden los de la
+     lista de TLD de riesgo que ya usa Vigía (sin «zip»/«mov», que en un texto suelen ser nombres de archivo). Entrada acotada y regex con repeticiones limitadas. */
+  try{
+    const extra = new Set((typeof SUSPICIOUS_TLDS !== 'undefined' ? SUSPICIOUS_TLDS : []).filter(x => x !== 'zip' && x !== 'mov'));
+    const re = /\b(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.){1,6}([a-z]{2,24})\b/gi; let m;
+    const head = t.slice(0, 5000);
+    while((m = re.exec(head))){ const d = m[0].toLowerCase(); if(extra.has(m[1].toLowerCase()) && found.indexOf(d) < 0) found.push(d); if(found.length > 60) break; }
+  }catch(_){ /* se conservan los ya encontrados */ }
+  return found.map(eiCleanDomain).filter(d => d && !covered.has(d)).map(d => ({ domain:d, role:'escrito en el texto' }));
+}
+/* QR de correo: destinatarios de mailto: y MATMSG (TO:). El contenido del QR no sale del dispositivo. */
+function eiQrMailDomains(text){
+  const t = String(text == null ? '' : text).trim();
+  let raw = '';
+  if(/^mailto:/i.test(t)) raw = t.replace(/^mailto:/i, '').split('?')[0];
+  else if(/^matmsg:/i.test(t)){ const m = t.match(/TO:([^;]*);/i); raw = m ? m[1] : ''; }
+  else return [];
+  const out = [];
+  raw.split(',').slice(0, 3).forEach(a => { let x = a.trim(); try{ x = decodeURIComponent(x); }catch(_){ /* se deja como está */ } const d = eiDomainOfAddress(x); if(d) out.push({ domain:d, role:'destinatario del correo del QR' }); });
+  return out;
+}
+function eiInternetNlLinks(items){
+  const ok = items.filter(i => i.ok).slice(0, 3);
+  if(!ok.length) return '';
+  return `<div class="result-block"><h3>Prueba manual del correo del dominio</h3>
+    <p class="hint">Internet.nl, un servicio público de los Países Bajos, comprueba cómo está configurado el correo de un dominio. Es un acceso manual: Vigía no consulta nada. <b>No dice si este mensaje es auténtico</b>: un dominio bien configurado también puede enviar fraude, y uno mal configurado puede enviar correo legítimo.</p>
+    <p class="hint only-avanzado">Comprueba, según el servicio: SPF, DKIM, DMARC, DNSSEC, STARTTLS y DANE. Es una prueba activa: al abrir la página, los servidores de Internet.nl se conectan al DNS y a los servidores de correo del dominio, y el informe queda en un enlace permanente. Vigía no usa su API por lotes.</p>
+    <div class="manual-links">${ok.map(i => privNavLink('internetnl', 'https://internet.nl/mail/' + encodeURIComponent(i.domain) + '/', 'Probar el correo de «' + i.domain + '» ↗')).join('')}</div></div>`;
+}
+/* Sección común «Dominios del correo / SMS / QR». cands: [{ domain, role }]. Devuelve '' si no hay nada que ofrecer. */
+function eiDomainSection(cands, uid, origin, opts){
+  opts = opts || {};
+  if(!uid || !EI_ORIGIN_NOUN[origin]) return '';
+  const seen = new Map();
+  (cands || []).forEach(c => {
+    const d = eiCleanDomain(c && c.domain); if(!d) return;
+    if(seen.has(d)) { if(c.role && seen.get(d).roles.indexOf(c.role) < 0) seen.get(d).roles.push(c.role); }
+    else seen.set(d, { domain:d, roles: c && c.role ? [c.role] : [] });
+  });
+  const items = [...seen.values()].map(it => Object.assign(it, eiClassify(it.domain)));
+  if(!items.length) return '';
+  const okAll = items.filter(i => i.ok), ok = okAll.slice(0, EI_MAX_DOMAINS), skipped = items.filter(i => !i.ok).slice(0, 6);
+  const noun = EI_ORIGIN_NOUN[origin];
+  const blocks = ok.map(i => renderComplementaryChecks(i.domain, uid, { keyed:true, origin, title:'«' + i.domain + '»' + (i.roles.length ? ' · ' + i.roles.join(', ') : ''), label:'Comprobar si otros servicios ya conocen «' + i.domain + '»' })).join('');
+  const more = okAll.length > ok.length ? `<p class="hint">Se ofrecen los ${EI_MAX_DOMAINS} primeros dominios; hay ${okAll.length - ok.length} más sin comprobar.</p>` : '';
+  const skip = skipped.length ? `<p class="hint">No se ofrece comprobar: ${skipped.map(i => '«' + escapeHtml(i.domain.slice(0, 60)) + '» (' + escapeHtml(EI_SKIP_TEXT[i.skip] || 'no se puede comprobar') + ')').join('; ')}.</p>` : '';
+  if(!ok.length && !skip) return '';
+  const inner = `<h3>Dominios de este ${escapeHtml(noun)} (opcional)</h3>
+    <p class="hint">Vigía ha sacado estos dominios del ${escapeHtml(noun)} en tu dispositivo. Cada comprobación pide tu permiso por separado y envía solo el dominio, nunca el contenido. El resultado es la opinión o el dato de un tercero: no cambia la puntuación y la ausencia de resultados no significa que sea seguro.</p>
+    ${blocks}${more}${skip}${(opts.internetNl && origin === 'email') ? eiInternetNlLinks(items) : ''}`;
+  return opts.card === false ? `<div class="mt ei-domains">${inner}</div>` : `<div class="card ei-domains">${inner}</div>`;
+}
+function eiEmailSection(uid, res){
+  try{
+    if(!res) return '';
+    return eiDomainSection([{ domain:res.fromDomain, role:'remitente visible (From)' }, { domain:res.returnDomain, role:'Return-Path' }, { domain:res.replyDomain, role:'Responder a (Reply-To)' }], uid, 'email', { internetNl:true });
+  }catch(_){ return ''; }
+}
+function eiSenderDomainSection(uid, domain){
+  try{ return eiDomainSection([{ domain, role:'dominio analizado' }], uid, 'email', { internetNl:true, card:false }); }catch(_){ return ''; }
+}
+function eiSmsSection(uid, sender, text){
+  try{
+    const dom = eiDomainSection(eiSmsDomains(text), uid, 'sms');
+    const s = String(sender == null ? '' : sender).trim();
+    return dom + (/^\+?\d[\d\s]{6,}$/.test(s) ? eiPhoneManualBlock(s) : '');
+  }catch(_){ return ''; }
+}
+function eiQrSection(uid, decodedText){
+  try{ return eiDomainSection(eiQrMailDomains(decodedText), uid, 'qr'); }catch(_){ return ''; }
+}
+/* Teléfono: acceso manual a la CNMC (solo números españoles reconocidos por la tabla de Vigía). No se consulta nada ni se pasa el número. */
+function eiPhoneManualBlock(raw){
+  try{
+    const phone = normalizePhoneNumber(String(raw == null ? '' : raw));
+    if(!phone || phone.country !== 'ES') return '';
+    const meta = classifyPhoneNumberingMetadata(phone);
+    if(meta.status !== 'known') return '';
+    const base = 'https://numeracionyoperadores.cnmc.es/';
+    const links = [privNavLink('cnmc', base + 'numeracion', 'Numeración en la CNMC ↗')];
+    if(meta.type === 'mobile') links.push(privNavLink('cnmc', base + 'portabilidad/movil', 'Operador actual de un móvil (portabilidad) ↗'));
+    else if(['fixed_geographic', 'toll_free', 'shared_cost', 'premium'].indexOf(meta.type) >= 0) links.push(privNavLink('cnmc', base + 'portabilidad/fija', 'Operador de un fijo (portabilidad) ↗'));
+    return `<div class="card ei-phone-manual"><h3>Numeración y operador (CNMC, España)</h3>
+      <p class="hint">Acceso manual al servicio público de la CNMC. Vigía no consulta nada ni le pasa el número: lo escribes tú en esa página.</p>
+      <div class="manual-links">${links.join('')}</div>
+      <p class="hint">El operador o el tipo de numeración <b>no identifican al titular ni prueban un fraude</b>: un número portado puede estar en otro operador, y quien llama o escribe puede suplantar el identificador. Es un servicio de consulta única, con límite diario de consultas y sin acceso automático.</p></div>`;
+  }catch(_){ return ''; }
+}
+
+
 function ceFmtDate(iso){ return iso ? iso.slice(0, 16).replace('T', ' ') + ' UTC' : null; }
 function ceSimpleText(e){
   const p = e.provider;
@@ -8510,8 +8683,10 @@ document.addEventListener('click', async e => {
   const ids = btn.dataset.ce === 'recommended' ? CE_RECOMMENDED.slice() : (btn.dataset.ce === 'recommended-ip' ? CE_RECOMMENDED_IP.slice() : [btn.dataset.ce]);
   if(!ids.every(id => CE_ADAPTERS[id])) return;
   const isIp = ids.every(id => CE_ADAPTERS[id].scope === 'ip');   // v219
-  const keyOf = id => CE_ADAPTERS[id].scope === 'ip' ? id + '@' + host : id;   // varias IP en un mismo informe: una evidencia por IP
-  const reusable = id => { if(CE_ADAPTERS[id].scope !== 'ip') return null; const s = ceStore[uid] && ceStore[uid][keyOf(id)];
+  const keyed = wrap.dataset.ceKeyed === '1', origin = wrap.dataset.ceOrigin || '';   // v220: varios dominios en un mismo informe (correo, SMS, QR)
+  const perHost = id => CE_ADAPTERS[id].scope === 'ip' || (keyed && CE_ADAPTERS[id].scope === 'domain');
+  const keyOf = id => perHost(id) ? id + '@' + host : id;   // varias IP en un mismo informe: una evidencia por IP
+  const reusable = id => { if(!perHost(id)) return null; const s = ceStore[uid] && ceStore[uid][keyOf(id)];
     return (s && s.findings && ['found', 'not_found', 'inconclusive'].indexOf(s.evidence.status) >= 0 && Date.now() - Date.parse(s.evidence.queriedAt) < NI_REUSE_MS) ? s : null; };
   const original = btn.innerHTML; btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> comprobando…';
   const op = privOpBegin(ids.every(id => CE_ADAPTERS[id].scope === 'file') ? 'Archivo conocido (hash)' : (isIp ? 'Comprobaciones de red · ' + host : 'Comprobaciones complementarias · ' + host));
@@ -8521,7 +8696,7 @@ document.addEventListener('click', async e => {
     let consented = false, denial = null;
     const eligible = toRun.filter(id => CE_ADAPTERS[id].eligibility(host).ok && !CE_ADAPTERS[id].ownConsent);
     if(eligible.length > 1){   // una sola autorización para las peticiones previstas de ESTA operación
-      const warns = isIp ? [...new Set(eligible.flatMap(id => CE_ADAPTERS[id].warnings({ target: host })))] : [CE_WARN_PUBLIC_SCANS];
+      const warns = isIp ? [...new Set(eligible.flatMap(id => CE_ADAPTERS[id].warnings({ target: host })))] : [CE_WARN_PUBLIC_SCANS].concat(eiOriginWarnings(origin));
       try{ await requestExternalConsent([...new Set(eligible.map(id => CE_ADAPTERS[id].providerId))], { op, preview: (isIp ? 'IP «' : 'Dominio «') + host + '»: ' + eligible.map(id => CE_ADAPTERS[id].label).join(' + '), warnings: warns }); consented = true; }
       catch(err){ denial = err; }
     }
@@ -8531,7 +8706,7 @@ document.addEventListener('click', async e => {
       if(denial && eligible.indexOf(id) >= 0){
         const ad = CE_ADAPTERS[id], k = ceClassifyError(denial, ad);
         r = { ad, findings:[ceStatusFinding(ad, k)], evidence: ceMakeEvidence(ad, { queriedAt:new Date().toISOString(), indicator:host, status:k.status, reason:k.reason, coverage:'none', limitations:[ceReasonText(k.reason)] }) };
-      }else r = await ceRunCheck(id, host, { op, consented: consented && eligible.indexOf(id) >= 0 });
+      }else r = await ceRunCheck(id, host, { op, consented: consented && eligible.indexOf(id) >= 0, extraWarnings: eiOriginWarnings(origin) });
       if(r) r.key = keyOf(id);
       return r;
     }));
@@ -8556,6 +8731,7 @@ document.addEventListener('change', e => {
 window.VigiaEvidence = Object.freeze({ statuses: CE_STATUSES, adapters: () => CE_ORDER.slice(), adapter: id => CE_ADAPTERS[id] || null, classifyError: ceClassifyError,
   makeEvidence: ceMakeEvidence, validate: ceValidateEvidence, run: ceRunCheck, attach: ceAttachEvidence, exportEvidence: ceExportEvidence, recommended: CE_RECOMMENDED,
   fileIntelligence: Object.freeze({ normalizeHash: fiNormalizeHash, parseCirclRecord: fiParseCirclRecord, emptyHash: FI_EMPTY_SHA256 }),
+  messageIntelligence: Object.freeze({ cleanDomain: eiCleanDomain, classify: eiClassify, domainSection: eiDomainSection, smsDomains: eiSmsDomains, qrMailDomains: eiQrMailDomains, phoneManual: eiPhoneManualBlock, originWarnings: eiOriginWarnings, maxDomains: EI_MAX_DOMAINS }),
   networkIntelligence: Object.freeze({ ipEligibility: niIpEligibility, parseGreyNoise: niParseGreyNoise, parseInternetDb: niParseInternetDb, parseRipeStat: niParseRipeStat, parseScanMalwareIp: niParseScanMalwareIp, recommendedIp: CE_RECOMMENDED_IP }) });
 
 /* v206 fase 5 — Análisis DNS avanzado: primero un panel de CONSENTIMIENTO que enumera qué se consultará; solo se ejecuta al confirmar. */
@@ -12121,7 +12297,7 @@ function analyzeEmailSource(source){
   const MIME_ANOMALY_LABEL = { boundary_missing:'multipart sin boundary', boundary_missing_recovered:'boundary ausente: recuperado del cuerpo', boundary_mismatch_recovered:'boundary declarado ≠ usado: recuperado', multipart_not_closed:'multipart sin cierre final', multipart_unparseable:'multipart ilegible', multipart_treated_as_text:'tratado como texto', unknown_charset:'charset desconocido', charset_decode_errors:'bytes no decodificables con el charset', unknown_transfer_encoding:'Content-Transfer-Encoding desconocido', base64_invalid_chars:'base64 con caracteres inesperados', base64_not_base64:'declarado base64 pero no lo es', base64_truncated:'base64 truncado', base64_missing_padding_or_truncated:'base64 sin relleno o truncado', base64_data_after_padding:'datos tras el relleno base64', base64_decode_failed:'base64 no decodificable', quoted_printable_malformed:'quoted-printable malformado', duplicate_header:'cabecera duplicada', duplicate_param:'parámetro duplicado', invalid_content_type:'Content-Type inválido', unterminated_quoted_string:'comillas sin cerrar', orphan_continuation_line:'línea de continuación huérfana', malformed_header_line:'línea de cabecera malformada', part_without_headers:'parte sin cabeceras', headerless_message:'mensaje sin cabeceras', nested_message_without_headers:'mensaje anidado sin cabeceras', rfc2231_missing_segment:'RFC 2231: segmento ausente', rfc2231_bad_syntax:'RFC 2231: sintaxis errónea', bad_percent_encoding:'percent-encoding inválido', path_in_filename:'ruta en el nombre de archivo', control_chars_in_filename:'caracteres de control en el nombre', bidi_or_invisible_chars_in_filename:'caracteres bidi/invisibles en el nombre', depth_limit_reached:'límite de profundidad', node_limit_reached:'límite de partes', part_parse_error:'error al leer una parte', space_before_colon:'espacio antes de ":"', param_without_value:'parámetro sin valor' };
   const mimeAnoms = (mimeTree.allAnomalies || []).filter(a=>a.code !== 'headerless_message');
   const mimeSection = mimeAnoms.length ? `<div class="result-block"><h3>Estructura del mensaje (MIME) <span class="only-avanzado">— ${mimeAnoms.length} irregularidad(es) tolerada(s)</span></h3><p class="hint">Vigía ha podido leer el mensaje pese a estas irregularidades (se recupera lo posible y no se ejecuta nada). Solo informativo.</p><div class="headers-table">${mimeAnoms.slice(0,12).map(a=>`<div class="hdr-row"><span class="hdr-name">parte ${escapeHtml(a.partId)}</span><span class="hdr-val">${escapeHtml(MIME_ANOMALY_LABEL[a.code]||a.code)}${a.detail?' — '+escapeHtml(a.detail):''}</span></div>`).join('')}</div></div>` : '';
-  return { findings, urlSection, subject: subjectHeader || fromAddr || 'correo analizado', receivedSection, headersTable: mimeSection + headersTable, authSection, fromDomain: fromDomainForAuth, authUid, authEvidence, urlEntries, urlOccurrences, mime: { root: mimeTree, flat: mimeFlat, anomalies: mimeTree.allAnomalies || [] } };
+  return { findings, urlSection, subject: subjectHeader || fromAddr || 'correo analizado', receivedSection, headersTable: mimeSection + headersTable, authSection, fromDomain: fromDomainForAuth, returnDomain, replyDomain, authUid, authEvidence, urlEntries, urlOccurrences, mime: { root: mimeTree, flat: mimeFlat, anomalies: mimeTree.allAnomalies || [] } };
 }
 
 /* =========================================================================
@@ -12378,6 +12554,7 @@ document.getElementById('eml-analyze-btn').addEventListener('click', ()=>{
     <div class="result-block">${renderFindings(res.findings, 'email')}</div>
   </div>${res.urlSection}
   <div class="card">${res.authSection}</div>
+  ${eiEmailSection(uid, res)}
   <div class="card">${res.receivedSection}</div>
   <div class="card">${res.headersTable}</div>
   <p class="disclaimer"><b>Nota:</b> la autenticidad del remitente <span class="only-avanzado">(SPF/DKIM/DMARC)</span> se verifica bajo petición (mejor esfuerzo, ver botón arriba); no sustituye la validación real de tu propio servidor de correo, ni ejecuta enlaces o adjuntos.</p>`;
@@ -12466,6 +12643,7 @@ document.getElementById('sender-analyze-btn').addEventListener('click', ()=>{
       <div class="row mt"><button class="btn ghost mx-check-btn" data-uid="${uid}" data-domain="${encodeURIComponent(domain)}">Comprobar registros MX</button></div>
       <div id="mx-${uid}" class="mt"></div>
     </div>` : ''}
+    ${domain ? eiSenderDomainSection(pdfUid, domain) : ''}
   </div>`;
   pulseSignal(score);
 });
@@ -17011,7 +17189,7 @@ document.getElementById('sms-analyze-btn').addEventListener('click', ()=>{
     ${renderDimensionBars(computeDimensionScores(res.findings, 'sms'))}
     <div class="result-block">${renderFindings(res.findings, 'sms')}</div>
     <p class="disclaimer"><b>Recuerda:</b> nunca compartas un código de verificación recibido por SMS, ni siquiera con quien dice representar a tu banco.</p>
-  </div>${res.urlSection}${res.binSection}`;
+  </div>${res.urlSection}${res.binSection}${eiSmsSection(uid, sender, text)}`;
   pulseSignal(score);
 });
 document.getElementById('sms-clear-btn').addEventListener('click', ()=>{
@@ -17217,6 +17395,7 @@ document.getElementById('phone-analyze-btn').addEventListener('click', ()=>{
       </div>
       <p class="hint" style="margin-top:8px;font-size:calc(12px * var(--fs-scale));">ListaSpam recoge opiniones y reportes de otros usuarios sobre este número: es orientativo, no una fuente oficial ni una prueba definitiva.</p>
     </div>
+    ${eiPhoneManualBlock(raw)}
     <p class="disclaimer">El número que aparece en pantalla puede no ser el número real desde el que se hizo la llamada o se envió el mensaje. Ni Vigía ni ningún análisis de formato puede confirmar con certeza quién te contactó.</p>
     <p class="disclaimer only-avanzado">Nota técnica: esta suplantación del identificador de llamada se conoce como "spoofing" y no puede detectarse solo a partir del formato del número.</p>
   </div>`;
@@ -20185,7 +20364,7 @@ function renderQrOutcome(decodedText, imgLabel){
     ${renderQrActionPreview(buildQrActionPreview(decodedText))}
     ${renderDimensionBars(computeDimensionScores(findings, 'qr'))}
     <div class="result-block">${renderFindings(findings, 'archivos')}</div>
-  </div>${extraHtml}`;
+  </div>${extraHtml}${eiQrSection(uid, decodedText)}`;
 }
 
 document.getElementById('qr-analyze-btn').addEventListener('click', async ()=>{
@@ -22292,7 +22471,7 @@ async function analyzeArchiveFile(file){
    liberación de datos temporales (URLs blob:, informes, cachés de correo) y PDF con datos enmascarados. Ver el bloque «v209» al inicio de los scripts. */
 /* v213 — Technical Consolidation: componentes de terceros autohospedados (vendor/) con respaldo a CDN bajo consentimiento, extracción de cadenas
    en Web Worker para binarios grandes, exportación JSON + indicadores observados (IOC) y pruebas/documentación en tests/ y docs/. Ver el bloque «v213». */
-const VIGIA_BUILD = 'v219'; // versión de esta compilación; el nombre de caché del Service Worker (vigia-shell-v219) debe coincidir
+const VIGIA_BUILD = 'v220'; // versión de esta compilación; el nombre de caché del Service Worker (vigia-shell-v220) debe coincidir
 try{ const vEl = document.getElementById('vigia-version'); if(vEl) vEl.textContent = 'Vigía ' + VIGIA_BUILD; }catch(_){ /* sin pie */ }
 const ARTIFACT_EXT_KINDS = Object.freeze({
   png:'image', jpg:'image', jpeg:'image', gif:'image', bmp:'image', webp:'image', svg:'image',
