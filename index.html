@@ -1849,6 +1849,8 @@ footer .credits .license-line{letter-spacing:0.01em;}
         </div>
         <div class="row mt" id="myip-incibe-link-wrap" style="display:none;">
           <a class="btn ghost" href="https://www.incibe.es/servicio-antibotnet" target="_blank" rel="noopener noreferrer" data-vg-nav="info" style="text-decoration:none;display:inline-block;">Abrir el comprobador oficial de INCIBE ↗</a>
+          <a class="btn ghost" href="https://internet.nl/connection/" target="_blank" rel="noopener noreferrer" data-vg-nav="info" style="text-decoration:none;display:inline-block;">Probar mi conexión en Internet.nl (IPv6, DNSSEC, RPKI) ↗</a>
+          <span class="hint">Internet.nl prueba las capacidades de tu conexión; no dice si tu IP está en una botnet (eso es AntiBotnet).</span>
         </div>
       </div>
 
@@ -3058,12 +3060,24 @@ const EXTERNAL_PROVIDERS = Object.freeze({
     sends:'El dominio buscado.', notes:'' },
   scanmalware: { kind:'query', name:'ScanMalware.com · historial de análisis públicos', hosts:['scanmalware.com'],
     purpose:'Ver si el dominio ya tiene análisis PÚBLICOS previos en ScanMalware y leer el resumen (fecha y clasificación del propio servicio) del más reciente. Solo lectura: Vigía no envía ninguna URL para que la escaneen.',
-    sends:'Solo el dominio registrable (p. ej. «ejemplo.com»): nunca el subdominio, la ruta, los parámetros, el fragmento ni credenciales de la URL. Dos peticiones GET: la lista de análisis del dominio y el resumen del más reciente.',
+    sends:'Solo el dominio registrable (p. ej. «ejemplo.com»): nunca el subdominio, la ruta, los parámetros, el fragmento ni credenciales de la URL. Dos peticiones GET: la lista de análisis del dominio y el resumen del más reciente. Si pides la comprobación de una IP pública (IPv4), se envía solo esa IP en una petición GET (búsqueda por IP).',
     notes:'ScanMalware (Triop AB, Suecia; detrás de Cloudflare) registra tu IP y lo que consultas durante unos 14-30 días, y los dominios consultados pueden entrar en una lista interna que usa para decidir qué analiza su propio escáner (esos análisis son «no listados»). Si el dominio es privado o propio de una persona, plantéate no consultarlo. Solo se ven análisis públicos: que no haya ninguno no significa que nunca se haya analizado. No se usa ni se pide clave de API.' },
   circl_hashlookup: { kind:'query', name:'CIRCL hashlookup · archivos conocidos (hash)', hosts:['hashlookup.circl.lu'],
     purpose:'Comprobar si el hash SHA-256 de un archivo que has analizado figura en las bases de archivos conocidos de CIRCL (NSRL, paquetes de distribuciones Linux, CDNJS, compilaciones de Windows…). Solo lectura.',
     sends:'Solo el hash SHA-256 (64 caracteres) calculado en tu dispositivo: nunca el nombre, el tamaño ni el contenido del archivo. Una petición GET.',
     notes:'CIRCL (CERT de Luxemburgo) ve tu IP y el hash consultado. Un hash puede identificar un archivo concreto, también uno privado o interno: si el archivo es confidencial, plantéate no consultarlo. Los datos son de CIRCL (licencia CC-BY; referencia: circl.lu/services/hashlookup) y el servicio es gratuito «a mejor esfuerzo». Su política de registros no se ha verificado desde Vigía: consúltala en circl.lu/privacy.' },
+  greynoise_community: { kind:'query', name:'GreyNoise Community · actividad de escaneo de una IP', hosts:['api.greynoise.io'],
+    purpose:'Comprobar si GreyNoise ha observado una IP pública escaneando internet o si es un servicio de negocio conocido (solo lectura, sin clave).',
+    sends:'Solo la IP pública (IPv4) que analizas, en una petición GET: nunca el dominio, la URL ni otros datos. Solo IPv4 enrutable.',
+    notes:'GreyNoise ve también tu dirección IP. Sin clave, el servicio limita las consultas diarias por IP de origen (su documentación muestra cifras distintas según la página). Términos de uso propietarios de GreyNoise. «Observada escaneando» no significa «comprometida».' },
+  ripestat: { kind:'query', name:'RIPEstat · ASN y prefijo de una IP', hosts:['stat.ripe.net'],
+    purpose:'Ver qué red (ASN, titular y prefijo) anuncia una IP pública en el enrutamiento de internet (solo lectura, sin clave).',
+    sends:'Solo la IP pública que analizas y el identificador de aplicación «vigia-pwa» (lo pide su documentación para uso regular), en una petición GET.',
+    notes:'El RIPE NCC ve tu dirección IP. Sus condiciones de uso permiten el análisis de red y restringen la reutilización comercial; Vigía es gratuita. El titular de un ASN no indica quién usa la IP.' },
+  internetdb: { kind:'query', name:'InternetDB de Shodan · exposición observada de una IP', hosts:['internetdb.shodan.io'],
+    purpose:'Ver los puertos, nombres y CVE asociados que Shodan observó en su último rastreo de una IP pública (datos pasivos; Vigía no escanea nada).',
+    sends:'Solo la IP pública (IPv4) que analizas, en una petición GET.',
+    notes:'Shodan ve tu dirección IP. Datos de actualización semanal, que pueden estar obsoletos; los CVE son inferidos. Gratuito solo para uso no comercial. Úsalo para infraestructura propia o que estés autorizado a revisar.' },
   redirectcheck: { kind:'query', name:'redirectcheck.org · trazado de redirecciones', hosts:['redirectcheck.org'],
     purpose:'Seguir la cadena de redirecciones de un enlace acortado hasta su destino final.',
     sends:'La dirección completa del enlace, SIN usuario:contraseña@, SIN el fragmento (#…) y con los valores sensibles de los parámetros sustituidos por «REDACTED».',
@@ -3123,7 +3137,11 @@ const EXTERNAL_NAV = Object.freeze({
   googleplay:   { data:true, name:'Google Play', hosts:['play.google.com'], sends:'El nombre del paquete de la app o el texto buscado.' },
   exodus:       { data:true, name:'εxodus Privacy', hosts:['exodus-privacy.eu.org'], sends:'El nombre del paquete de la app.' },
   google:       { data:true, name:'Google (búsqueda)', hosts:['google.com'], sends:'El texto buscado: puede ser un número de teléfono completo o el nombre de una app. Google lo recibe junto con tu IP.' },
-  info:         { data:false, name:'Páginas informativas (sin datos de tu análisis)', hosts:['incibe.es','github.com','jorgebayanescobar.es','dnsleaktest.com','browserleaks.com','policia.es','guardiacivil.sede.gob.es','bde.es','listaspam.com','apple.com','scanmalware.com','circl.lu'], sends:'Nada de tu análisis: la dirección es fija o procede de un servicio ya consultado.' }
+  greynoise:    { data:true, name:'GreyNoise Visualizer', hosts:['viz.greynoise.io'], sends:'La IP analizada.' },
+  ripestat:     { data:true, name:'RIPEstat', hosts:['stat.ripe.net'], sends:'La IP analizada.' },
+  internetdb:   { data:true, name:'InternetDB de Shodan (JSON)', hosts:['internetdb.shodan.io'], sends:'La IP analizada.' },
+  threatfox:    { data:true, name:'ThreatFox (abuse.ch)', hosts:['threatfox.abuse.ch'], sends:'La IP analizada (búsqueda de indicadores).' },
+  info:         { data:false, name:'Páginas informativas (sin datos de tu análisis)', hosts:['incibe.es','github.com','jorgebayanescobar.es','dnsleaktest.com','browserleaks.com','policia.es','guardiacivil.sede.gob.es','bde.es','listaspam.com','apple.com','scanmalware.com','circl.lu','internet.nl'], sends:'Nada de tu análisis: la dirección es fija o procede de un servicio ya consultado.' }
 });
 function privNavAllowed(dest, url){
   const d = EXTERNAL_NAV[dest];
@@ -3214,6 +3232,8 @@ function describeExternalRequest(id, url, opts){
     else if(id === 'urlscan') t = 'Búsqueda «' + g('q') + '»';
     else if(id === 'scanmalware') t = decodeURIComponent(u.pathname.replace(/^\/api\/v1\//,''));
     else if(id === 'circl_hashlookup') t = 'Hash SHA-256 ' + decodeURIComponent(u.pathname.split('/').pop() || '').slice(0, 16) + '…';
+    else if(id === 'greynoise_community' || id === 'internetdb') t = 'IP ' + decodeURIComponent(u.pathname.split('/').pop() || '');
+    else if(id === 'ripestat') t = 'IP ' + g('resource');
     else if(id === 'ipify') t = '(sin datos tuyos: devuelve la IP desde la que te conectas)';
     else if(id === 'ipapi') t = decodeURIComponent(u.pathname.replace(/^\//,''));
     else if(id === 'binlist') t = 'BIN ' + decodeURIComponent(u.pathname.replace(/^\//,''));
@@ -3845,7 +3865,7 @@ function privRenderCenter(){
         : 'Cada servicio te pide permiso antes de recibir nada. Aquí ves quién es, para qué se usa y qué datos recibe. Los permisos viven solo en memoria: al cerrar o recargar Vigía se olvidan.'}</p>
       <h5 class="pc-h5">Consultas con datos del análisis</h5>${queries}
       <h5 class="pc-h5">Descarga de componentes <span class="only-avanzado">(sin enviar tus datos)</span></h5>${libs}
-      <p class="hint" style="margin-top:10px;">Los <b style="color:var(--text);">enlaces manuales</b> (VirusTotal, MalwareBazaar, urlscan.io, ScanMalware, AbuseIPDB, Shodan, Whois, Google…) se abren en otra pestaña solo cuando los pulsas. El enlace lleva únicamente el dominio, la IP, el hash del archivo o el número de teléfono analizados, y el sitio de destino lo recibe al abrirlo; Vigía no los bloquea.</p>
+      <p class="hint" style="margin-top:10px;">Los <b style="color:var(--text);">enlaces manuales</b> (VirusTotal, MalwareBazaar, urlscan.io, ScanMalware, AbuseIPDB, ThreatFox, GreyNoise, RIPEstat, Shodan, Whois, Google…) se abren en otra pestaña solo cuando los pulsas. El enlace lleva únicamente el dominio, la IP, el hash del archivo o el número de teléfono analizados, y el sitio de destino lo recibe al abrirlo; Vigía no los bloquea.</p>
     </div>
     <div class="pc-section">
       <h4 class="pc-h">Enlaces a otros sitios <span class="only-avanzado">(navegación voluntaria)</span></h4>
@@ -7829,6 +7849,8 @@ const CE_REASON_TEXT = Object.freeze({
   not_sha256: 'No hay un hash SHA-256 válido que consultar: no se envía nada.',
   empty_file: 'El archivo está vacío: su hash es el de «sin contenido» y no identifica ningún archivo concreto, así que no se consulta.',
   private_target: 'Dirección privada o reservada: no se consulta ni se envía fuera.',
+  ipv6_unsupported_ip: 'Este servicio solo cubre IPv4: no se envía nada.',
+  not_ip: 'No es una dirección IP válida: no se envía nada.',
   provider_inconclusive: 'Ninguna fuente dio una respuesta concluyente.',
   error: 'No se ha podido completar la consulta.'
 });
@@ -8136,6 +8158,204 @@ ceRegisterAdapter({
         title:'Archivo conocido por CIRCL hashlookup (no prueba que sea seguro)', desc: (bits.length ? bits.join('\n') + '\n' : '') + 'Que un archivo sea conocido no lo hace benigno: CIRCL solo describe archivos que aparecen en sus bases.' }] });
   }
 });
+
+/* =========================================================================
+   v219 — Network Intelligence. Reutiliza el motor de v217 (registro de proveedores, consentimiento por operación, evidencia
+   normalizada, estados, exportación opcional): no hay otro centro de privacidad, otro diálogo ni otro formato de evidencia.
+   Consultas HISTÓRICAS y pasivas sobre una IP pública, siempre a petición y con permiso por operación:
+   · GreyNoise Community (api.greynoise.io/v3/community/<ip>, solo IPv4): ¿se ha observado esta IP escaneando internet («noise») o es
+     un servicio de negocio conocido («riot»)? Sin clave. Cuota diaria baja y por IP de origen (la documentación muestra cifras
+     distintas según la página: 10, 50 o 100 al día): un 429 es «Límite de peticiones», nunca «sin coincidencias». 404 DOCUMENTADO =
+     «no observada en el conjunto de datos». Términos propietarios de GreyNoise.
+   · RIPEstat (stat.ripe.net/data/prefix-overview, IPv4 e IPv6 pública): ASN, titular y prefijo que la anuncia. Sin clave; límite de 8
+     peticiones simultáneas por IP; condiciones de uso del RIPE NCC (uso de análisis de red; la reutilización comercial está restringida:
+     Vigía es gratuita y sin ánimo de lucro). Se envía el identificador de aplicación sourceapp=vigia-pwa, que recomienda su documentación.
+   · InternetDB de Shodan (internetdb.shodan.io/<ip>, solo IPv4): puertos, nombres de host, etiquetas y CVE ASOCIADOS que Shodan observó
+     en su último rastreo (actualización semanal). NO es un escaneo de Vigía. Gratuito solo para uso no comercial. 404 documentado =
+     sin información. Se avisa de usarlo para infraestructura propia o autorizada.
+   · ScanMalware por IP (scanmalware.com/api/v1/search/ip/<ip>/stats, IPv4): cuántos análisis PÚBLICOS vieron la IP. Endpoint descrito
+     por el propio operador del servicio en sus integraciones; NO se ha podido leer su página oficial de API desde aquí. Solo se leen
+     total_scans, unique_urls, first_seen y last_seen; cualquier otra forma de respuesta se descarta entera.
+   · ThreatFox: su API exige clave (Auth-Key): NO se integra (Vigía no custodia claves). Solo acceso manual. AbuseIPDB se conserva manual.
+   Una IP interna, reservada, de documentación o de CGNAT NUNCA sale del dispositivo. Actividad observada ≠ equipo comprometido: una IP
+   compartida, un NAT o una suplantación (spoofing) pueden hacer que la actividad no sea de quien la analiza. Los datos pueden estar
+   obsoletos. NO verificado desde aquí (sin red): política CORS real de los tres servicios desde el origen publicado; si el navegador la
+   bloquea el estado es «No disponible» (red/CORS), nunca «sin coincidencias», y quedan los enlaces manuales. */
+const CE_RECOMMENDED_IP = Object.freeze(['greynoise_community', 'ripestat']);
+const NI_MAX_BYTES = 256 * 1024;
+const NI_CVE_RE = /^CVE-\d{4}-\d{4,7}$/i;
+const NI_SOURCEAPP = 'vigia-pwa';
+const NI_DAY_MS = 86400000;
+function niIpEligibility(host, opts){
+  opts = opts || {};
+  const h = String(host == null ? '' : host).trim().toLowerCase().replace(/^\[|\]$/g, '');
+  if(!h || h.length > 45) return { ok:false, reason:'invalid_target' };
+  if(isValidIPv4(h)){
+    if(privInternalHostReason(h) || matchPrivateIpRangeName(h)) return { ok:false, reason:'private_target' };
+    return { ok:true, target:h, isIp:true, family:4 };
+  }
+  if(isPlausibleIPv6(h)){
+    if(!opts.v6) return { ok:false, reason:'ipv6_unsupported_ip' };
+    const c = classifyIpv6Address(h);
+    if(!c) return { ok:false, reason:'invalid_target' };
+    if(c.scope !== 'global-unicast' || privInternalHostReason(h)) return { ok:false, reason:'private_target' };
+    return { ok:true, target:h, isIp:true, family:6 };
+  }
+  return { ok:false, reason:'not_ip' };
+}
+function niInt(v, min, max){ const n = (typeof v === 'string' && /^\d{1,10}$/.test(v)) ? Number(v) : v; return (Number.isInteger(n) && n >= min && n <= max) ? n : null; }
+function niDateToIso(v, nowMs){ return (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)) ? ceSafeIso(v + 'T00:00:00Z', nowMs) : ceSafeIso(v, nowMs); }
+function niStrList(arr, maxItems, maxLen){
+  if(!Array.isArray(arr)) return [];
+  const out = [];
+  for(const x of arr.slice(0, maxItems * 3)){ const t = typeof x === 'string' ? smCleanText(x, maxLen) : ''; if(t && out.indexOf(t) < 0) out.push(t); if(out.length >= maxItems) break; }
+  return out;
+}
+/* GreyNoise: noise y riot son booleanos obligatorios; la IP devuelta debe ser la consultada. */
+function niParseGreyNoise(data, ip, nowMs){
+  const bad = m => { throw extError('bad_greynoise_shape', 'Respuesta de GreyNoise con forma inesperada: ' + m); };
+  if(!data || typeof data !== 'object' || Array.isArray(data)) bad('no es un objeto');
+  if(typeof data.noise !== 'boolean' || typeof data.riot !== 'boolean') bad('faltan noise/riot');
+  if(data.ip != null && data.ip !== ip) bad('la IP devuelta no coincide con la consultada');
+  const cls = typeof data.classification === 'string' ? smCleanText(data.classification, 20).toLowerCase() : '';
+  return { noise: data.noise, riot: data.riot, classification: ['benign', 'malicious', 'unknown'].indexOf(cls) >= 0 ? cls : '', name: smCleanText(data.name, 80), lastSeen: niDateToIso(data.last_seen, nowMs) };
+}
+/* InternetDB: listas acotadas y validadas; los CVE solo con forma CVE-AAAA-NNNN. */
+function niParseInternetDb(data, ip){
+  const bad = m => { throw extError('bad_internetdb_shape', 'Respuesta de InternetDB con forma inesperada: ' + m); };
+  if(!data || typeof data !== 'object' || Array.isArray(data)) bad('no es un objeto');
+  if(data.ip != null && data.ip !== ip) bad('la IP devuelta no coincide con la consultada');
+  if(!Array.isArray(data.ports) && !Array.isArray(data.vulns) && !Array.isArray(data.tags) && !Array.isArray(data.hostnames) && !Array.isArray(data.cpes)) bad('sin campos esperados');
+  const ports = (Array.isArray(data.ports) ? data.ports : []).map(p => niInt(p, 1, 65535)).filter(p => p !== null).slice(0, 100);
+  const vulns = niStrList(data.vulns, 30, 20).filter(v => NI_CVE_RE.test(v)).map(v => v.toUpperCase());
+  return { ports: [...new Set(ports)].sort((a, b) => a - b), hostnames: niStrList(data.hostnames, 10, 100), cpes: niStrList(data.cpes, 20, 100), tags: niStrList(data.tags, 15, 40), vulns };
+}
+/* RIPEstat prefix-overview: status ok, asns[] con ASN entero, announced booleano. */
+function niParseRipeStat(json){
+  const bad = m => { throw extError('bad_ripestat_shape', 'Respuesta de RIPEstat con forma inesperada: ' + m); };
+  if(!json || typeof json !== 'object' || Array.isArray(json)) bad('no es un objeto');
+  if(json.status != null && json.status !== 'ok') bad('estado distinto de «ok»');
+  const d = json.data;
+  if(!d || typeof d !== 'object' || Array.isArray(d)) bad('sin «data»');
+  if(!Array.isArray(d.asns)) bad('sin lista de ASN');
+  if(typeof d.announced !== 'boolean') bad('sin indicador «announced»');
+  const asns = d.asns.slice(0, 10).map(a => { const n = niInt(a && a.asn, 1, 4294967295); return n ? { asn:n, holder: smCleanText(a.holder, 80) } : null; });
+  if(asns.some(a => a === null)) bad('ASN no válido');
+  const prefix = (typeof d.resource === 'string' && /^[0-9a-f:.]{2,45}\/\d{1,3}$/i.test(d.resource)) ? d.resource.toLowerCase() : '';
+  return { announced: d.announced, asns, prefix, lessSpecific: d.is_less_specific === true };
+}
+/* ScanMalware por IP: solo total_scans (obligatorio), unique_urls, first_seen y last_seen. */
+function niParseScanMalwareIp(data, nowMs){
+  const bad = m => { throw extError('bad_scanmalware_ip_shape', 'Respuesta de ScanMalware (IP) con forma inesperada: ' + m); };
+  if(!data || typeof data !== 'object' || Array.isArray(data)) bad('no es un objeto');
+  const total = niInt(data.total_scans, 0, 1e9);
+  if(total === null) bad('sin total_scans válido');
+  return { total, uniqueUrls: niInt(data.unique_urls, 0, 1e9), firstSeen: ceSafeIso(data.first_seen, nowMs), lastSeen: ceSafeIso(data.last_seen, nowMs) };
+}
+const NI_COMMON_IP_LIMIT = 'Describe actividad o datos asociados a una IP, no a quien la analiza: una IP compartida (NAT, hosting, CDN), reutilizada o suplantada puede no corresponder al equipo o servicio concreto. Los datos pueden estar obsoletos.';
+const niJsonOpts = rc => ({ headers:{ accept:'application/json' }, maxBytes: NI_MAX_BYTES, op: rc.op });
+const niFinding = (id, sev, title, desc, evidence) => ({ sev, dim:'threat', id, role:'context', confidence:1, evidence, title, desc });
+
+ceRegisterAdapter({
+  id:'greynoise_community', label:'Actividad de escaneo observada (GreyNoise Community)', providerId:'greynoise_community', scope:'ip', indicatorType:'ip', queryType:'internet_noise_lookup', documented404:true,
+  purpose:'Ver si GreyNoise ha observado esta IP escaneando internet o si es un servicio de negocio conocido.', method:'GET · /v3/community/<ip> (solo lectura, sin clave)',
+  minimalData:'Solo la IP pública (IPv4); nunca el dominio, la URL ni otros datos del análisis.', timeoutMs: EXT_LIMITS.timeoutMs, maxBytes: NI_MAX_BYTES,
+  limits:'Solo IPv4 enrutable; cuota diaria baja sin clave; «observada» no es «comprometida» y «no observada» no es «segura».',
+  reportHosts:['viz.greynoise.io'], reportDest:'greynoise', reportLabel:'Ficha en GreyNoise Visualizer',
+  eligibility: ip => niIpEligibility(ip, { v6:false }),
+  preview: el => 'IP pública «' + el.target + '»: ¿observada escaneando internet? (GreyNoise Community)',
+  warnings: () => ['GreyNoise ve también tu dirección IP. Sin clave, el servicio limita las consultas diarias.'],
+  run: async (el, rc) => {
+    try{ return { record: niParseGreyNoise(await fetchExternalJson('https://api.greynoise.io/v3/community/' + el.target, niJsonOpts(rc)), el.target, rc.nowMs) }; }
+    catch(err){ if(err && err.extCode === 'http' && err.status === 404) return { notFound:true }; throw err; }   // 404 DOCUMENTADO: IP no observada ni en RIOT
+  },
+  interpret(res, el){
+    const base = { indicator: el.target, indicatorType:'ip' };
+    const lim = ['Cuota diaria baja y por IP de origen sin clave: si se agota, el estado es «Límite de peticiones».', NI_COMMON_IP_LIMIT];
+    if(res && res.notFound) return Object.assign(base, { status:'not_found', reason:'http_404_documented', coverage:'partial', limitations: lim.concat(['La ausencia de coincidencias no equivale a seguridad: solo indica que GreyNoise no la ha visto escanear ni la tiene como servicio conocido.']),
+      coverageNotes:['Solo el conjunto de datos de GreyNoise (sensores propios, últimos 90 días para «noise»).'],
+      findings:[{ sev:'low', dim:'threat', id:'external.greynoise_not_observed', role:'limitation', confidence:1, evidence:{ provider:'GreyNoise Community', state:'not_found', reason:'http_404_documented' }, title:'GreyNoise: IP no observada', desc:'El servicio documenta que no la ha observado escaneando internet ni figura entre los servicios conocidos. No indica que sea segura.' }] });
+    const r = res.record, findings = [];
+    if(r.noise){
+      const mal = r.classification === 'malicious';
+      findings.push(niFinding('external.greynoise_noise', mal ? 'med' : 'low', 'GreyNoise: esta IP ha sido observada escaneando internet' + (r.classification ? ' (clasificación del servicio: ' + r.classification + ')' : ''),
+        'Actividad observada por los sensores de GreyNoise en los últimos 90 días' + (r.lastSeen ? ' (última vez: ' + r.lastSeen.slice(0, 10) + ')' : '') + '. Es actividad de la IP, no una prueba de que el equipo esté comprometido ni de que lo que analizas sea malicioso. La clasificación es la opinión del servicio.', { provider:'GreyNoise Community', state:'found', classification:r.classification || null }));
+    }
+    if(r.riot) findings.push(niFinding('external.greynoise_riot', 'low', 'GreyNoise: IP de un servicio de negocio conocido' + (r.name ? ' (' + r.name + ')' : ''),
+      'La IP figura entre servicios comunes (CDN, nube, correo…). Que un servicio sea conocido no significa que lo analizado sea seguro: un servicio legítimo puede alojar contenido malicioso.', { provider:'GreyNoise Community', state:'found', name:r.name || null }));
+    if(!findings.length) return Object.assign(base, { status:'inconclusive', reason:'provider_inconclusive', coverage:'none', limitations: lim });
+    return Object.assign(base, { status:'found', reason:'matches', coverage:'partial', observedAt: r.lastSeen, findings, limitations: lim.concat(['La fecha «observada» es la última vez que GreyNoise vio actividad, no la de hoy.']),
+      coverageNotes:['Solo el conjunto de datos de GreyNoise Community (subconjunto reducido de su API completa).'], reportUrl: 'https://viz.greynoise.io/' + (r.riot && !r.noise ? 'riot/' : 'ip/') + el.target });
+  }
+});
+ceRegisterAdapter({
+  id:'ripestat', label:'Enrutamiento: ASN y prefijo (RIPEstat)', providerId:'ripestat', scope:'ip', indicatorType:'ip', queryType:'bgp_prefix_overview',
+  purpose:'Ver qué red (ASN y prefijo) anuncia esta IP en el enrutamiento de internet.', method:'GET · /data/prefix-overview (solo lectura, sin clave)',
+  minimalData:'La IP pública y el identificador de aplicación «' + NI_SOURCEAPP + '» (que pide la documentación de RIPEstat); nunca el dominio ni otros datos.', timeoutMs: EXT_LIMITS.timeoutMs, maxBytes: NI_MAX_BYTES,
+  limits:'Datos de enrutamiento (RIPE NCC); el titular de un ASN no indica quién usa la IP ni si está comprometida.',
+  reportDest:'ripestat', reportLabel:'Ficha en RIPEstat',
+  eligibility: ip => niIpEligibility(ip, { v6:true }),
+  preview: el => 'IP pública «' + el.target + '»: ASN y prefijo anunciado (RIPEstat, sourceapp=' + NI_SOURCEAPP + ')',
+  warnings: () => ['El RIPE NCC ve también tu dirección IP. Servicio para análisis de red; sus condiciones restringen la reutilización comercial.'],
+  run: async (el, rc) => niParseRipeStat(await fetchExternalJson('https://stat.ripe.net/data/prefix-overview/data.json?resource=' + encodeURIComponent(el.target) + '&sourceapp=' + NI_SOURCEAPP, niJsonOpts(rc))),
+  interpret(r, el){
+    const base = { indicator: el.target, indicatorType:'ip' };
+    const lim = ['Describe el enrutamiento (quién anuncia la red), no la reputación: un ASN de nube o de un operador puede alojar de todo.', 'RIPEstat no indica una fecha de observación propia: son datos de enrutamiento recientes, no necesariamente de hoy.', NI_COMMON_IP_LIMIT];
+    const list = r.asns.map(a => 'AS' + a.asn + (a.holder ? ' (' + a.holder + ')' : '')).join(', ');
+    const f = r.announced && r.asns.length
+      ? niFinding('external.ripestat_routing', 'low', 'RIPEstat: la IP pertenece al prefijo ' + (r.prefix || '(no indicado)') + ' anunciado por ' + list,
+          'Origen del anuncio en el enrutamiento: ' + list + '.' + (r.asns.length > 1 ? ' Hay varios ASN de origen (anycast o conflicto de anuncio): no es en sí una señal de riesgo.' : '') + (r.lessSpecific ? ' El prefijo es menos específico que la IP consultada.' : '') + ' El titular del ASN describe la red, no a quien usa la IP.', { provider:'RIPEstat', announced:true, prefix:r.prefix || null, asns:r.asns.map(a => a.asn) })
+      : niFinding('external.ripestat_not_announced', 'low', 'RIPEstat: no figura anunciada en el enrutamiento',
+          'RIPEstat no encuentra un prefijo anunciado que cubra esta IP. Puede ser un bloque sin enrutar, retirado o reservado; no prueba por sí solo nada sobre su uso.', { provider:'RIPEstat', announced:false });
+    return Object.assign(base, { status:'found', reason:'matches', coverage:'partial', findings:[f], limitations: lim, coverageNotes:['Una sola fuente de enrutamiento (RIPEstat/RIS).'], counts:{ asns: r.asns.length, announced: r.announced ? 1 : 0 },
+      reportUrl: 'https://stat.ripe.net/app/launchpad/' + encodeURIComponent(el.target) });
+  }
+});
+ceRegisterAdapter({
+  id:'internetdb', label:'Exposición observada (InternetDB de Shodan)', providerId:'internetdb', scope:'ip', indicatorType:'ip', queryType:'exposure_lookup', documented404:true,
+  purpose:'Ver los puertos, nombres y CVE asociados que Shodan observó en su último rastreo de esta IP (datos pasivos; Vigía no escanea nada).', method:'GET · /<ip> (solo lectura, sin clave)',
+  minimalData:'Solo la IP pública (IPv4); nunca el dominio ni otros datos del análisis.', timeoutMs: EXT_LIMITS.timeoutMs, maxBytes: NI_MAX_BYTES,
+  limits:'Rastreo semanal de Shodan: puede estar obsoleto; los CVE son inferidos de versiones detectadas, no verificados; solo IPv4; uso no comercial.',
+  reportDest:'internetdb', reportLabel:'Respuesta original (JSON)',
+  eligibility: ip => niIpEligibility(ip, { v6:false }),
+  preview: el => 'IP pública «' + el.target + '»: puertos y CVE asociados observados por Shodan (InternetDB)',
+  warnings: () => ['Úsalo para IP de tu propia infraestructura o que estés autorizado a revisar: son datos de exposición de un servidor.', 'Shodan ve también tu dirección IP.'],
+  run: async (el, rc) => {
+    try{ return { record: niParseInternetDb(await fetchExternalJson('https://internetdb.shodan.io/' + el.target, niJsonOpts(rc)), el.target) }; }
+    catch(err){ if(err && err.extCode === 'http' && err.status === 404) return { notFound:true }; throw err; }   // 404 DOCUMENTADO: sin información
+  },
+  interpret(res, el){
+    const base = { indicator: el.target, indicatorType:'ip' };
+    const lim = ['Los datos se actualizan semanalmente y no llevan fecha propia: pueden estar obsoletos.', 'No es un escaneo de Vigía: es lo que Shodan registró antes. Un puerto abierto o un CVE asociado no prueban una intrusión ni una vulnerabilidad real.', 'Gratuito para uso no comercial.', NI_COMMON_IP_LIMIT];
+    if(res && res.notFound) return Object.assign(base, { status:'not_found', reason:'http_404_documented', coverage:'partial', coverageNotes:['Solo lo que el rastreo de Shodan alcanzó.'], limitations: lim.concat(['La ausencia de datos no equivale a seguridad ni a que no haya servicios expuestos.']),
+      findings:[{ sev:'low', dim:'threat', id:'external.internetdb_no_data', role:'limitation', confidence:1, evidence:{ provider:'InternetDB', state:'not_found', reason:'http_404_documented' }, title:'InternetDB: sin información de esta IP', desc:'El servicio documenta que no tiene datos de esta IP. No indica que no haya servicios expuestos.' }] });
+    const r = res.record, findings = [];
+    if(r.ports.length) findings.push(niFinding('external.internetdb_ports', 'low', 'InternetDB: puertos observados abiertos (' + r.ports.length + ')', 'Puertos: ' + r.ports.join(', ') + '. Es lo que Shodan vio en su último rastreo, no una comprobación actual de Vigía.', { provider:'InternetDB', ports:r.ports }));
+    if(r.vulns.length) findings.push(niFinding('external.internetdb_vulns', 'low', 'InternetDB: CVE asociados (' + r.vulns.length + ', inferidos)', r.vulns.join(', ') + '. Shodan los infiere de versiones de software detectadas; pueden no aplicar (parches retroactivos, falsos positivos).', { provider:'InternetDB', vulns:r.vulns }));
+    if(r.tags.length) findings.push(niFinding('external.internetdb_tags', 'low', 'InternetDB: etiquetas del servicio', r.tags.join(', ') + '. Son etiquetas propias de Shodan, no verificadas por Vigía.', { provider:'InternetDB', tags:r.tags }));
+    if(r.hostnames.length) findings.push(niFinding('external.internetdb_hostnames', 'low', 'InternetDB: nombres asociados a la IP', r.hostnames.join(', ') + '. Un nombre asociado no prueba quién controla la IP.', { provider:'InternetDB', hostnames:r.hostnames }));
+    if(r.cpes.length) findings.push(niFinding('external.internetdb_cpes', 'low', 'InternetDB: software detectado (CPE)', r.cpes.join(', '), { provider:'InternetDB', cpes:r.cpes }));
+    if(!findings.length) return Object.assign(base, { status:'inconclusive', reason:'provider_inconclusive', coverage:'none', limitations: lim });
+    return Object.assign(base, { status:'found', reason:'matches', coverage:'partial', findings, limitations: lim, coverageNotes:['Solo lo que el rastreo de Shodan alcanzó.'], counts:{ ports:r.ports.length, vulns:r.vulns.length, tags:r.tags.length }, reportUrl: 'https://internetdb.shodan.io/' + el.target });
+  }
+});
+ceRegisterAdapter({
+  id:'scanmalware_ip', label:'IP vista en análisis públicos (ScanMalware)', providerId:'scanmalware', scope:'ip', indicatorType:'ip', queryType:'public_scan_ip_stats',
+  purpose:'Ver en cuántos análisis públicos de ScanMalware aparece esta IP.', method:'GET · /api/v1/search/ip/<ip>/stats (solo lectura, sin clave)',
+  minimalData:'Solo la IP pública (IPv4); no se envía ninguna URL para que la escaneen.', timeoutMs: SM_LIMITS.timeoutMs, maxBytes: SM_LIMITS.maxBytes,
+  limits:'Solo análisis públicos; en hosting compartido o CDN una IP sirve muchos sitios no relacionados: aparecer no prueba nada.',
+  eligibility: ip => niIpEligibility(ip, { v6:false }),
+  preview: el => 'IP pública «' + el.target + '»: análisis públicos que la vieron (ScanMalware)',
+  warnings: () => ['ScanMalware registra tu IP y lo que consultas durante unos 14-30 días.', 'No se ha podido leer su página oficial de API desde Vigía; la forma de respuesta se valida de forma estricta.'],
+  run: async (el, rc) => niParseScanMalwareIp(await fetchExternalJson('https://scanmalware.com/api/v1/search/ip/' + el.target + '/stats?limit=100', { headers:{ accept:'application/json' }, maxBytes: SM_LIMITS.maxBytes, op: rc.op }), rc.nowMs),
+  interpret(r, el){
+    const base = { indicator: el.target, indicatorType:'ip' };
+    const lim = ['Solo análisis públicos: no incluye análisis no listados ni privados.', '«Visto» no significa «alojado» ni «malicioso»: en hosting compartido o CDN una IP sirve muchos sitios no relacionados.', NI_COMMON_IP_LIMIT];
+    if(r.total === 0) return Object.assign(base, { status:'not_found', reason:'no_matches', coverage:'partial', coverageNotes:['Solo análisis públicos.'], limitations: lim });
+    return Object.assign(base, { status:'found', reason:'matches', coverage:'partial', observedAt: r.lastSeen, coverageNotes:['Solo análisis públicos.'], limitations: lim, counts:{ scans:r.total, unique_urls:r.uniqueUrls },
+      findings:[niFinding('external.scanmalware_ip_seen', 'low', 'ScanMalware: la IP aparece en ' + r.total + ' análisis públicos', 'Primera vez vista: ' + (r.firstSeen ? r.firstSeen.slice(0, 10) : 'no indicada') + '; última: ' + (r.lastSeen ? r.lastSeen.slice(0, 10) : 'no indicada') + (r.uniqueUrls != null ? '; direcciones distintas: ' + r.uniqueUrls : '') + '. Aparecer no indica por sí solo que la IP sea mala.', { provider:'ScanMalware', scans:r.total })] });
+  }
+});
 Object.freeze(CE_ORDER);
 
 /* Hallazgo «no hubo respuesta útil»: siempre una limitación (role:'limitation'), nunca una señal sobre el dominio. */
@@ -8143,7 +8363,7 @@ function ceStatusFinding(adOrId, k){
   const ad = typeof adOrId === 'string' ? CE_ADAPTERS[adOrId] : adOrId; const label = ad ? ad.label : 'Comprobación externa';
   return { sev:'low', dim:'threat', id:'external.' + (ad ? ad.id : 'check') + '_' + k.status, role:'limitation', confidence:1,
     evidence:{ provider: ad ? ad.providerName : null, state:k.status, reason:k.reason }, title: label + ': ' + (CE_STATUS_TEXT[k.status] || k.status).toLowerCase(),
-    desc: ceReasonText(k.reason) + ' No es una señal sobre ' + (ad && ad.scope === 'file' ? 'el archivo' : 'el dominio') + '.' };
+    desc: ceReasonText(k.reason) + ' No es una señal sobre ' + (ad && ad.scope === 'file' ? 'el archivo' : (ad && ad.scope === 'ip' ? 'la IP' : 'el dominio')) + '.' };
 }
 
 /* ---------------------------- Ejecución ---------------------------- */
@@ -8175,15 +8395,22 @@ const ceStore = {};   // uid del informe -> { adapterId -> { evidence, include }
 const fiStore = {};   // v218: uid del informe -> hash SHA-256 del archivo analizado. SOLO memoria (no va al DOM ni al historial); se borra con el resto de la evidencia
 function ceClearAll(){ Object.keys(ceStore).forEach(k => { delete ceStore[k]; }); Object.keys(fiStore).forEach(k => { delete fiStore[k]; }); }
 function cePrune(){ Object.keys(ceStore).forEach(k => { if(typeof reportStore === 'undefined' || !reportStore[k]) delete ceStore[k]; }); Object.keys(fiStore).forEach(k => { if(typeof reportStore === 'undefined' || !reportStore[k]) delete fiStore[k]; }); }
-function ceRemember(uid, ev){
+function ceRemember(uid, ev, key, findings){   // v219: key distinto por IP (varias IP en un mismo informe) y hallazgos completos para reutilizar el resultado
   if(typeof reportStore === 'undefined' || !reportStore[uid] || privSessionBlocked()) return false;
-  cePrune(); (ceStore[uid] = ceStore[uid] || {})[ev.adapter] = { evidence: ev, include: false };
+  cePrune(); const bag = (ceStore[uid] = ceStore[uid] || {}); bag[key || ev.adapter] = { evidence: ev, include: false, findings: findings || null };
+  const ks = Object.keys(bag); if(ks.length > 40) ks.slice(0, ks.length - 40).forEach(k => { delete bag[k]; });
   return true;
 }
 function ceIncluded(uid){ const s = ceStore[uid]; return s ? Object.keys(s).map(k => s[k]).filter(x => x.include).map(x => x.evidence) : []; }
 const CE_EXPORT_NOTE = 'La evidencia externa (external_evidence), si se incluye, es información de terceros en la fecha indicada: no modifica la puntuación local, no es un veredicto y la ausencia de coincidencias no indica que algo sea seguro.';
+function ceMaskIndicator(e, anon){
+  if(!anon || !e.indicator) return e.indicator;
+  if(e.indicatorType === 'sha256') return e.indicator.slice(0, 12) + '… (hash enmascarado)';
+  if(e.indicatorType === 'ip') return e.indicator.indexOf(':') >= 0 ? e.indicator.split(':').slice(0, 2).join(':') + '::… (IP enmascarada)' : e.indicator.split('.').slice(0, 3).join('.') + '.x (IP enmascarada)';
+  return e.indicator;
+}
 function ceExportEvidence(e, anon){
-  const o = { provider:e.provider, indicatorType:e.indicatorType, indicator:(anon && e.indicatorType === 'sha256' && e.indicator) ? e.indicator.slice(0, 12) + '… (hash enmascarado)' : e.indicator, queryType:e.queryType, status:e.status, reason:e.reason, observedAt:e.observedAt, queriedAt:e.queriedAt,
+  const o = { provider:e.provider, indicatorType:e.indicatorType, indicator:ceMaskIndicator(e, anon), queryType:e.queryType, status:e.status, reason:e.reason, observedAt:e.observedAt, queriedAt:e.queriedAt,
     coverage:{ state:e.coverage.state, notes:e.coverage.notes.slice() }, limitations:e.limitations.slice(), counts:e.counts || null };
   if(anon){ o.findings = e.findings.map(f => ({ id:f.id, sev:f.sev })); o.reportUrl = null; }   // enmascarado: sin texto de terceros ni enlaces a informes ajenos
   else { o.findings = e.findings.map(f => ({ id:f.id, sev:f.sev, title:f.title })); o.reportUrl = e.reportUrl; }
@@ -8197,7 +8424,7 @@ function ceAttachEvidence(uid, report, anon){
 
 /* ---------------------------- Componente «Comprobaciones complementarias» ---------------------------- */
 function renderComplementaryChecks(host, uid){
-  const rows = CE_ORDER.filter(id => CE_ADAPTERS[id].scope !== 'file').map(id => { const a = CE_ADAPTERS[id];
+  const rows = CE_ORDER.filter(id => CE_ADAPTERS[id].scope === 'domain').map(id => { const a = CE_ADAPTERS[id];
     return `<div class="ce-row"><div><b>${escapeHtml(a.label)}</b><div class="hint">${escapeHtml(a.providerName)} · Se envía: ${escapeHtml(a.minimalData)}</div></div><button type="button" class="btn ghost ce-run-btn" data-ce="${id}">Consultar</button></div>`; }).join('');
   return `<div class="result-block" data-ce-uid="${escapeHtml(uid)}" data-ce-host="${encodeURIComponent(host)}">
     <h3>Comprobaciones complementarias</h3>
@@ -8208,9 +8435,38 @@ function renderComplementaryChecks(host, uid){
     <div class="ce-out mt" aria-live="polite"></div>
   </div>`;
 }
+/* v219 — Bloque «Comprobaciones de red» para UNA IP pública (módulo IP, conexiones de red y las IP a las que resuelve un dominio).
+   Cada IP es un dato distinto: pide su propio permiso por operación. Un resultado ya obtenido para la misma IP en este análisis se
+   reutiliza (sin volver a enviar nada) durante 10 minutos; no se mezcla entre análisis distintos. */
+const NI_REUSE_MS = 10 * 60 * 1000;
+function renderNetworkChecks(ip, uid, opts){
+  opts = opts || {};
+  if(!uid || !niIpEligibility(ip, { v6:true }).ok) return '';
+  const ids = CE_ORDER.filter(id => CE_ADAPTERS[id].scope === 'ip' && CE_ADAPTERS[id].eligibility(ip).ok);
+  if(!ids.length) return '';
+  const rows = ids.map(id => { const a = CE_ADAPTERS[id];
+    return `<div class="ce-row"><div><b>${escapeHtml(a.label)}</b><div class="hint">${escapeHtml(a.providerName)} · Se envía: ${escapeHtml(a.minimalData)}</div></div><button type="button" class="btn ghost ce-run-btn" data-ce="${id}">Consultar</button></div>`; }).join('');
+  const hasRec = CE_RECOMMENDED_IP.some(id => ids.indexOf(id) >= 0);
+  const recBtn = hasRec ? '<div class="row mt"><button type="button" class="btn ghost ce-run-btn" data-ce="recommended-ip">Comprobar actividad de escaneo y red de esta IP</button></div>' : '';
+  return `<div class="result-block${opts.compact ? ' only-avanzado' : ''}" data-ce-uid="${escapeHtml(uid)}" data-ce-host="${encodeURIComponent(ip)}">
+    <h3>${opts.compact ? 'Comprobaciones de red de ' + escapeHtml(ip) : 'Comprobaciones de red (opcional)'}</h3>
+    <p class="hint">Vigía no consulta nada por su cuenta. Cada comprobación pide tu permiso, muestra qué se envía (solo esta IP) y devuelve datos históricos de un tercero: describen actividad o enrutamiento de la IP, no demuestran que algo esté comprometido, y que no haya resultados no significa que sea segura. No cambian la puntuación.</p>
+    <div class="only-basico">${recBtn}</div>
+    <div class="only-avanzado">${rows}${recBtn}</div>
+    <div class="ce-out mt" aria-live="polite"></div>
+  </div>`;
+}
 function ceFmtDate(iso){ return iso ? iso.slice(0, 16).replace('T', ' ') + ' UTC' : null; }
 function ceSimpleText(e){
   const p = e.provider;
+  if(e.indicatorType === 'ip'){   // v219: IP
+    switch(e.status){
+      case 'found': return p + ': tiene datos sobre esta IP (consultado el ' + ceFmtDate(e.queriedAt) + '). Describen actividad o enrutamiento de la IP, no demuestran que esté comprometida: el detalle está en el modo Técnico.';
+      case 'not_found': return p + ': no tiene datos de esta IP. Eso no significa que sea segura: solo que ese servicio no la ha visto.';
+      case 'denied': case 'not_applicable': case 'not_queried': return p + ': no se ha consultado. ' + ceReasonText(e.reason);
+      default: return p + ': no se pudo comprobar ahora. ' + ceReasonText(e.reason) + ' No es una señal sobre la IP.';
+    }
+  }
   if(e.indicatorType === 'sha256'){   // v218: archivos
     switch(e.status){
       case 'found': return p + ': este archivo figura en su base de archivos conocidos (consultado el ' + ceFmtDate(e.queriedAt) + '). «Conocido» no significa seguro ni peligroso: el detalle está en el modo Técnico.';
@@ -8227,22 +8483,23 @@ function ceSimpleText(e){
   }
 }
 function ceRenderResult(res, uid){
-  const e = res.evidence, ad = res.ad;
+  const e = res.evidence, ad = res.ad, key = res.key || ad.id;
   const row = (k, v) => `<div class="assess-row"><span>${escapeHtml(k)}</span><span>${v}</span></div>`;
   const rows = [row('Fuente', escapeHtml(e.provider) + ' (tercero, ajeno a Vigía)'), row('Comprobación', escapeHtml(ad.purpose)),
     row('Estado', '<b>' + escapeHtml(CE_STATUS_TEXT[e.status]) + '</b>'), row('Consultado por Vigía', escapeHtml(ceFmtDate(e.queriedAt))),
     row('Observado por el servicio', e.observedAt ? escapeHtml(ceFmtDate(e.observedAt)) : 'no indicado / no aplica'), row('Cobertura', escapeHtml(CE_COVERAGE_TEXT[e.coverage.state])),
     row('Dato enviado', escapeHtml(ad.minimalData))];
   if(ad.scope === 'file' && e.indicator) rows.splice(1, 0, row('Hash consultado', '<code style="word-break:break-all;">' + escapeHtml(e.indicator) + '</code>'));   // v218
+  if(ad.scope === 'ip' && e.indicator) rows.splice(1, 0, row('IP consultada', '<code>' + escapeHtml(e.indicator) + '</code>'));   // v219
   if(e.reportUrl){ const dest = ad.reportDest || (EXTERNAL_NAV[ad.id] ? ad.id : 'info'); rows.push(row(ad.reportLabel || 'Informe original', privNavLink(dest, e.reportUrl, 'abrir ↗'))); }
   if(ad.attribution) rows.push(row('Fuente y licencia', privNavLink('info', ad.attribution.url, ad.attribution.label)));   // v218: CC-BY exige citar la página del servicio
   const lim = e.coverage.notes.concat(e.limitations).filter(Boolean);
   const limHtml = `<div class="assess-lim"><b>Límites</b>: <span>${escapeHtml(ceReasonText(e.reason))}</span><ul>${lim.map(t => '<li>' + escapeHtml(t) + '</li>').join('')}</ul></div>`;
   const canInclude = ['found', 'not_found', 'inconclusive'].indexOf(e.status) >= 0;
-  const incl = canInclude ? `<label class="hint only-avanzado" style="display:flex;gap:8px;align-items:center;margin-top:8px;"><input type="checkbox" class="ce-include" data-ce-id="${ad.id}" data-ce-uid="${escapeHtml(uid)}"> Incluir esta evidencia en los informes JSON/PDF de este análisis (no se guarda en el historial)</label>` : '';
-  return `<div class="ce-box" data-ce-box="${ad.id}"><p class="only-basico hint">${escapeHtml(ceSimpleText(e))}</p>
+  const incl = canInclude ? `<label class="hint only-avanzado" style="display:flex;gap:8px;align-items:center;margin-top:8px;"><input type="checkbox" class="ce-include" data-ce-id="${escapeHtml(key)}" data-ce-uid="${escapeHtml(uid)}"> Incluir esta evidencia en los informes JSON/PDF de este análisis (no se guarda en el historial)</label>` : '';
+  return `<div class="ce-box" data-ce-box="${escapeHtml(key)}"><p class="only-basico hint">${escapeHtml(ceSimpleText(e))}</p>${res.reused ? '<p class="hint">Resultado ya obtenido en este análisis (consultado el ' + escapeHtml(ceFmtDate(e.queriedAt)) + '): no se ha enviado nada de nuevo.</p>' : ''}
     <div class="assess-panel only-avanzado"><h3>${escapeHtml(ad.label)}</h3>${rows.join('')}${limHtml}${incl}</div>
-    <div class="only-avanzado">${ad.scope === 'file' ? '<div class="factors-list">' + res.findings.map(renderFinding).join('') + '</div>' : renderFindings(res.findings, 'url')}</div></div>`;
+    <div class="only-avanzado">${(ad.scope === 'file' || ad.scope === 'ip') ? '<div class="factors-list">' + res.findings.map(renderFinding).join('') + '</div>' : renderFindings(res.findings, 'url')}</div></div>`;
 }
 document.addEventListener('click', async e => {
   const btn = e.target.closest && e.target.closest('.ce-run-btn'); if(!btn) return;
@@ -8250,31 +8507,41 @@ document.addEventListener('click', async e => {
   const uid = wrap.dataset.ceUid, out = wrap.querySelector('.ce-out');
   const host = wrap.dataset.ceHost != null ? decodeURIComponent(wrap.dataset.ceHost) : (fiStore[uid] || '');   // v218: en un archivo el indicador es su hash (solo en memoria)
   if(!host){ if(out) out.innerHTML = '<p class="hint">Ya no hay datos de este análisis en memoria (se borraron o se limpió la sesión): analiza el archivo de nuevo para consultar.</p>'; return; }
-  const ids = btn.dataset.ce === 'recommended' ? CE_RECOMMENDED.slice() : [btn.dataset.ce];
+  const ids = btn.dataset.ce === 'recommended' ? CE_RECOMMENDED.slice() : (btn.dataset.ce === 'recommended-ip' ? CE_RECOMMENDED_IP.slice() : [btn.dataset.ce]);
   if(!ids.every(id => CE_ADAPTERS[id])) return;
+  const isIp = ids.every(id => CE_ADAPTERS[id].scope === 'ip');   // v219
+  const keyOf = id => CE_ADAPTERS[id].scope === 'ip' ? id + '@' + host : id;   // varias IP en un mismo informe: una evidencia por IP
+  const reusable = id => { if(CE_ADAPTERS[id].scope !== 'ip') return null; const s = ceStore[uid] && ceStore[uid][keyOf(id)];
+    return (s && s.findings && ['found', 'not_found', 'inconclusive'].indexOf(s.evidence.status) >= 0 && Date.now() - Date.parse(s.evidence.queriedAt) < NI_REUSE_MS) ? s : null; };
   const original = btn.innerHTML; btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> comprobando…';
-  const op = privOpBegin(ids.every(id => CE_ADAPTERS[id].scope === 'file') ? 'Archivo conocido (hash)' : 'Comprobaciones complementarias · ' + host);
+  const op = privOpBegin(ids.every(id => CE_ADAPTERS[id].scope === 'file') ? 'Archivo conocido (hash)' : (isIp ? 'Comprobaciones de red · ' + host : 'Comprobaciones complementarias · ' + host));
   try{
+    const reused = {}; ids.forEach(id => { const s = reusable(id); if(s) reused[id] = s; });
+    const toRun = ids.filter(id => !reused[id]);
     let consented = false, denial = null;
-    const eligible = ids.filter(id => CE_ADAPTERS[id].eligibility(host).ok && !CE_ADAPTERS[id].ownConsent);
+    const eligible = toRun.filter(id => CE_ADAPTERS[id].eligibility(host).ok && !CE_ADAPTERS[id].ownConsent);
     if(eligible.length > 1){   // una sola autorización para las peticiones previstas de ESTA operación
-      try{ await requestExternalConsent([...new Set(eligible.map(id => CE_ADAPTERS[id].providerId))], { op, preview: 'Dominio «' + host + '»: ' + eligible.map(id => CE_ADAPTERS[id].label).join(' + '), warnings: [CE_WARN_PUBLIC_SCANS] }); consented = true; }
+      const warns = isIp ? [...new Set(eligible.flatMap(id => CE_ADAPTERS[id].warnings({ target: host })))] : [CE_WARN_PUBLIC_SCANS];
+      try{ await requestExternalConsent([...new Set(eligible.map(id => CE_ADAPTERS[id].providerId))], { op, preview: (isIp ? 'IP «' : 'Dominio «') + host + '»: ' + eligible.map(id => CE_ADAPTERS[id].label).join(' + '), warnings: warns }); consented = true; }
       catch(err){ denial = err; }
     }
     const results = await Promise.all(ids.map(async id => {
+      if(reused[id]) return { ad: CE_ADAPTERS[id], evidence: reused[id].evidence, findings: reused[id].findings, reused:true, key: keyOf(id) };
+      let r;
       if(denial && eligible.indexOf(id) >= 0){
         const ad = CE_ADAPTERS[id], k = ceClassifyError(denial, ad);
-        return { ad, findings:[ceStatusFinding(ad, k)], evidence: ceMakeEvidence(ad, { queriedAt:new Date().toISOString(), indicator:host, status:k.status, reason:k.reason, coverage:'none', limitations:[ceReasonText(k.reason)] }) };
-      }
-      return ceRunCheck(id, host, { op, consented: consented && eligible.indexOf(id) >= 0 });
+        r = { ad, findings:[ceStatusFinding(ad, k)], evidence: ceMakeEvidence(ad, { queriedAt:new Date().toISOString(), indicator:host, status:k.status, reason:k.reason, coverage:'none', limitations:[ceReasonText(k.reason)] }) };
+      }else r = await ceRunCheck(id, host, { op, consented: consented && eligible.indexOf(id) >= 0 });
+      if(r) r.key = keyOf(id);
+      return r;
     }));
     if(!document.contains(wrap) || privSessionBlocked()) return;
     results.forEach(r => {
       if(r.dropped) return;
-      let box = [...out.children].find(c => c.dataset && c.dataset.ceBox === r.ad.id);
+      let box = [...out.children].find(c => c.dataset && c.dataset.ceBox === r.key);
       const holder = document.createElement('div'); holder.innerHTML = ceRenderResult(r, uid); const fresh = holder.firstElementChild;
       if(box) box.replaceWith(fresh); else out.appendChild(fresh);
-      ceRemember(uid, r.evidence);
+      if(!r.reused) ceRemember(uid, r.evidence, r.key, r.findings);
     });
   }finally{
     privOpEnd(op); btn.disabled = false; btn.innerHTML = original;
@@ -8288,7 +8555,8 @@ document.addEventListener('change', e => {
 /* Superficie mínima para pruebas y documentación. No expone datos de ningún análisis. */
 window.VigiaEvidence = Object.freeze({ statuses: CE_STATUSES, adapters: () => CE_ORDER.slice(), adapter: id => CE_ADAPTERS[id] || null, classifyError: ceClassifyError,
   makeEvidence: ceMakeEvidence, validate: ceValidateEvidence, run: ceRunCheck, attach: ceAttachEvidence, exportEvidence: ceExportEvidence, recommended: CE_RECOMMENDED,
-  fileIntelligence: Object.freeze({ normalizeHash: fiNormalizeHash, parseCirclRecord: fiParseCirclRecord, emptyHash: FI_EMPTY_SHA256 }) });
+  fileIntelligence: Object.freeze({ normalizeHash: fiNormalizeHash, parseCirclRecord: fiParseCirclRecord, emptyHash: FI_EMPTY_SHA256 }),
+  networkIntelligence: Object.freeze({ ipEligibility: niIpEligibility, parseGreyNoise: niParseGreyNoise, parseInternetDb: niParseInternetDb, parseRipeStat: niParseRipeStat, parseScanMalwareIp: niParseScanMalwareIp, recommendedIp: CE_RECOMMENDED_IP }) });
 
 /* v206 fase 5 — Análisis DNS avanzado: primero un panel de CONSENTIMIENTO que enumera qué se consultará; solo se ejecuta al confirmar. */
 document.addEventListener('click', async (e)=>{
@@ -8311,7 +8579,7 @@ document.addEventListener('click', async (e)=>{
   const _op = privOpBegin('DNS y RDAP · ' + domain);
   btn.innerHTML = '<span class="spinner"></span> consultando DNS y RDAP…';
   const findings = [];
-  let nxdomain = false, notRegistered = false, privacyStop = false;
+  let nxdomain = false, notRegistered = false, privacyStop = false, relatedIps = [];
   try{
     await requestExternalConsent(['cloudflare_doh', 'rdap', 'ipapi'], { preview: 'Dominio «' + domain + '»: registros DNS (Cloudflare), WHOIS/RDAP y, si resuelve, organización de su primera IP (ipapi.co)' }); // v209: un solo diálogo
     // Auditoría del experto (URL, punto E): "perfil DNS" más rico — antes solo A/NS/TXT. Se añaden
@@ -8337,6 +8605,7 @@ document.addEventListener('click', async (e)=>{
     // un simple fallo de red — con Status sí queda claro cuál de los tres es.
     nxdomain = (aRes && aRes.Status === 3) || (nsRes && nsRes.Status === 3);
     const aAnswers = aRes ? (aRes.Answer||[]).filter(a=>a.type===1).map(a=>a.data) : [];
+    relatedIps = aAnswers.filter(ip => isValidIPv4(ip)).slice(0, 3);   // v219: IP relacionadas; cada una se comprueba por separado y con su propio permiso
     const nsAnswers = nsRes ? (nsRes.Answer||[]).filter(a=>a.type===2).map(a=>a.data) : [];
     const txtAnswers = txtRes ? (txtRes.Answer||[]).filter(a=>a.type===16).map(a=>a.data.replace(/^"|"$/g,'')) : [];
     const aaaaAnswers = aaaaRes ? (aaaaRes.Answer||[]).filter(a=>a.type===28).map(a=>a.data) : [];
@@ -8453,7 +8722,8 @@ document.addEventListener('click', async (e)=>{
       findings.push({sev:'low', dim:'authenticity', id:'dns.rdap_unavailable', confidence:1, evidence:{errorMessage:err.message||null}, title:'Consulta externa no disponible: RDAP (WHOIS)', desc:isPrivacyBlockError(err) ? (privBlockLead(err) + err.message + '). Esto no es una señal sobre el dominio.') : `No es una señal sobre el dominio: el registro puede no exponer RDAP públicamente, o el servicio no ha respondido aquí (${err.message||'error'}). El análisis de patrones de la URL, más arriba, no depende de esto y sigue siendo válido.`});
     }
   }
-  box.innerHTML = renderFindings(findings, 'url');
+  { const ruid = btn.dataset.reportUid;
+    box.innerHTML = renderFindings(findings, 'url') + (ruid && relatedIps.length ? '<p class="hint mt"><b>IP a las que resuelve este dominio.</b> Cada IP es un dato distinto: se comprueba por separado y pide su propio permiso.</p>' + relatedIps.map(ip => renderNetworkChecks(ip, ruid)).join('') : ''); }
   privOpEnd(_op);
   btn.disabled = false;
   btn.textContent = originalText;
@@ -9183,7 +9453,7 @@ function renderUrlResult(res){
     <div class="result-block only-avanzado">
       <h3>DNS, ASN y WHOIS (RDAP)</h3>
       <p class="hint">Con tu permiso, se consulta el DNS público (Cloudflare) para ver a qué IP resuelve el dominio y su organización (ASN), y el registro RDAP (el sustituto moderno de WHOIS, accesible por HTTPS) para ver cuándo se registró y quién es el registrador. <b style="color:var(--text);">También es la forma de confirmar si el dominio existe de verdad ahora mismo</b>. El análisis de arriba solo mira el patrón del texto de la URL, no si está activa. Hasta que lo consultes, Vigía no sabe a qué IP resuelve este nombre: que arriba no salga ninguna señal no descarta que apunte a una red interna o a un servicio de nube.</p>
-      <div class="row mt"><button class="btn ghost url-intel-btn" data-domain="${encodeURIComponent(res.host)}" data-target="intel-${intelUid}">Consultar DNS, ASN, WHOIS y si existe</button></div>
+      <div class="row mt"><button class="btn ghost url-intel-btn" data-domain="${encodeURIComponent(res.host)}" data-report-uid="${uid}" data-target="intel-${intelUid}">Consultar DNS, ASN, WHOIS y si existe</button></div>
       <div id="intel-${intelUid}" class="mt"></div>
       <div class="row mt"><button class="btn ghost dns-adv-btn" data-domain="${encodeURIComponent(res.host)}" data-target="dnsadv-${intelUid}">Análisis DNS avanzado (DNSSEC, CNAME, TLS)</button></div>
       <div id="dnsadv-${intelUid}" class="mt"></div>
@@ -9666,6 +9936,9 @@ function renderIpResult(res){
     {dest:'virustotal', name:'VirusTotal', href:'https://www.virustotal.com/gui/ip-address/'+encodeURIComponent(res.ip)},
     {dest:'shodan', name:'Shodan', href:'https://www.shodan.io/host/'+encodeURIComponent(res.ip)},
     {dest:'ipinfo', name:'IPinfo', href:'https://ipinfo.io/'+encodeURIComponent(res.ip)},
+    {dest:'greynoise', name:'GreyNoise Visualizer', href:'https://viz.greynoise.io/ip/'+encodeURIComponent(res.ip)},
+    {dest:'ripestat', name:'RIPEstat', href:'https://stat.ripe.net/app/launchpad/'+encodeURIComponent(res.ip)},
+    {dest:'threatfox', name:'ThreatFox', href:'https://threatfox.abuse.ch/browse.php?search=ioc%3A'+encodeURIComponent(res.ip)},
   ];
   const geoUid = uid + 'g';
   return `<div class="card">
@@ -9683,6 +9956,7 @@ function renderIpResult(res){
       <div class="row mt"><button class="btn ghost ip-rdap-btn" data-uid="${geoUid}" data-ip="${encodeURIComponent(res.ip)}">Consultar abuse contact / registrante (RDAP)</button></div>
       <div id="iprdap-${geoUid}" class="mt"></div>
     </div>` : ''}
+    ${renderNetworkChecks(res.ip, uid)}
     <div class="result-block only-avanzado">
       <h3>Verificación de reputación en fuentes externas</h3>
       <p class="hint">Vigía no mantiene una base de datos propia de IPs maliciosas. Contrasta esta IP en bases de reputación reales:</p>
@@ -16137,6 +16411,7 @@ function renderConnectionResult(r, uid, idx){
   return `<div class="finding-wrap" style="margin-bottom:6px;">
     <div class="hint" style="font-family:var(--mono);font-size:calc(12px * var(--fs-scale));margin-bottom:4px;color:var(--text);">${escapeHtml(r.host)}${meta.length?` <span style="opacity:.65;">(${meta.map(escapeHtml).join(' · ')})</span>`:''}</div>
     ${renderFindings(r.findings, 'netlog')}
+    ${(uid != null && idx != null && isValidIPv4(r.host)) ? renderNetworkChecks(r.host, uid, { compact:true }) : ''}
     ${geoBoxId ? `<div id="${geoBoxId}" class="hint" style="font-size:calc(11px * var(--fs-scale));margin-top:2px;"></div>` : ''}
   </div>`;
 }
@@ -22017,7 +22292,7 @@ async function analyzeArchiveFile(file){
    liberación de datos temporales (URLs blob:, informes, cachés de correo) y PDF con datos enmascarados. Ver el bloque «v209» al inicio de los scripts. */
 /* v213 — Technical Consolidation: componentes de terceros autohospedados (vendor/) con respaldo a CDN bajo consentimiento, extracción de cadenas
    en Web Worker para binarios grandes, exportación JSON + indicadores observados (IOC) y pruebas/documentación en tests/ y docs/. Ver el bloque «v213». */
-const VIGIA_BUILD = 'v218'; // versión de esta compilación; el nombre de caché del Service Worker (vigia-shell-v218) debe coincidir
+const VIGIA_BUILD = 'v219'; // versión de esta compilación; el nombre de caché del Service Worker (vigia-shell-v219) debe coincidir
 try{ const vEl = document.getElementById('vigia-version'); if(vEl) vEl.textContent = 'Vigía ' + VIGIA_BUILD; }catch(_){ /* sin pie */ }
 const ARTIFACT_EXT_KINDS = Object.freeze({
   png:'image', jpg:'image', jpeg:'image', gif:'image', bmp:'image', webp:'image', svg:'image',

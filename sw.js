@@ -1,4 +1,11 @@
-/* Service Worker de Vigía — v218 (File Intelligence).
+/* Service Worker de Vigía — v219 (Network Intelligence).
+
+   Cambios de v219 respecto a v218: ninguno de comportamiento en este archivo. v219 añade en el .html las comprobaciones opcionales de IP
+   pública (GreyNoise Community, RIPEstat, InternetDB, ScanMalware por IP) y accesos manuales; este worker solo sube CACHE_VERSION para que
+   HTML y caché vayan juntos. Las consultas externas siguen sin pasar por el Service Worker (van directas del navegador al proveedor, tras el permiso).
+
+   --- Notas de v218 (siguen vigentes) ---
+
 
    Cambios de v218 respecto a v217: ninguno de comportamiento en este archivo. v218 añade en el .html la comprobación opcional de
    archivos conocidos por hash (CIRCL hashlookup) y accesos manuales por hash; este worker solo sube CACHE_VERSION para que HTML y caché
@@ -29,7 +36,7 @@
    vigia-analisis-amenazas.html), manifest.json y las carpetas icons/, fonts/ y vendor/.
 
    IMPORTANTE al publicar una versión nueva del .html: sube también este archivo
-   con CACHE_VERSION incrementado (v218 -> v219 -> ...). El navegador solo
+   con CACHE_VERSION incrementado (v219 -> v220 -> ...). El navegador solo
    reinstala el Service Worker cuando sw.js cambia byte a byte; cambiar
    CACHE_VERSION es la forma de forzarlo y de que se purguen las cachés viejas.
 
@@ -47,7 +54,7 @@
      consulta, peticiones a otros orígenes, ni respuestas con Cache-Control: no-store.
    - Cada ámbito (scope) usa su propia caché; limpiar una no toca las de otras apps del
      mismo origen. */
-const CACHE_VERSION = 'vigia-shell-v218';
+const CACHE_VERSION = 'vigia-shell-v219';
 const CACHE_PREFIX  = 'vigia-shell-';
 
 const SCOPE_URL  = new URL(self.registration.scope);      // p. ej. https://host/vigia-pwa/
