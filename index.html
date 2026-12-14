@@ -4241,13 +4241,14 @@ function vigiaBuildReportJson(report, opts){
     if(typeof assessFindings === 'function'){
       const moduleType = (typeof ASSESS_MODULE_ALIAS === 'object' && ASSESS_MODULE_ALIAS[src.kind]) || src.kind;
       const x = assessFindings(findings, moduleType);
-      assessment = { status: x.status, coverage: { state: x.coverage.state, limitations: x.coverage.limitations.length }, signals: x.evidence.signals, checks_ok: x.evidence.checks_ok, dimensions: { threat: x.dims.hasThreat ? x.dims.threatScore : null, authenticity: x.dims.hasAuthenticity ? x.dims.authenticityScore : null, privacy: x.dims.hasPrivacy ? x.dims.privacyScore : null } };
+      assessment = { rules_version: x.rulesVersion, headline: x.headline, verdicts: { threat: x.verdicts.threat.applies ? { score: x.dims.threatScore, level: x.verdicts.threat.level } : null, authenticity: x.verdicts.authenticity.applies ? { score: x.dims.authenticityScore, level: x.verdicts.authenticity.level } : null, privacy: x.verdicts.privacy.applies ? { score: x.dims.privacyScore, level: x.verdicts.privacy.level } : null }, status: x.status, coverage: { state: x.coverage.state, local: x.coverage.local, external: x.coverage.external, limitations: x.coverage.limitations.length, checks: x.coverage.checks.map(c => ({ id: c.id, scope: c.scope, state: c.state })) }, signals: x.evidence.signals, checks_ok: x.evidence.checks_ok, dimensions: { threat: x.dims.hasThreat ? x.dims.threatScore : null, authenticity: x.dims.hasAuthenticity ? x.dims.authenticityScore : null, privacy: x.dims.hasPrivacy ? x.dims.privacyScore : null } };
     }
   }catch(_){ assessment = null; }
   const outFindings = findings.map((f, i) => {
-    let dim = f.dim || null;
-    if(!dim){ try{ dim = typeof classifyDimension === 'function' ? classifyDimension(String(f.title || ''), modDefault) : modDefault; }catch(_){ dim = modDefault; } }
-    const o = { id: f.id || null, sev: f.sev || null, dim: dim || null, confidence: typeof f.confidence === 'number' ? f.confidence : null,
+    // v222: la dimensión sale del dim explícito o del ID del hallazgo (registro de reglas), no del texto traducido del título.
+    let dim = null, dimSource = null;
+    try{ const r = resolveFindingDimension(f, modDefault); dim = r.dim; dimSource = r.source; }catch(_){ dim = f.dim || modDefault; dimSource = 'unknown'; }
+    const o = { id: f.id || null, sev: f.sev || null, dim: dim || null, dim_source: dimSource, confidence: typeof f.confidence === 'number' ? f.confidence : null,
       title: a ? a.findings[i].title : String(f.title || ''), description: a ? a.findings[i].desc : String(f.desc || '') };
     if(!anon && f.evidence) o.evidence = vigiaJsonSafe(f.evidence);
     return o;
@@ -4255,7 +4256,7 @@ function vigiaBuildReportJson(report, opts){
   const iocs = vigiaExtractIocs(src, { anonymize: anon });
   const out = {
     schema: VIGIA_JSON_SCHEMA,
-    generator: { app: 'Vigía', build: (typeof VIGIA_BUILD === 'string' ? VIGIA_BUILD : null) },
+    generator: { app: 'Vigía', build: (typeof VIGIA_BUILD === 'string' ? VIGIA_BUILD : null), rules: (typeof RISK_RULES_VERSION === 'string' ? RISK_RULES_VERSION : null) },
     exported_at: new Date().toISOString(),
     anonymized: anon,
     report: { kind: src.kind || null, title: a ? a.title : (src.title || null), subject: a ? a.subject : (src.subject != null ? (/^https?:\/\//i.test(String(src.subject)) ? vigiaMaskUrlSafe(String(src.subject)) : String(src.subject)) : null),
@@ -4272,7 +4273,7 @@ function vigiaBuildBatchJson(reports, opts){
   const items = reports.map(r => vigiaBuildReportJson(r, opts));
   const seen = new Map();
   items.forEach(it => it.iocs.forEach(i => { const k = i.type + '\u0000' + i.value; if(!seen.has(k)) seen.set(k, i); }));
-  return { schema: VIGIA_JSON_BATCH_SCHEMA, generator: { app: 'Vigía', build: (typeof VIGIA_BUILD === 'string' ? VIGIA_BUILD : null) }, exported_at: new Date().toISOString(),
+  return { schema: VIGIA_JSON_BATCH_SCHEMA, generator: { app: 'Vigía', build: (typeof VIGIA_BUILD === 'string' ? VIGIA_BUILD : null), rules: (typeof RISK_RULES_VERSION === 'string' ? RISK_RULES_VERSION : null) }, exported_at: new Date().toISOString(),
     anonymized: !!(opts && opts.anonymize), reports: items.map(it => { const c = Object.assign({}, it); delete c.limitations; delete c.generator; delete c.exported_at; return c; }),
     iocs: Array.from(seen.values()), limitations: VIGIA_JSON_LIMITATIONS.slice().concat(items.some(it => it.external_evidence) ? [CE_EXPORT_NOTE] : []) };
 }
@@ -4526,30 +4527,160 @@ function computePrivacyScore(findings){
   return Math.min(100, Math.round(score));
 }
 
-// Reparte los hallazgos de un análisis en las 3 dimensiones y calcula su puntuación. Autenticidad
-// reutiliza computeScore (sus 'high' sí son graves de verdad: certificado de depuración, DKIM
-// inválido...). Cada dimensión solo "aplica" (se muestra) si el análisis tiene al menos un
-// hallazgo clasificado ahí — aunque sea 'ok' — para no mostrar "0/100" en algo que ni se comprueba.
+/* ======================================================================================
+   v222 — Risk & Coverage Engine II (VIGIA_ROADMAP_v214.md)
+   1) Registro de reglas versionado: la dimensión de cada hallazgo sale de su dim explícito o de su ID (exacto o espacio de
+      nombres), NO del texto traducido del título. classifyDimension() por título queda solo como reserva para hallazgos sin ID.
+   2) Veredictos separados: Amenaza, Autenticidad y Privacidad se valoran por separado. El titular (anillo) = Amenaza +
+      Autenticidad; la Privacidad nunca suma al titular de «peligro» (permisos y rastreadores no son malware). Excepción
+      deliberada: los módulos de red (IP/WebRTC), cuya finalidad ES la exposición de privacidad, conservan su cálculo.
+   3) Registro de comprobaciones por módulo con seis estados y cobertura local separada de la externa.
+   Las puntuaciones ordenan señales; no son probabilidades.
+   ====================================================================================== */
+const RISK_RULES_VERSION = '2026.12.14-v222';
+// Dimensión por defecto de cada espacio de nombres de ID (prefijo antes del primer punto). Es la dimensión que ya tenían estos
+// hallazgos por el valor por defecto de su módulo; ahora depende del ID y no del módulo ni del texto.
+const RULE_DIM_BY_NAMESPACE = Object.freeze({
+  ip:'privacy', webrtc:'privacy',
+  url:'threat', dns:'threat', ct:'threat', reputation:'threat', external:'threat', email:'threat', apk:'threat', ipa:'threat',
+  manifest:'threat', dex:'threat', netconn:'threat', sms:'threat', phone:'threat', file:'threat', script:'threat', ooxml:'threat',
+  image:'threat', qr:'threat', correlation:'threat', action_chain:'threat', unicode:'threat', ocr:'threat'
+});
+// Excepciones por ID exacto (antes se decidían por el texto del título).
+const RULE_DIM_BY_ID = Object.freeze({
+  'netconn.known_tracker':'privacy', 'qr.vcard_contact':'privacy', 'ipa.plist_partial':'authenticity', 'file.pe_no_signature':'authenticity'
+});
+// Devuelve la dimensión de un hallazgo y de dónde sale: explicit | registry_id | registry_namespace | legacy_title | module_default.
+function resolveFindingDimension(f, moduleDefault){
+  if(f && f.dim !== undefined) return { dim: f.dim || 'threat', source: 'explicit' };
+  const id = f && typeof f.id === 'string' ? f.id : '';
+  if(id){
+    if(Object.prototype.hasOwnProperty.call(RULE_DIM_BY_ID, id)) return { dim: RULE_DIM_BY_ID[id], source: 'registry_id' };
+    const ns = id.split('.')[0];
+    if(Object.prototype.hasOwnProperty.call(RULE_DIM_BY_NAMESPACE, ns)) return { dim: RULE_DIM_BY_NAMESPACE[ns], source: 'registry_namespace' };
+  }
+  if(f && f.title){
+    const d = classifyDimension(f.title, moduleDefault);
+    return { dim: d || 'threat', source: d === moduleDefault ? 'module_default' : 'legacy_title' };
+  }
+  return { dim: moduleDefault || 'threat', source: 'module_default' };
+}
+// Módulos cuyo titular SÍ incluye la privacidad (su propósito es la exposición de red).
+const HEADLINE_INCLUDES_PRIVACY = new Set(['ip']);
+// Reparte los hallazgos de un análisis en las 3 dimensiones y calcula su puntuación. Cada dimensión solo «aplica» (se muestra)
+// si el análisis tiene al menos un hallazgo clasificado ahí — aunque sea 'ok'.
 function computeDimensionScores(findings, moduleType){
   const moduleDefault = DIM_MODULE_DEFAULT[moduleType] || 'threat';
   const buckets = { threat:[], authenticity:[], privacy:[] };
+  const sources = { explicit:0, registry_id:0, registry_namespace:0, legacy_title:0, module_default:0 };
+  const fallbackIds = [];
   findings.forEach(f=>{
-    // Fase 1 de la migración pedida por el experto (punto 15): los hallazgos que ya declaran
-    // f.dim explícitamente (ver los 63 sitios marcados con dim:'...' junto al title) usan ese
-    // valor directamente, sin tocar el título — así cambiar el texto ya no puede romper la
-    // clasificación. Los que aún no lo tienen (~174 hallazgos que dependen solo del valor por
-    // defecto del módulo, no de ningún patrón de texto) siguen cayendo en classifyDimension()
-    // como red de compatibilidad, que ahora solo debería activarse en sitios sin dim explícito.
-    const dim = (f.dim !== undefined ? f.dim : classifyDimension(f.title, moduleDefault)) || 'threat';
-    buckets[dim].push(f);
+    const r = resolveFindingDimension(f, moduleDefault);
+    sources[r.source]++;
+    if(r.source === 'legacy_title' || r.source === 'module_default') fallbackIds.push((f && f.id) || null);
+    (buckets[r.dim] || buckets.threat).push(f);
   });
+  const headlineList = buckets.threat.concat(buckets.authenticity, HEADLINE_INCLUDES_PRIVACY.has(moduleType) ? buckets.privacy : []);
   return {
     threatScore: computeScore(buckets.threat),
     authenticityScore: computeScore(buckets.authenticity),
     privacyScore: computePrivacyScore(buckets.privacy),
+    headlineScore: computeScore(headlineList),
     hasThreat: buckets.threat.length > 0,
     hasAuthenticity: buckets.authenticity.length > 0,
     hasPrivacy: buckets.privacy.length > 0,
+    classification: { rulesVersion: RISK_RULES_VERSION, sources, fallbackIds }
+  };
+}
+function computeHeadlineScore(findings, moduleType){
+  const list = Array.isArray(findings) ? findings.filter(Boolean) : [];
+  return computeDimensionScores(list, ASSESS_MODULE_ALIAS[moduleType] || moduleType).headlineScore;
+}
+const DIMENSION_LEVELS = Object.freeze({
+  threat:       ['Sin señales de amenaza', 'Señales leves', 'Conviene revisarlo', 'Señales de peligro'],
+  authenticity: ['Sin señales de identidad dudosa', 'Dudas leves sobre la identidad', 'La identidad conviene verificarla', 'La identidad no cuadra'],
+  privacy:      ['Sin exposición destacada', 'Exposición limitada', 'Exposición notable', 'Exposición alta']
+});
+function dimensionLevel(score){ return score <= 0 ? 0 : (score < 15 ? 1 : (score < 35 ? 2 : 3)); }
+function dimensionVerdict(dim, score, applies){
+  if(!applies) return { dim, applies:false, score:0, level:null, label:'No aplica a este análisis' };
+  const lv = dimensionLevel(score);
+  return { dim, applies:true, score, level:['none','low','medium','high'][lv], label:DIMENSION_LEVELS[dim][lv] };
+}
+
+/* ---- Registro de comprobaciones por módulo (v222) ----
+   Seis estados: completada, parcial, no solicitada, no aplicable, fallida, no soportada.
+   · baseline = comprobación local que el módulo ejecuta siempre al analizar (declarada en este catálogo, no deducida de que no haya hallazgos).
+   · optin    = comprobación que requiere permiso/red: sin evidencia → «no solicitada» (nunca «completada»).
+   · «parcial/fallida/no soportada» solo salen de hallazgos de limitación reales con su estado. Una comprobación con hallazgos
+     no limitantes cuenta como completada.
+   La cobertura LOCAL (lo que Vigía mira en el dispositivo) y la EXTERNA (consultas opcionales a terceros) se informan por separado. */
+const COVERAGE_STATES = Object.freeze(['completed','partial','not_requested','not_applicable','failed','unsupported']);
+const COVERAGE_STATE_LABEL = Object.freeze({ completed:'Completada', partial:'Parcial', not_requested:'No solicitada', not_applicable:'No aplicable', failed:'Fallida', unsupported:'No soportada' });
+const COVERAGE_CATALOG = Object.freeze({
+  url: [
+    { id:'url.local', label:'Estructura, dominio y marca de la URL', scope:'local', mode:'baseline', ids:/^(?:url|unicode|action_chain|correlation)\./ },
+    { id:'url.dns', label:'Resolución DNS', scope:'external', mode:'optin', ids:/^dns\.(?!tls_)/ },
+    { id:'url.tls', label:'Certificado TLS y transparencia (CT)', scope:'external', mode:'optin', ids:/^(?:dns\.tls_|ct\.)/ },
+    { id:'url.rdap', label:'RDAP / WHOIS', scope:'external', mode:'optin', ids:/^ip\.rdap_/ },
+    { id:'url.reputation', label:'Reputación de terceros', scope:'external', mode:'optin', ids:/^(?:reputation|external)\./ }
+  ],
+  ip: [
+    { id:'ip.local', label:'Formato y tipo de dirección', scope:'local', mode:'baseline', ids:/^ip\.(?!rdap_)/ },
+    { id:'ip.webrtc', label:'Candidatos WebRTC del navegador', scope:'local', mode:'baseline', ids:/^webrtc\./, appliesRe:/^webrtc\./ },
+    { id:'ip.rdap', label:'RDAP / WHOIS', scope:'external', mode:'optin', ids:/^ip\.rdap_/ },
+    { id:'ip.reputation', label:'Reputación de terceros', scope:'external', mode:'optin', ids:/^(?:reputation|external)\./ }
+  ],
+  email: [
+    { id:'email.local', label:'Cabeceras, remitente y texto del correo', scope:'local', mode:'baseline', ids:/^(?:email\.(?!(?:spf|dkim|dmarc))|unicode\.|ocr\.|correlation\.)/ },
+    { id:'email.links', label:'Enlaces y adjuntos', scope:'local', mode:'baseline', ids:/^(?:url|file|script|ooxml)\./, appliesRe:/^(?:url|file|script|ooxml)\./ },
+    { id:'email.auth', label:'SPF / DKIM / DMARC (consulta DNS)', scope:'external', mode:'optin', ids:/^email\.(?:spf|dkim|dmarc)/ },
+    { id:'email.reputation', label:'Reputación de terceros', scope:'external', mode:'optin', ids:/^(?:reputation|external|dns)\./ }
+  ],
+  app: [
+    { id:'app.local', label:'Manifiesto, permisos, firma y código', scope:'local', mode:'baseline', ids:/^(?:apk|ipa|manifest|dex|netconn|file|app)\./ },
+    { id:'app.reputation', label:'Reputación y tienda (consulta opcional)', scope:'external', mode:'optin', ids:/^(?:reputation|external|dns|ip)\./ }
+  ],
+  sms: [
+    { id:'sms.local', label:'Texto, remitente, enlaces y números', scope:'local', mode:'baseline', ids:/^(?:sms|phone|url|unicode|action_chain)\./ },
+    { id:'sms.reputation', label:'Reputación de dominios (consulta opcional)', scope:'external', mode:'optin', ids:/^(?:reputation|external|dns)\./ }
+  ],
+  telefono: [
+    { id:'tel.local', label:'Formato, prefijo y numeración', scope:'local', mode:'baseline', ids:/^(?:phone|sms)\./ },
+    { id:'tel.reputation', label:'Reportes comunitarios (consulta manual)', scope:'external', mode:'optin', ids:/^(?:reputation|external)\./ }
+  ],
+  documento: [
+    { id:'file.local', label:'Estructura y contenido del archivo', scope:'local', mode:'baseline', ids:/^(?:file|script|ooxml|image|qr|url|unicode|ocr|action_chain|correlation)\./ },
+    { id:'file.hash', label:'Archivo conocido por hash (consulta opcional)', scope:'external', mode:'optin', ids:/^(?:reputation|external)\./ }
+  ]
+});
+const COVERAGE_GENERIC = [{ id:'generic.local', label:'Análisis local', scope:'local', mode:'baseline', ids:/./ }];
+function buildCoverageRegistry(list, moduleKey){
+  const cat = COVERAGE_CATALOG[moduleKey] || COVERAGE_GENERIC;
+  const claimed = new Set();
+  const checks = cat.map(c=>{
+    const matched = list.filter(f => f && typeof f.id === 'string' && c.ids.test(f.id));
+    matched.forEach(f => claimed.add(f));
+    const lims = matched.filter(isLimitationFinding);
+    let state, basis, note = null;
+    if(c.appliesRe && !list.some(f => f && typeof f.id === 'string' && c.appliesRe.test(f.id))){ state = 'not_applicable'; basis = 'sin elementos de este tipo'; }
+    else if(lims.length){
+      const sts = lims.map(f => f.evidence && f.evidence.state);
+      state = sts.indexOf('error') >= 0 ? 'failed' : (sts.every(x => x === 'unsupported') ? 'unsupported' : 'partial');
+      basis = 'limitación declarada'; note = lims[0].title || null;
+    } else if(matched.length){ state = 'completed'; basis = 'con resultados'; }
+    else if(c.mode === 'optin'){ state = 'not_requested'; basis = 'opcional, no consultada'; }
+    else { state = 'completed'; basis = 'declarada por el módulo'; }
+    return { id:c.id, label:c.label, scope:c.scope, mode:c.mode, state, basis, findings:matched.length, note };
+  });
+  const orphan = list.filter(f => isLimitationFinding(f) && !claimed.has(f));
+  if(orphan.length) checks.push({ id:'other_limitations', label:'Otras comprobaciones', scope:'local', mode:'baseline', state:'partial', basis:'limitación declarada', findings:orphan.length, note:orphan[0].title || null });
+  const worst = (arr) => arr.some(c => c.state === 'failed' || c.state === 'unsupported' || c.state === 'partial');
+  const local = checks.filter(c => c.scope === 'local'), ext = checks.filter(c => c.scope === 'external');
+  return {
+    checks,
+    local: !list.length ? 'unavailable' : (worst(local) ? 'partial' : 'complete'),
+    external: worst(ext) ? 'partial' : (ext.some(c => c.state === 'completed') ? 'complete' : 'not_requested')
   };
 }
 
@@ -4557,24 +4688,37 @@ function computeDimensionScores(findings, moduleType){
 const ASSESS_MODULE_ALIAS = { apps:'app', 'email-remitente':'email', netlog:'app', webrtc:'ip', archivos:'documento' };
 function assessFindings(findings, moduleType){
   const list = Array.isArray(findings) ? findings.filter(Boolean) : [];
+  const moduleKey = ASSESS_MODULE_ALIAS[moduleType] || moduleType;
   const limitations = list.filter(isLimitationFinding);
   const signals = list.filter(f => f.sev !== 'ok' && !isLimitationFinding(f));
-  const dims = computeDimensionScores(list, ASSESS_MODULE_ALIAS[moduleType] || moduleType);
-  const combined = computeScore(list);
+  const dims = computeDimensionScores(list, moduleKey);
+  const combined = computeScore(list);   // suma de todas las dimensiones: solo informativa/compatibilidad; NO es el titular
+  const headline = dims.headlineScore;   // Amenaza + Autenticidad (+ Privacidad solo en módulos de red)
   const basis = { local_heuristic:0, reputation:0, external_observation:0 };
   list.forEach(f => { if(!isLimitationFinding(f)) basis[findingBasis(f)]++; });
+  const registry = buildCoverageRegistry(list, moduleKey);
+  // La cobertura global sigue la regla de v210/v221 (hay limitaciones declaradas ⇒ parcial); el registro la desglosa en comprobaciones.
   const coverageState = !list.length ? 'unavailable' : (limitations.length ? 'partial' : 'complete');
   // Indeterminado: sin señales Y sin cobertura completa (o sin ningún dato). «Sin señales» exige haber podido mirar todo.
   const status = signals.length ? 'signals' : ((!list.length || limitations.length) ? 'indeterminate' : 'no_signals');
+  const verdicts = {
+    threat: dimensionVerdict('threat', dims.threatScore, dims.hasThreat),
+    authenticity: dimensionVerdict('authenticity', dims.authenticityScore, dims.hasAuthenticity),
+    privacy: dimensionVerdict('privacy', dims.privacyScore, dims.hasPrivacy)
+  };
+  // Solo privacidad: el titular no sube, pero tampoco se declara «sin señales» (hay exposición que revisar).
+  const privacyConcern = status === 'signals' && headline === 0 && dims.privacyScore >= 15 && !HEADLINE_INCLUDES_PRIVACY.has(moduleKey);
   let driver = null;
-  if(combined > 0){
-    const t = dims.threatScore, a = dims.authenticityScore, p = dims.privacyScore;
-    driver = (t === 0 && a === 0 && p > 0) ? 'privacy' : ((t === 0 && p === 0 && a > 0) ? 'authenticity' : 'threat');
-  }
+  if(headline > 0) driver = (dims.threatScore === 0 && dims.authenticityScore > 0) ? 'authenticity' : 'threat';
+  else if(dims.privacyScore > 0) driver = 'privacy';
   return {
-    status, combined, dims, driver,
-    coverage: { state: coverageState, limitations: limitations.map(f => ({ id:f.id || null, title:f.title || '', state:(f.evidence && f.evidence.state) || null })) },
-    evidence: { signals: signals.length, checks_ok: list.filter(f => f.sev === 'ok' && !isLimitationFinding(f)).length, basis },
+    status, combined, headline, dims, driver, verdicts, privacyConcern,
+    rulesVersion: RISK_RULES_VERSION, classification: dims.classification,
+    coverage: {
+      state: coverageState, local: registry.local, external: registry.external, checks: registry.checks,
+      limitations: limitations.map(f => ({ id:f.id || null, title:f.title || '', state:(f.evidence && f.evidence.state) || null }))
+    },
+    evidence: { signals: signals.length, checks_ok: list.filter(f => f.sev === 'ok' && !isLimitationFinding(f)).length, basis }
   };
 }
 const INDETERMINATE_ACTIONS = [
@@ -4582,29 +4726,39 @@ const INDETERMINATE_ACTIONS = [
   'Compruébalo por otro medio de confianza (la web o el teléfono oficiales que ya conoces) antes de continuar.',
   'Si tienes dudas, no abras, instales ni respondas todavía.'
 ];
+const PRIVACY_ACTIONS = [
+  'Estos avisos son de permisos y privacidad: por sí solos no demuestran que sea dañino, pero no los des por buenos sin mirarlos.',
+  'Revisa qué datos pide o comparte (permisos, rastreadores, ubicación) y decide si te compensa.',
+  'Si algo no encaja con lo que se supone que hace, desactiva ese permiso o no lo uses.'
+];
 function renderAssessmentPanel(findings, moduleType){
   const list = Array.isArray(findings) ? findings.filter(Boolean) : [];
   if(!list.length) return '';
   const a = assessFindings(list, moduleType);
-  const rows = [];
-  if(a.dims.hasThreat) rows.push('Amenaza <b>' + a.dims.threatScore + '</b>/100');
-  if(a.dims.hasAuthenticity) rows.push('Autenticidad <b>' + a.dims.authenticityScore + '</b>/100');
-  if(a.dims.hasPrivacy) rows.push('Privacidad <b>' + a.dims.privacyScore + '</b>/100');
+  const rows = ['threat','authenticity','privacy'].filter(k => a.verdicts[k].applies)
+    .map(k => ({threat:'Amenaza', authenticity:'Autenticidad', privacy:'Privacidad'}[k]) + ' <b>' + a.dims[k + 'Score'] + '</b>/100 · ' + escapeHtml(a.verdicts[k].label));
   const n = a.coverage.limitations.length;
-  const cov = a.coverage.state === 'complete' ? 'Completa en lo que Vigía comprueba'
-    : (a.coverage.state === 'partial' ? ('Parcial · ' + n + ' limitación' + (n === 1 ? '' : 'es')) : 'Sin datos');
+  const covLocal = a.coverage.local === 'complete' ? 'completadas las comprobaciones locales que Vigía declara' : (a.coverage.local === 'partial' ? ('parcial · ' + n + ' limitación' + (n === 1 ? '' : 'es')) : 'sin datos');
+  const covExt = { complete:'con resultados de consultas opcionales', partial:'consultas opcionales incompletas', not_requested:'no solicitada (las consultas externas son opcionales)' }[a.coverage.external];
   const ev = Object.keys(EVIDENCE_BASIS_LABEL).map(k => EVIDENCE_BASIS_LABEL[k] + ' <b>' + a.evidence.basis[k] + '</b>').join(' · ');
   const statusTxt = a.status === 'indeterminate' ? 'No concluyente (sin señales, pero sin cobertura completa)'
     : (a.status === 'no_signals' ? 'Sin señales en lo que se ha comprobado' : (a.evidence.signals + ' señal' + (a.evidence.signals === 1 ? '' : 'es')));
   const lims = a.coverage.limitations.slice(0, 8).map(l => '<li>' + escapeHtml(l.title) + '</li>').join('');
+  const checks = a.coverage.checks.map(c => '<li><b>' + escapeHtml(COVERAGE_STATE_LABEL[c.state]) + '</b> · ' + (c.scope === 'external' ? 'externa' : 'local') + ' · '
+    + escapeHtml(c.label) + ' <span class="hint">(' + escapeHtml(c.basis) + ')</span></li>').join('');
+  const cl = a.classification, fb = cl.fallbackIds.length;
   return '<div class="assess-panel only-avanzado">'
     + '<h3>Cómo se ha valorado</h3>'
-    + '<div class="assess-row"><span>Riesgo</span><span>' + (rows.join(' · ') || 'sin señales de riesgo') + '</span></div>'
+    + '<div class="assess-row"><span>Veredictos</span><span>' + (rows.join(' · ') || 'sin señales de riesgo') + '</span></div>'
+    + '<div class="assess-row"><span>Titular</span><span>Amenaza + Autenticidad' + (HEADLINE_INCLUDES_PRIVACY.has(ASSESS_MODULE_ALIAS[moduleType] || moduleType) ? ' + Privacidad (módulo de red)' : '; la Privacidad se valora aparte y no suma al titular') + ' · <b>' + a.headline + '</b>/100</span></div>'
     + '<div class="assess-row"><span>Resultado</span><span>' + statusTxt + '</span></div>'
-    + '<div class="assess-row"><span>Cobertura</span><span>' + cov + '</span></div>'
+    + '<div class="assess-row"><span>Cobertura local</span><span>' + covLocal + '</span></div>'
+    + '<div class="assess-row"><span>Cobertura externa</span><span>' + covExt + '</span></div>'
     + '<div class="assess-row"><span>Origen de la evidencia</span><span>' + ev + '</span></div>'
+    + '<div class="assess-lim"><b>Registro de comprobaciones</b><ul>' + checks + '</ul></div>'
     + (lims ? '<div class="assess-lim"><b>Qué no se pudo comprobar</b> (no suma riesgo):<ul>' + lims + '</ul></div>' : '')
-    + '<p class="hint assess-note">Las puntuaciones ordenan señales; no son una probabilidad de que algo sea fraudulento ni de que sea seguro.</p>'
+    + '<p class="hint assess-note">Reglas v' + escapeHtml(a.rulesVersion) + ' · ' + (cl.sources.explicit + cl.sources.registry_id + cl.sources.registry_namespace) + ' de ' + list.length + ' hallazgos clasificados por regla explícita'
+    + (fb ? ' y ' + fb + ' por reserva (módulo/título)' : '') + '. Las puntuaciones ordenan señales; no son una probabilidad de que algo sea fraudulento ni de que sea seguro. Cobertura «declarada por el módulo» significa que el módulo ejecuta esa comprobación siempre, no que se haya verificado todo lo posible.</p>'
     + '</div>';
 }
 
@@ -4902,6 +5056,8 @@ function renderActionChecklist(score, moduleType, findings){
   if(_asm && _asm.status === 'indeterminate'){
     // v210: sin señales pero sin cobertura completa → nunca «no hace falta ninguna acción».
     items = INDETERMINATE_ACTIONS.map(t => ({icon:'👉', text:t}));
+  } else if(_asm && _asm.privacyConcern){
+    items = PRIVACY_ACTIONS.map((t, i) => ({icon: i === 0 ? '•' : '👉', text:t}));   // v222: solo privacidad
   } else if(overrideHit){
     // Acción concreta generada a partir de un hallazgo real (ver comentario arriba): el icono
     // va explícito en los datos, no inferido por regex — así no puede haber contradicción
@@ -5112,12 +5268,14 @@ function simpleVerdictHeadline(score){
   return {icon:'icon-check-circle', text:'No vemos señales preocupantes', color:'var(--safe)', fill:'var(--safe-fill)'};
 }
 
-function renderVerdict(score, extraDesc, moduleType, findings){
+function renderVerdict(scoreIn, extraDesc, moduleType, findings){
+  // v222: con hallazgos, el titular es Amenaza + Autenticidad (la Privacidad se valora aparte); sin ellos se usa la puntuación recibida.
+  const asm = Array.isArray(findings) ? assessFindings(findings, moduleType) : null;
+  const score = asm ? asm.headline : scoreIn;
   const {label,color,fill} = scoreLabel(score);
   const copy = VERDICT_COPY[label];
   const override = (MODULE_VERDICT_OVERRIDES[moduleType] || {})[label];
   // v210: estado indeterminado (sin señales pero sin cobertura completa) y dimensión que origina la puntuación.
-  const asm = Array.isArray(findings) ? assessFindings(findings, moduleType) : null;
   const indet = !!asm && asm.status === 'indeterminate';
   let sentence = override?.sentence || (label === 'Riesgo medio' ? verdictMediumSentence(moduleType) : copy.sentence);
   let simple = simpleVerdictHeadline(score);
@@ -5134,9 +5292,17 @@ function renderVerdict(score, extraDesc, moduleType, findings){
     actionText = INDETERMINATE_ACTIONS[0] + ' ' + INDETERMINATE_ACTIONS[1];
     scoreLabelText = 'No concluyente · cobertura ' + (noData ? 'sin datos' : 'parcial');
     labelColor = 'var(--text-dim)';
-  } else if(asm && asm.driver === 'privacy' && score < 35){
-    sentence = 'No hemos visto señales de estafa ni de software dañino; lo que aparece son aspectos de privacidad que conviene revisar.';
+  } else if(asm && asm.privacyConcern){
+    labelColor = 'var(--warn)';
+    // v222: solo hay exposición de privacidad (permisos, rastreadores…): se avisa, pero no se presenta como amenaza.
+    simple = { icon:'icon-alert-circle', text:'Conviene revisarlo', color:'var(--warn)', fill:'var(--warn-fill)' };
+    headlineText = simple.text;
+    sentence = 'Lo que aparece son permisos o aspectos de privacidad que conviene revisar. No indican por sí solos que sea dañino, pero comprueba que tienen sentido para lo que hace.';
+    actionText = PRIVACY_ACTIONS.join(' ');
+    scoreLabelText = 'Sin señales de amenaza · Privacidad ' + asm.dims.privacyScore + '/100 (' + asm.verdicts.privacy.label.toLowerCase() + ')';
   }
+  const privLine = (asm && !indet && !asm.privacyConcern && asm.verdicts.privacy.applies && asm.dims.privacyScore >= 15 && !HEADLINE_INCLUDES_PRIVACY.has(ASSESS_MODULE_ALIAS[moduleType] || moduleType))
+    ? `<div class="desc" style="margin-top:4px;font-size:calc(12.5px * var(--fs-scale));color:var(--text-dim);">Privacidad: ${escapeHtml(asm.verdicts.privacy.label.toLowerCase())}. Esto no indica por sí solo que sea dañino.</div>` : '';
   const partialNote = (asm && !indet && asm.coverage.state === 'partial')
     ? `<div class="desc" style="margin-top:4px;font-size:calc(12.5px * var(--fs-scale));color:var(--text-dim);">Parte del análisis no se pudo completar (${asm.coverage.limitations.length}); lo que no se comprobó está indicado más abajo.</div>` : '';
   const r = 27, c = 2*Math.PI*r;
@@ -5170,6 +5336,7 @@ function renderVerdict(score, extraDesc, moduleType, findings){
       </div>
       <div class="desc">${sentence}</div>
       ${partialNote}
+      ${privLine}
       ${override?.note && !indet ? `<div class="desc" style="margin-top:4px;font-size:calc(12.5px * var(--fs-scale));color:var(--text-dim);">${override.note}</div>` : ''}
       ${extraDesc ? `<div class="desc only-avanzado" style="margin-top:6px;">${extraDesc}</div>` : ''}
       <div class="verdict-score-line only-avanzado">
@@ -5328,7 +5495,7 @@ function renderFindings(findings, moduleType){
   const warn = findings.filter(f=>f.sev==='low' || f.sev==='med');
   const bad  = findings.filter(f=>f.sev==='high');
   const bullets = [...good, ...warn, ...bad].map(renderFinding).join('');
-  const score = computeScore(findings);
+  const score = computeHeadlineScore(findings, moduleType);   // v222: titular sin privacidad
   // Segunda depuración UX (Word del experto, sobre v168): nueva jerarquía definitiva del
   // Modo Sencillo (punto 2) — 1. Veredicto y 2. Contenido analizado viven FUERA de esta
   // función, justo antes de llamarla; a partir de aquí: 3. Qué hacer ahora, 4. ¿Por qué?
@@ -9287,7 +9454,7 @@ function analyzeSingleUrl(raw, depth=0){
   let u;
   try{ u = new URL(normalized); }
   catch(e){
-    return { raw, error: true, findings:[{sev:'med', title:'No se pudo interpretar como URL', desc:'Revisa que el texto sea una URL o dominio válido (sin espacios sueltos ni caracteres incompletos).'}] };
+    return { raw, error: true, findings:[{ dim:'threat',sev:'med', title:'No se pudo interpretar como URL', desc:'Revisa que el texto sea una URL o dominio válido (sin espacios sueltos ni caracteres incompletos).'}] };
   }
   const host = u.hostname.toLowerCase();
   // v196 (mejora 1): TODA la estructura del host (sufijo público, subdominios, TLD) sale de
@@ -9584,7 +9751,7 @@ function renderUrlResult(res){
   }
   const brand = extractBrandTag(res.findings);
   checkDomainBrandCorrelation(res.host, brand, 'url', res.findings);
-  const score = computeScore(res.findings);
+  const score = computeHeadlineScore(res.findings, 'url');
   saveHistory('url', res.host, score, {tags: Object.assign({domain: res.host}, brand?{brand}:{})});
   const manualLinks = [
     {dest:'urlscan', name:'urlscan.io', href:'https://urlscan.io/search/#'+encodeURIComponent(res.host)},
@@ -9649,7 +9816,7 @@ function renderUrlResult(res){
     <div class="result-block only-avanzado">
       <h3>Análisis de la URL anidada (parámetro "${escapeHtml(n.param)}")</h3>
       <p class="hint" style="font-family:var(--mono);word-break:break-all;">${escapeHtml(maskSensitiveInUrlString(n.url))}</p>
-      ${renderVerdict(computeScore(n.result.findings), null, 'url', n.result.findings)}
+      ${renderVerdict(computeHeadlineScore(n.result.findings, 'url'), null, 'url', n.result.findings)}
       ${renderFindings(n.result.findings, 'url')}
     </div>`).join('')}
   </div>`;
@@ -9677,7 +9844,7 @@ document.getElementById('url-analyze-btn').addEventListener('click', ()=>{
     </div>`);
   }
   // Se colorea el ECG con la señal más grave del lote, no la última pegada
-  const maxScore = Math.max(0, ...results.map(r=>r.error?0:computeScore(r.findings)));
+  const maxScore = Math.max(0, ...results.map(r=>r.error?0:computeHeadlineScore(r.findings, 'url')));
   pulseSignal(maxScore);
 });
 document.getElementById('url-clear-btn').addEventListener('click', ()=>{
@@ -9749,7 +9916,7 @@ function renderChainHops(data){
 
   let loopWarning = '';
   if(data.loop && data.loop.detected){
-    loopWarning = renderFinding({sev:'high', title:'Bucle de redirección detectado', desc:'La cadena vuelve a una URL ya visitada. Esto puede ser un error de configuración o un intento de agotar el tiempo de análisis automático.'});
+    loopWarning = renderFinding({ dim:'threat',sev:'high', title:'Bucle de redirección detectado', desc:'La cadena vuelve a una URL ya visitada. Esto puede ser un error de configuración o un intento de agotar el tiempo de análisis automático.'});
   }
 
   // Vuelve a pasar el destino final por el motor heurístico de URLs
@@ -9757,7 +9924,7 @@ function renderChainHops(data){
   if(finalUrl && finalUrl !== data.url){
     const finalRes = analyzeSingleUrl(finalUrl);
     if(!finalRes.error){
-      const finalScore = computeScore(finalRes.findings);
+      const finalScore = computeHeadlineScore(finalRes.findings, 'url');
       const finalIntelUid = 'intel' + Math.random().toString(36).slice(2,10);
       finalAnalysisHtml = `<div class="mt"><h3 style="font-family:var(--sans);font-size:calc(12px * var(--fs-scale));color:var(--text-dim);text-transform:uppercase;letter-spacing:.06em;">Análisis heurístico del destino final</h3>${renderVerdict(finalScore, null, 'url', finalRes.findings)}${renderDimensionBars(computeDimensionScores(finalRes.findings, 'url'))}${renderFindings(finalRes.findings, 'url')}
         <div class="result-block">
@@ -10025,7 +10192,7 @@ function analyzeIpAddress(raw){
   const isV4 = isValidIPv4(ip);
   const isV6 = !isV4 && isPlausibleIPv6(ip);
   if(!isV4 && !isV6){
-    return { ip, error:true, findings:[{sev:'med', title:'No es una dirección IP reconocible', desc:'Debe ser una IPv4 (p. ej. 203.0.113.5) o una IPv6 válida.'}] };
+    return { ip, error:true, findings:[{ dim:'privacy',sev:'med', title:'No es una dirección IP reconocible', desc:'Debe ser una IPv4 (p. ej. 203.0.113.5) o una IPv6 válida.'}] };
   }
   if(isV4){
     const match = PRIVATE_IP_RANGES.find(r => inCidr(ip, r.cidr));
@@ -10099,7 +10266,7 @@ function renderIpResult(res){
   if(res.error){
     return `<div class="card"><div class="hint" style="font-family:var(--mono);margin-bottom:8px;">${escapeHtml(res.ip)}</div>${renderFindings(res.findings, 'ip')}</div>`;
   }
-  const score = computeScore(res.findings);
+  const score = computeHeadlineScore(res.findings, 'ip');
   saveHistory('url', res.ip, score);
   const uid = 'ip' + Math.random().toString(36).slice(2,10);
   registerReport(uid, {
@@ -10154,7 +10321,7 @@ document.addEventListener('click', async (e)=>{
     const parts = [geo.city, geo.region, geo.country_name].filter(Boolean).join(', ');
     const netType = classifyNetworkType(geo.asn, geo.org);
     const netTypeLine = netType.type==='unknown' ? '' : `<p class="hint" style="margin-top:6px;"><b style="color:var(--text);">Tipo de red: ${escapeHtml(netType.label)}</b>${netType.provider && netType.provider.toLowerCase()!==(geo.org||'').toLowerCase() ? ` (${escapeHtml(netType.provider)})` : ''} — clasificación heurística a partir del ASN/organización conocidos, no un dato oficial de ipapi.co. Una IP de un proveedor de nube/CDN grande no tiene el mismo significado por defecto que una de un VPS pequeño y desconocido: es habitual que ambas cosas alojen servicios totalmente legítimos, pero conviene interpretarlo junto con el resto de señales, no de forma aislada.</p>`;
-    box.innerHTML = renderFinding({sev:'ok', title: parts || 'Datos de geolocalización obtenidos', desc:`Organización/ISP: ${geo.org || 'desconocida'}. ${geo.asn ? 'ASN: '+geo.asn+'. ' : ''}Esta información describe quién opera la IP, no si está comprometida. Sigue siendo necesario comprobar su reputación en las fuentes externas.`}) + netTypeLine;
+    box.innerHTML = renderFinding({dim:'privacy', sev:'ok', title: parts || 'Datos de geolocalización obtenidos', desc:`Organización/ISP: ${geo.org || 'desconocida'}. ${geo.asn ? 'ASN: '+geo.asn+'. ' : ''}Esta información describe quién opera la IP, no si está comprometida. Sigue siendo necesario comprobar su reputación en las fuentes externas.`}) + netTypeLine;
   }catch(err){
     if(isPrivacyBlockError(err)) box.innerHTML = '<p class="hint">' + escapeHtml(err.message) + '.</p>'; else box.innerHTML = `<p class="hint">No se pudo obtener geolocalización (${escapeHtml(err.message||'error de red')}). El servicio externo puede estar limitando peticiones o no reconocer esta IP.</p>`;
   } finally {
@@ -10199,7 +10366,7 @@ document.getElementById('ip-analyze-btn').addEventListener('click', ()=>{
   const results = lines.map(l=>analyzeIpAddress(l.slice(0, 200)));
   out.innerHTML = (ipNotes.length ? `<p class="hint" role="status">⚠ ${ipNotes.map(escapeHtml).join(' ')}</p>` : '') + results.map(renderIpResult).join('');
   // Se colorea el ECG con la señal más grave del lote, no la última pegada
-  const maxScore = Math.max(0, ...results.map(r=>r.error?0:computeScore(r.findings)));
+  const maxScore = Math.max(0, ...results.map(r=>r.error?0:computeHeadlineScore(r.findings, 'ip')));
   pulseSignal(maxScore);
 });
 document.getElementById('ip-clear-btn').addEventListener('click', ()=>{
@@ -10308,7 +10475,7 @@ document.getElementById('webrtc-leak-btn').addEventListener('click', async ()=>{
       }
     }
 
-    const score = computeScore(findings);
+    const score = computeHeadlineScore(findings, 'webrtc');
     saveHistory('url', 'Test de fuga WebRTC', score);
     const uid = 'wrtc' + Math.random().toString(36).slice(2,10);
     registerReport(uid, {
@@ -12536,7 +12703,7 @@ document.getElementById('eml-analyze-btn').addEventListener('click', ()=>{
   if(source.length < sourceFull.length) res.findings.push(inputTruncatedFinding('email', sourceFull.length, source.length));
   const brand = extractBrandTag(res.findings);
   checkDomainBrandCorrelation(res.fromDomain, brand, 'email', res.findings);
-  const score = computeScore(res.findings);
+  const score = computeHeadlineScore(res.findings, 'email');
   const historyTs = saveHistory('email', res.subject, score, {tags: Object.assign(res.fromDomain?{domain:res.fromDomain}:{}, brand?{brand}:{})});
   if(res.authUid && emailAuthCache[res.authUid]) emailAuthCache[res.authUid].historyTs = historyTs;
   const uid = 'e' + Math.random().toString(36).slice(2,10);
@@ -12578,7 +12745,7 @@ function analyzeSenderAddress(addr){
   const clean = addr.trim();
   const m = clean.match(/^([^@\s]+)@([^@\s]+)$/);
   if(!m){
-    return { findings:[{sev:'med', title:'No parece una dirección de correo válida', desc:'Debe tener el formato usuario@dominio.com, sin espacios.'}], domain:'' };
+    return { findings:[{ dim:'threat',sev:'med', title:'No parece una dirección de correo válida', desc:'Debe tener el formato usuario@dominio.com, sin espacios.'}], domain:'' };
   }
   const [, local, domainRaw] = m;
   const domain = domainRaw.toLowerCase();
@@ -12621,7 +12788,7 @@ document.getElementById('sender-analyze-btn').addEventListener('click', ()=>{
   const { findings, domain } = analyzeSenderAddress(addr);
   const brand = extractBrandTag(findings);
   checkDomainBrandCorrelation(domain, brand, 'email', findings);
-  const score = computeScore(findings);
+  const score = computeHeadlineScore(findings, 'email-remitente');
   saveHistory('email', addr, score, {tags: Object.assign(domain?{domain}:{}, brand?{brand}:{})});
   const uid = 's' + Math.random().toString(36).slice(2,10);
   const pdfUid = 'sp' + Math.random().toString(36).slice(2,10);
@@ -12665,11 +12832,11 @@ document.addEventListener('click', async (e)=>{
     const data = await checkDomainHasMX(domain);
     const answers = (data.Answer||[]).filter(a=>a.type===15);
     if(data.Status === 3){
-      box.innerHTML = renderFinding({sev:'high', title:'El dominio no existe (NXDOMAIN)', desc:`"${domain}" no está registrado o no resuelve en DNS público. Un remitente con un dominio inexistente es prácticamente siempre falso.`});
+      box.innerHTML = renderFinding({ dim:'authenticity',sev:'high', title:'El dominio no existe (NXDOMAIN)', desc:`"${domain}" no está registrado o no resuelve en DNS público. Un remitente con un dominio inexistente es prácticamente siempre falso.`});
     } else if(answers.length===0){
-      box.innerHTML = renderFinding({sev:'med', title:'Sin registros MX', desc:`"${domain}" existe pero no tiene servidores de correo (MX) configurados. Es inusual para un dominio que envía correo de forma legítima. Revísalo con más atención.`});
+      box.innerHTML = renderFinding({ dim:'threat',sev:'med', title:'Sin registros MX', desc:`"${domain}" existe pero no tiene servidores de correo (MX) configurados. Es inusual para un dominio que envía correo de forma legítima. Revísalo con más atención.`});
     } else {
-      box.innerHTML = renderFinding({sev:'ok', title:`${answers.length} registro(s) MX encontrado(s)`, desc:'El dominio tiene servidores de correo configurados. Esto confirma que puede enviar/recibir correo, pero no garantiza que este mensaje en concreto sea legítimo.'});
+      box.innerHTML = renderFinding({ dim:'threat',sev:'ok', title:`${answers.length} registro(s) MX encontrado(s)`, desc:'El dominio tiene servidores de correo configurados. Esto confirma que puede enviar/recibir correo, pero no garantiza que este mensaje en concreto sea legítimo.'});
     }
   }catch(err){
     box.innerHTML = `<p class="hint">No se pudo consultar el DNS público (${escapeHtml(err.message||'error de red')}). Puede que no tengas conexión en este momento.</p>`;
@@ -12831,7 +12998,7 @@ document.getElementById('shot-analyze-btn').addEventListener('click', async ()=>
     const res = analyzeEmailSource(text);
     const brand = extractBrandTag(res.findings);
     checkDomainBrandCorrelation(res.fromDomain, brand, 'email', res.findings);
-    const score = computeScore(res.findings);
+    const score = computeHeadlineScore(res.findings, 'email');
     saveHistory('email', 'captura: '+(res.subject||'sin asunto'), score, {tags: Object.assign(res.fromDomain?{domain:res.fromDomain}:{}, brand?{brand}:{})});
     const uid = 'c' + Math.random().toString(36).slice(2,10);
     registerReport(uid, {
@@ -12977,15 +13144,15 @@ function analyzeAppManual({name, id, publisher, category, source, perms}){
   const findings = [];
 
   if(!id || !/^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$/.test(id)){
-    findings.push({sev:'low', title:'Identificador de paquete con formato inusual', basic:'El identificador interno de la app tiene un formato poco habitual para una app legítima.', eli5:'Es como un número de matrícula con un formato raro que no sigue el patrón normal — no significa que el coche esté robado, pero llama la atención y merece un segundo vistazo.', desc:'Los ID de paquete legítimos suelen seguir el formato "com.empresa.app". Un formato irregular no es concluyente, pero conviene confirmarlo en la ficha oficial de la tienda.'});
+    findings.push({ dim:'threat',sev:'low', title:'Identificador de paquete con formato inusual', basic:'El identificador interno de la app tiene un formato poco habitual para una app legítima.', eli5:'Es como un número de matrícula con un formato raro que no sigue el patrón normal — no significa que el coche esté robado, pero llama la atención y merece un segundo vistazo.', desc:'Los ID de paquete legítimos suelen seguir el formato "com.empresa.app". Un formato irregular no es concluyente, pero conviene confirmarlo en la ficha oficial de la tienda.'});
   }
 
   const sourceRisk = {
     'store-oficial': null,
     'mdm': null,
-    'store-terceros': {sev:'med', title:'Instalada desde una tienda de terceros', basic:'Se instaló desde una tienda de apps alternativa, no desde Google Play ni la App Store.', eli5:'Es como comprar en un mercadillo en vez de en la tienda oficial de la marca: puede que todo esté bien, pero nadie revisa lo que se vende ahí con el mismo cuidado.', desc:'Las tiendas alternativas no siempre aplican los mismos controles de revisión que Google Play o App Store. Verifica la reputación de la tienda.'},
-    'apk-lateral': {sev:'high', title:'Instalación lateral (sideload) de APK', basic:'La app se instaló manualmente desde un archivo, saltándose por completo las revisiones de una tienda oficial.', eli5:'Es como dejar entrar a alguien por la ventana de atrás en vez de por la puerta principal con vigilante: nadie ha comprobado antes quién es.', desc:'Cargar un APK fuera de una tienda oficial evita las revisiones automáticas de Play Protect. Es la vía de entrada más común para malware móvil.'},
-    'enlace-directo': {sev:'high', title:'Instalada desde un enlace directo (SMS/correo)', basic:'La app se instaló siguiendo un enlace recibido por SMS o correo, no desde una tienda oficial.', eli5:'Es como aceptar un paquete que te trae un desconocido a la puerta porque un mensaje te dijo que lo esperaras, en vez de ir tú mismo a recogerlo a la tienda de confianza.', desc:'Los enlaces de instalación directa recibidos por SMS o correo son una técnica frecuente de smishing dirigida a instalar apps maliciosas o de espionaje.'},
+    'store-terceros': { dim:'threat',sev:'med', title:'Instalada desde una tienda de terceros', basic:'Se instaló desde una tienda de apps alternativa, no desde Google Play ni la App Store.', eli5:'Es como comprar en un mercadillo en vez de en la tienda oficial de la marca: puede que todo esté bien, pero nadie revisa lo que se vende ahí con el mismo cuidado.', desc:'Las tiendas alternativas no siempre aplican los mismos controles de revisión que Google Play o App Store. Verifica la reputación de la tienda.'},
+    'apk-lateral': { dim:'threat',sev:'high', title:'Instalación lateral (sideload) de APK', basic:'La app se instaló manualmente desde un archivo, saltándose por completo las revisiones de una tienda oficial.', eli5:'Es como dejar entrar a alguien por la ventana de atrás en vez de por la puerta principal con vigilante: nadie ha comprobado antes quién es.', desc:'Cargar un APK fuera de una tienda oficial evita las revisiones automáticas de Play Protect. Es la vía de entrada más común para malware móvil.'},
+    'enlace-directo': { dim:'threat',sev:'high', title:'Instalada desde un enlace directo (SMS/correo)', basic:'La app se instaló siguiendo un enlace recibido por SMS o correo, no desde una tienda oficial.', eli5:'Es como aceptar un paquete que te trae un desconocido a la puerta porque un mensaje te dijo que lo esperaras, en vez de ir tú mismo a recogerlo a la tienda de confianza.', desc:'Los enlaces de instalación directa recibidos por SMS o correo son una técnica frecuente de smishing dirigida a instalar apps maliciosas o de espionaje.'},
   };
   if(sourceRisk[source]) findings.push(sourceRisk[source]);
 
@@ -13019,7 +13186,7 @@ function analyzeAppManual({name, id, publisher, category, source, perms}){
   }
 
   if(findings.length===0){
-    findings.push({sev:'ok', title:'Sin señales heurísticas relevantes', desc:'Con los datos proporcionados no se detectan patrones de riesgo evidentes. Esto no equivale a un análisis de código ni a un veredicto de tu MTD.'});
+    findings.push({ dim:'threat',sev:'ok', title:'Sin señales heurísticas relevantes', desc:'Con los datos proporcionados no se detectan patrones de riesgo evidentes. Esto no equivale a un análisis de código ni a un veredicto de tu MTD.'});
   }
   return findings;
 }
@@ -13037,7 +13204,7 @@ document.getElementById('app-analyze-btn').addEventListener('click', ()=>{
   const findings = analyzeAppManual({name,id,publisher,category,source,perms});
   const brand = extractBrandTag(findings);
   checkDomainBrandCorrelation(null, brand, 'app', findings);
-  const score = computeScore(findings);
+  const score = computeHeadlineScore(findings, 'apps');
   const editorTags = extractEditorTag(findings, publisher);
   saveHistory('app', name || id, score, {tags: Object.assign({}, brand?{brand}:{}, editorTags)});
   const uid = 'a' + Math.random().toString(36).slice(2,10);
@@ -13941,13 +14108,13 @@ function buildDynamicCodeLoadingFindings(haystack){
       desc: realHits.map(h=>`${h.label}: ${h.desc}`).join('\n\n') + '\n\nDetección por presencia de cadenas en el binario, no por análisis de flujo real: no se puede confirmar desde aquí si esta capacidad se usa realmente, con qué origen, ni con qué frecuencia. Frameworks legítimos de carga de plugins/hot-fix también usan estas APIs.'});
   }
   if(hits.length && !realHits.length){
-    findings.push({sev:'ok', title:'PathClassLoader detectado (uso normal de Android)', desc:DYNAMIC_CODE_LOADING_SIGNATURES.find(s=>s.label==='PathClassLoader').desc});
+    findings.push({ dim:'threat',sev:'ok', title:'PathClassLoader detectado (uso normal de Android)', desc:DYNAMIC_CODE_LOADING_SIGNATURES.find(s=>s.label==='PathClassLoader').desc});
   }
   return findings;
 }
 function renderLibraryFindings(hits, findings){
   if(!hits.size){
-    findings.push({sev:'ok', title:'Sin librerías/SDKs de terceros conocidos detectados', desc:'Ni en las cadenas de código/manifiesto ni en los recursos analizados se han reconocido firmas de la lista curada de Vigía (no exhaustiva, un SDK nuevo o poco común puede no estar catalogado).'});
+    findings.push({ dim:'threat',sev:'ok', title:'Sin librerías/SDKs de terceros conocidos detectados', desc:'Ni en las cadenas de código/manifiesto ni en los recursos analizados se han reconocido firmas de la lista curada de Vigía (no exhaustiva, un SDK nuevo o poco común puede no estar catalogado).'});
     return;
   }
   const byCat = {};
@@ -13959,7 +14126,7 @@ function renderLibraryFindings(hits, findings){
 }
 function renderDomainFindings(domains, findings){
   if(!domains.length){
-    findings.push({sev:'ok', title:'Sin dominios reconocibles extraídos del paquete', desc:'No se han encontrado cadenas con forma de dominio en las partes analizadas (extracción heurística, no exhaustiva).'});
+    findings.push({ dim:'threat',sev:'ok', title:'Sin dominios reconocibles extraídos del paquete', desc:'No se han encontrado cadenas con forma de dominio en las partes analizadas (extracción heurística, no exhaustiva).'});
     return;
   }
   const classified = domains.map(d=>({d, cat: classifyHost(d)}));
@@ -13968,7 +14135,7 @@ function renderDomainFindings(domains, findings){
   if(trackerDomains.length){
     findings.push({sev:'low', dim:'privacy', title:`${trackerDomains.length} dominio(s) de rastreador/publicidad conocido(s)`, basic:'La app se conecta a servicios conocidos de seguimiento o publicidad.', eli5:'Es como si la app, además de hacer lo que promete, avisara en silencio a otras empresas de que la estás usando — muy común, pero significa que tu actividad no se queda solo entre tú y la app.', desc: trackerDomains.map(c=>`${c.d} (${c.cat})`).join(', ')});
   }
-  findings.push({sev:'ok', title:`${domains.length} dominio(s) distintos encontrados en total`, desc: (otherDomains.length?otherDomains:classified).slice(0,40).map(c=>c.d).join(', ') + ((otherDomains.length||classified.length)>40?'…':'')});
+  findings.push({ dim:'threat',sev:'ok', title:`${domains.length} dominio(s) distintos encontrados en total`, desc: (otherDomains.length?otherDomains:classified).slice(0,40).map(c=>c.d).join(', ') + ((otherDomains.length||classified.length)>40?'…':'')});
 }
 
 /* ---- Parser DER/X.509 mínimo, para leer el certificado de firma clásico (v1) de un APK,
@@ -14732,7 +14899,7 @@ async function analyzeApkFile(file, opts){
   manifestPresent = !!manifestEntry;
   if(manifestEntry && zipEntryTooLarge(manifestEntry)){
     manifestTooLarge = true;
-    findings.push({sev:'high', title:'AndroidManifest.xml con tamaño descomprimido anómalo', basic:'Un archivo interno clave declara un tamaño imposible de grande, un truco típico para saturar quien intenta abrirlo.', eli5:'Es como una maleta que en la etiqueta pesa 2 kilos pero, si la abrieras, pesaría toneladas — por eso Vigía ni siquiera intenta abrirla, y el simple hecho de que mienta sobre su tamaño ya es sospechoso.', desc:'Esta entrada declara, sin necesidad de descomprimirla, un tamaño real muy por encima de lo esperado para un manifiesto de Android. Vigía no la descomprime para no agotar memoria; es en sí misma una señal de "bomba de descompresión" (zip bomb).'});
+    findings.push({ dim:'threat',sev:'high', title:'AndroidManifest.xml con tamaño descomprimido anómalo', basic:'Un archivo interno clave declara un tamaño imposible de grande, un truco típico para saturar quien intenta abrirlo.', eli5:'Es como una maleta que en la etiqueta pesa 2 kilos pero, si la abrieras, pesaría toneladas — por eso Vigía ni siquiera intenta abrirla, y el simple hecho de que mienta sobre su tamaño ya es sospechoso.', desc:'Esta entrada declara, sin necesidad de descomprimirla, un tamaño real muy por encima de lo esperado para un manifiesto de Android. Vigía no la descomprime para no agotar memoria; es en sí misma una señal de "bomba de descompresión" (zip bomb).'});
   } else if(manifestEntry){
     const buf = await manifestEntry.async('arraybuffer');
     // Parser AXML real (estructural) primero: da package/versionCode/versionName/minSdk/targetSdk/
@@ -14773,7 +14940,7 @@ async function analyzeApkFile(file, opts){
     if(mi.versionCode!=null) verParts.push(`versionCode ${mi.versionCode}`);
     if(mi.minSdk!=null) verParts.push(`minSdk ${mi.minSdk}`);
     if(mi.targetSdk!=null) verParts.push(`targetSdk ${mi.targetSdk}`);
-    if(verParts.length) findings.push({sev:'ok', title:'Metadatos de versión y SDK', desc: verParts.join(' · ')});
+    if(verParts.length) findings.push({ dim:'threat',sev:'ok', title:'Metadatos de versión y SDK', desc: verParts.join(' · ')});
 
     if(mi.debuggable === true) findings.push({sev:'high', dim:'threat', id:'manifest.debuggable_true', confidence:1, title:'android:debuggable="true" en una app distribuida', basic:'La app permite conectarse a ella con un depurador, algo que nunca debería activarse en una versión final.', eli5:'Es como dejar la puerta de servicio de una tienda sin cerrar mientras está abierta al público — un desarrollador nunca debería mandar así una versión definitiva a sus usuarios.', desc:'Permite adjuntar un depurador (ADB) al proceso de la app, exponiendo su memoria y flujo de ejecución en tiempo real a cualquiera con acceso al dispositivo. Habitual en builds de desarrollo filtradas o mal configuradas antes de publicar.'});
     if(mi.testOnly === true) findings.push({sev:'med', dim:'threat', id:'manifest.test_only_true', confidence:1, title:'android:testOnly="true" en el manifiesto', basic:'La app está marcada como "solo para pruebas": el sistema Android normal la rechaza si se instala desde fuera de un entorno de desarrollo.', eli5:'Es como recibir un producto con la etiqueta "prototipo de fábrica, no vender" — si te ha llegado así fuera de ese contexto, algo en cómo se ha generado o distribuido no es el proceso normal.', desc:'Marca de compilación de depuración/prueba, normalmente añadida automáticamente por herramientas de build. Verla en un APK que se distribuye normalmente es una anomalía de empaquetado, no necesariamente maliciosa.'});
@@ -14781,52 +14948,52 @@ async function analyzeApkFile(file, opts){
     else if(mi.usesCleartextTraffic == null && typeof mi.targetSdk === 'number' && mi.targetSdk < 28) findings.push({sev:'low', dim:'threat', id:'manifest.cleartext_default_permitted_old_targetsdk', confidence:0.6, title:`Cleartext HTTP permitido por defecto (targetSdk ${mi.targetSdk} < 28)`, basic:'La app no declara nada sobre tráfico sin cifrar, pero al apuntar a una versión de Android anterior a la 9 (API 28), Android permite HTTP igualmente por defecto.', eli5:'Es como no decir nada sobre si aceptas correspondencia sin sobre — antes de cierta fecha esa era la política por defecto en todas partes, así que "no decir nada" equivale a "sí, se acepta".', desc:'Desde Android 9 (API 28), el valor por defecto de cleartextTrafficPermitted cambió a "false". Con targetSdkVersion por debajo de ese umbral, sigue aplicando el valor por defecto anterior ("true") aunque el manifiesto no diga nada explícitamente.'});
 
     if(mi.networkSecurityConfig){
-      findings.push({sev:'ok', title:'Declara una Network Security Config personalizada', desc:`Referencia: ${mi.networkSecurityConfig}.`});
+      findings.push({ dim:'threat',sev:'ok', title:'Declara una Network Security Config personalizada', desc:`Referencia: ${mi.networkSecurityConfig}.`});
       /* Punto D del experto: resolver de verdad esa referencia (resources.arsc -> ruta del
          archivo -> parsear su AXML) en vez de quedarse en "existe una referencia". */
       if(mi.networkSecurityConfigResId != null){
         try{
           const arscEntry = zip.file('resources.arsc');
           if(!arscEntry){
-            findings.push({sev:'low', title:'No se encontró resources.arsc: no se pudo leer el contenido real de la Network Security Config', desc:'La app declara android:networkSecurityConfig, pero sin resources.arsc no es posible resolver a qué archivo apunta esa referencia.'});
+            findings.push({ dim:'threat',sev:'low', title:'No se encontró resources.arsc: no se pudo leer el contenido real de la Network Security Config', desc:'La app declara android:networkSecurityConfig, pero sin resources.arsc no es posible resolver a qué archivo apunta esa referencia.'});
           } else if(zipEntryTooLarge(arscEntry)){
-            findings.push({sev:'low', title:'resources.arsc con tamaño descomprimido anómalo: se omite el análisis de Network Security Config', desc:'Mismo criterio de protección que con el manifiesto: no se descomprime un archivo que declara un tamaño desproporcionado.'});
+            findings.push({ dim:'threat',sev:'low', title:'resources.arsc con tamaño descomprimido anómalo: se omite el análisis de Network Security Config', desc:'Mismo criterio de protección que con el manifiesto: no se descomprime un archivo que declara un tamaño desproporcionado.'});
           } else {
             const arscBuf = await arscEntry.async('arraybuffer');
             const resTable = parseResourcesArsc(arscBuf);
             const nscPath = resolveResourceId(resTable, mi.networkSecurityConfigResId);
             if(!nscPath){
-              findings.push({sev:'low', title:'No se pudo resolver la referencia de Network Security Config', desc:'La app declara android:networkSecurityConfig, pero Vigía no ha podido resolver ese resource id contra resources.arsc (formato inesperado, recurso de tipo complejo, o variante no cubierta por este parser mínimo).'});
+              findings.push({ dim:'threat',sev:'low', title:'No se pudo resolver la referencia de Network Security Config', desc:'La app declara android:networkSecurityConfig, pero Vigía no ha podido resolver ese resource id contra resources.arsc (formato inesperado, recurso de tipo complejo, o variante no cubierta por este parser mínimo).'});
             } else {
               const nscEntry = zip.file(nscPath);
               if(!nscEntry){
-                findings.push({sev:'low', title:'No se pudo localizar el archivo de Network Security Config dentro del APK', desc:`Ruta resuelta: ${nscPath}, pero no está presente en este paquete (puede ocurrir en App Bundles/APKs divididos por configuración).`});
+                findings.push({ dim:'threat',sev:'low', title:'No se pudo localizar el archivo de Network Security Config dentro del APK', desc:`Ruta resuelta: ${nscPath}, pero no está presente en este paquete (puede ocurrir en App Bundles/APKs divididos por configuración).`});
               } else if(zipEntryTooLarge(nscEntry)){
-                findings.push({sev:'low', title:'Archivo de Network Security Config con tamaño descomprimido anómalo', desc:nscPath});
+                findings.push({ dim:'threat',sev:'low', title:'Archivo de Network Security Config con tamaño descomprimido anómalo', desc:nscPath});
               } else {
                 const nscBuf = await nscEntry.async('arraybuffer');
                 const { tree: nscTree } = parseAxml(nscBuf);
                 const nsc = extractNetworkSecurityConfig(nscTree);
                 const nscFindings = buildNetworkSecurityConfigFindings(nsc);
                 if(nscFindings.length) findings.push(...nscFindings);
-                else findings.push({sev:'ok', title:`Network Security Config leída (${nscPath}): sin cleartext ni CAs de usuario permitidos fuera de depuración`, desc:'Configuración restrictiva: solo autoridades de certificación del sistema, sin tráfico sin cifrar permitido explícitamente en base-config ni en ningún domain-config.'});
+                else findings.push({ dim:'threat',sev:'ok', title:`Network Security Config leída (${nscPath}): sin cleartext ni CAs de usuario permitidos fuera de depuración`, desc:'Configuración restrictiva: solo autoridades de certificación del sistema, sin tráfico sin cifrar permitido explícitamente en base-config ni en ningún domain-config.'});
               }
             }
           }
         } catch(e){
-          findings.push({sev:'low', title:'No se pudo leer el contenido de la Network Security Config', desc:`Motivo técnico: ${e.message}. Se sabe que la app declara una configuración personalizada, pero no se ha podido interpretar su contenido real.`});
+          findings.push({ dim:'threat',sev:'low', title:'No se pudo leer el contenido de la Network Security Config', desc:`Motivo técnico: ${e.message}. Se sabe que la app declara una configuración personalizada, pero no se ha podido interpretar su contenido real.`});
         }
       } else {
-        findings.push({sev:'low', title:'No se pudo determinar el resource id de la Network Security Config', desc:'El atributo android:networkSecurityConfig está presente pero no se pudo leer como referencia de recurso — no se intentará resolver su contenido.'});
+        findings.push({ dim:'threat',sev:'low', title:'No se pudo determinar el resource id de la Network Security Config', desc:'El atributo android:networkSecurityConfig está presente pero no se pudo leer como referencia de recurso — no se intentará resolver su contenido.'});
       }
     }
-    if(mi.queries && mi.queries.packages && mi.queries.packages.length) findings.push({sev:'low', title:`Consulta la presencia de ${mi.queries.packages.length} app(s) instalada(s) (bloque <queries>)`, basic:'La app comprueba si tienes otras apps concretas instaladas en el dispositivo.', eli5:'Es como si alguien mirara qué otras tiendas tienes guardadas en tus favoritos antes de hablarte — a veces es para integrarse mejor con ellas, y a veces (en malware bancario, por ejemplo) es para saber qué apps de banco atacar.', desc: mi.queries.packages.slice(0,20).join(', ') + (mi.queries.packages.length>20?`, y ${mi.queries.packages.length-20} más…`:'')});
+    if(mi.queries && mi.queries.packages && mi.queries.packages.length) findings.push({ dim:'threat',sev:'low', title:`Consulta la presencia de ${mi.queries.packages.length} app(s) instalada(s) (bloque <queries>)`, basic:'La app comprueba si tienes otras apps concretas instaladas en el dispositivo.', eli5:'Es como si alguien mirara qué otras tiendas tienes guardadas en tus favoritos antes de hablarte — a veces es para integrarse mejor con ellas, y a veces (en malware bancario, por ejemplo) es para saber qué apps de banco atacar.', desc: mi.queries.packages.slice(0,20).join(', ') + (mi.queries.packages.length>20?`, y ${mi.queries.packages.length-20} más…`:'')});
 
     /* Componentes exportados (activity/service/receiver/provider) correlacionados con
        intent-filter + permission + acciones sensibles: auditoría del experto, punto B. */
     if(mi.exportedFindings && mi.exportedFindings.length) findings.push(...mi.exportedFindings);
     const exportedCount = (mi.components||[]).filter(c=>c.exported===true).length;
-    if(mi.components && mi.components.length) findings.push({sev:'ok', title:`${mi.components.length} componente(s) leído(s) del manifiesto (${exportedCount} exportado(s))`, desc: mi.components.map(c=>`${c.tag}:${c.name}${c.exported===true?' [exportado]':c.exported===false?'':' [exported desconocido]'}`).slice(0,30).join('\n')});
+    if(mi.components && mi.components.length) findings.push({ dim:'threat',sev:'ok', title:`${mi.components.length} componente(s) leído(s) del manifiesto (${exportedCount} exportado(s))`, desc: mi.components.map(c=>`${c.tag}:${c.name}${c.exported===true?' [exportado]':c.exported===false?'':' [exported desconocido]'}`).slice(0,30).join('\n')});
   }
 
   // v198 (punto 7): alcance de instalación dividida — se calcula ya aquí porque necesita manifestEl/manifestInfo
@@ -14870,15 +15037,15 @@ async function analyzeApkFile(file, opts){
       try{
         const r = await resolveBackupResourceXml(mi2.fullBackupContentResId, 'full-backup-content');
         if(r.tree) backupOpts.fullBackupContentRules = extractFullBackupContent(r.tree);
-        else findings.push({sev:'low', title:'No se pudo leer el contenido de fullBackupContent', desc:`Motivo: ${r.error}.`});
-      } catch(e){ findings.push({sev:'low', title:'No se pudo leer el contenido de fullBackupContent', desc:`Motivo técnico: ${e.message}.`}); }
+        else findings.push({ dim:'threat',sev:'low', title:'No se pudo leer el contenido de fullBackupContent', desc:`Motivo: ${r.error}.`});
+      } catch(e){ findings.push({ dim:'threat',sev:'low', title:'No se pudo leer el contenido de fullBackupContent', desc:`Motivo técnico: ${e.message}.`}); }
     }
     if(mi2.dataExtractionRulesResId != null){
       try{
         const r = await resolveBackupResourceXml(mi2.dataExtractionRulesResId, 'data-extraction-rules');
         if(r.tree) backupOpts.dataExtractionRulesInfo = extractDataExtractionRules(r.tree);
-        else findings.push({sev:'low', title:'No se pudo leer el contenido de dataExtractionRules', desc:`Motivo: ${r.error}.`});
-      } catch(e){ findings.push({sev:'low', title:'No se pudo leer el contenido de dataExtractionRules', desc:`Motivo técnico: ${e.message}.`}); }
+        else findings.push({ dim:'threat',sev:'low', title:'No se pudo leer el contenido de dataExtractionRules', desc:`Motivo: ${r.error}.`});
+      } catch(e){ findings.push({ dim:'threat',sev:'low', title:'No se pudo leer el contenido de dataExtractionRules', desc:`Motivo técnico: ${e.message}.`}); }
     }
     findings.push(...buildBackupExfiltrationFindings(backupOpts));
   }
@@ -14890,7 +15057,7 @@ async function analyzeApkFile(file, opts){
   let certInfo = null; // v221: datos del certificado v1 EXTRAÍDO (no verificado), para el contraste y la comparación de versiones
   let certFingerprint = null; // se rellena si se pudo leer el certificado — reutilizada más abajo para el cruce dominio↔paquete↔certificado (App Links)
   if(sigFile && zipEntryTooLarge(zip.file(sigFile))){
-    findings.push({sev:'high', title:'Archivo de firma con tamaño descomprimido anómalo', basic:'El archivo de firma declara un tamaño imposible de grande, un truco típico para saturar quien intenta abrirlo.', eli5:'Igual que con el manifiesto: la etiqueta dice un peso pequeño pero por dentro sería enorme — Vigía no lo abre, y esa mentira sobre el tamaño ya es en sí misma una señal de alarma.', desc:`"${sigFile}" declara un tamaño real muy por encima de lo esperado para un certificado de firma. Vigía no lo descomprime; es en sí misma una señal de "bomba de descompresión".`});
+    findings.push({ dim:'threat',sev:'high', title:'Archivo de firma con tamaño descomprimido anómalo', basic:'El archivo de firma declara un tamaño imposible de grande, un truco típico para saturar quien intenta abrirlo.', eli5:'Igual que con el manifiesto: la etiqueta dice un peso pequeño pero por dentro sería enorme — Vigía no lo abre, y esa mentira sobre el tamaño ya es en sí misma una señal de alarma.', desc:`"${sigFile}" declara un tamaño real muy por encima de lo esperado para un certificado de firma. Vigía no lo descomprime; es en sí misma una señal de "bomba de descompresión".`});
   } else if(sigFile){
     try{
       const sigBuf = new Uint8Array(await zip.file(sigFile).async('arraybuffer'));
@@ -14910,9 +15077,9 @@ async function analyzeApkFile(file, opts){
           if(packageName) findings.push(...checkBrandDeveloperMismatch(packageName, certIdentity));
         }
       } else {
-        findings.push({sev:'low', title:'No se pudo interpretar el certificado del archivo de firma', basic:'Hay un archivo de firma, pero Vigía no ha conseguido leer su contenido correctamente.', eli5:'Es como encontrar un sello en un documento pero no poder distinguir bien qué pone — no es señal de peligro por sí sola, simplemente esta comprobación concreta no ha podido completarse.', desc:`Se encontró ${sigFile}, pero su estructura PKCS#7/X.509 no coincidió con el patrón esperado (heurístico, puede fallar con variantes poco comunes).`});
+        findings.push({ dim:'threat',sev:'low', title:'No se pudo interpretar el certificado del archivo de firma', basic:'Hay un archivo de firma, pero Vigía no ha conseguido leer su contenido correctamente.', eli5:'Es como encontrar un sello en un documento pero no poder distinguir bien qué pone — no es señal de peligro por sí sola, simplemente esta comprobación concreta no ha podido completarse.', desc:`Se encontró ${sigFile}, pero su estructura PKCS#7/X.509 no coincidió con el patrón esperado (heurístico, puede fallar con variantes poco comunes).`});
       }
-    }catch(e){ findings.push({sev:'low', title:'Error leyendo el archivo de firma', basic:'No se ha podido leer el archivo de firma de la app.', eli5:'Es como intentar leer un documento dañado: la comprobación de quién firmó la app no se ha podido completar por un problema técnico al leerlo.', desc: sigFile}); }
+    }catch(e){ findings.push({ dim:'threat',sev:'low', title:'Error leyendo el archivo de firma', basic:'No se ha podido leer el archivo de firma de la app.', eli5:'Es como intentar leer un documento dañado: la comprobación de quién firmó la app no se ha podido completar por un problema técnico al leerlo.', desc: sigFile}); }
   }
   // v204-04: sigBlock ahora es un objeto {present, v2, v3, idsFound, parseOk}, no un booleano — ver
   // detectApkSigningBlock() arriba. El texto nunca afirma v2/v3 sin haber visto su ID, y v4 nunca se
@@ -14965,9 +15132,9 @@ async function analyzeApkFile(file, opts){
         } else if(r.status === 'package-not-listed'){
           findings.push({sev:'high', dim:'authenticity', id:'manifest.applink_assetlinks_pkg_missing', confidence:0.65, evidence:{host}, title:`App Link declarado, pero "${packageName}" no aparece en assetlinks.json de ${host}`, basic:`La app pide que Android verifique la propiedad de "${host}", pero esa web no autoriza a este paquete en absoluto.`, eli5:'Es como presentarte en la puerta diciendo que trabajas allí, pero tu nombre no está en ninguna lista de personal — Android tampoco lo aceptaría, y esta discrepancia por sí sola merece revisión.', desc:'El android:autoVerify de este intent-filter fallaría en un dispositivo real: Android no otorga el App Link si el dominio no lista este package_name. Puede deberse a un manifiesto desactualizado, un paquete de pruebas, o una app que reclama un dominio que no le pertenece.'});
         } else if(r.status === 'http-error'){
-          findings.push({sev:'low', title:`No se pudo obtener assetlinks.json de ${host}`, desc:`Código HTTP: ${r.code ?? 'desconocido'}. El dominio no publica el archivo en la ruta estándar, o no es accesible ahora mismo — esto por sí solo no es una señal de nada, solo indica que Vigía no ha podido completar esta comprobación concreta.`});
+          findings.push({ dim:'threat',sev:'low', title:`No se pudo obtener assetlinks.json de ${host}`, desc:`Código HTTP: ${r.code ?? 'desconocido'}. El dominio no publica el archivo en la ruta estándar, o no es accesible ahora mismo — esto por sí solo no es una señal de nada, solo indica que Vigía no ha podido completar esta comprobación concreta.`});
         } else if(r.status === 'network-error' || r.status === 'parse-error'){
-          findings.push({sev:'low', title:`No se pudo verificar el App Link con ${host}`, desc:`No ha sido posible comprobar assetlinks.json (fallo de red, sin conexión, o el servidor no permite esta consulta desde el navegador por CORS). No se interpreta como señal negativa: es una limitación de esta comprobación externa concreta, no del análisis del propio APK.`});
+          findings.push({ dim:'threat',sev:'low', title:`No se pudo verificar el App Link con ${host}`, desc:`No ha sido posible comprobar assetlinks.json (fallo de red, sin conexión, o el servidor no permite esta consulta desde el navegador por CORS). No se interpreta como señal negativa: es una limitación de esta comprobación externa concreta, no del análisis del propio APK.`});
         }
       } catch(e){ /* nunca debe romper el análisis por un fallo de red puntual */ }
     }
@@ -14989,14 +15156,14 @@ async function analyzeApkFile(file, opts){
   let dexStruct = { findings:[], agg:null };
   try{ dexStruct = buildDexStructuralFindings(dexInventory, { permissions, packageName, nativeResult, permissionsInferred, manifestPresent }); findings.push(...dexStruct.findings); }
   catch(e){ findings.push({ sev:'low', id:'dex.struct_error', confidence:1, evidence:{ state:'partial' }, title:'Análisis estructural DEX interrumpido por un error controlado', desc:String(e && e.message || e).slice(0, 160) + ' Los hallazgos por cadenas siguen disponibles pero NO prueban uso.' }); }
-  if(dexNames.length > 3) findings.push({sev:'low', title:`App con múltiples archivos .dex (${dexNames.length})`, basic:'El código de la app está dividido en varios archivos, algo habitual en apps grandes.', eli5:'Es como un libro tan largo que viene repartido en varios tomos en vez de uno solo — normal cuando hay mucho contenido, no es en sí una señal de alarma.', desc:'Habitual en apps grandes (multidex). No es señal de riesgo por sí sola, solo un dato informativo.'});
+  if(dexNames.length > 3) findings.push({ dim:'threat',sev:'low', title:`App con múltiples archivos .dex (${dexNames.length})`, basic:'El código de la app está dividido en varios archivos, algo habitual en apps grandes.', eli5:'Es como un libro tan largo que viene repartido en varios tomos en vez de uno solo — normal cuando hay mucho contenido, no es en sí una señal de alarma.', desc:'Habitual en apps grandes (multidex). No es señal de riesgo por sí sola, solo un dato informativo.'});
 
   /* Librerías, SDKs de publicidad, Firebase, dominios y categorías de API sensible (cadenas de TODOS los .dex
      procesados arriba, dentro del presupuesto global, + resources.arsc protegido con zipEntryTooLarge). */
   let haystack = manifestStrings.join('\n') + '\n' + dexInventory.map(d=>d.stringsForHaystack).join('\n');
   const arscEntry = zip.file('resources.arsc');
   if(arscEntry && zipEntryTooLarge(arscEntry)){
-    findings.push({sev:'low', title:'resources.arsc con tamaño descomprimido anómalo: se omite en la búsqueda de librerías/dominios', desc:'Mismo criterio de protección que con el manifiesto y el certificado: no se descomprime un archivo que declara un tamaño desproporcionado.'});
+    findings.push({ dim:'threat',sev:'low', title:'resources.arsc con tamaño descomprimido anómalo: se omite en la búsqueda de librerías/dominios', desc:'Mismo criterio de protección que con el manifiesto y el certificado: no se descomprime un archivo que declara un tamaño desproporcionado.'});
   } else if(arscEntry){
     try{
       const buf = await arscEntry.async('arraybuffer');
@@ -15014,12 +15181,12 @@ async function analyzeApkFile(file, opts){
   const packerHits = APK_PACKER_SIGNATURES.filter(p=>lowerNames.includes(p.frag));
   if(packerHits.length) findings.push({sev:'high', dim:'threat', title:`Posible empaquetador/protector comercial: ${packerHits.map(p=>p.name).join(', ')}`, basic:'La app está protegida con una herramienta que oculta cómo funciona por dentro, dificultando también su análisis.', eli5:'Es como una caja envuelta en varias capas de papel opaco: se usa tanto para proteger un regalo legítimo como para esconder algo que no se quiere que se vea a simple vista. No es una condena, pero complica saber con certeza qué hay dentro.', desc:'Se han encontrado archivos característicos de sistemas de "hardening"/empaquetado (加固), usados tanto para proteger apps legítimas contra ingeniería inversa como, en ocasiones, para ocultar código malicioso o apps repaquetadas ilegalmente. No es una condena automática, pero dificulta cualquier análisis estático. Trátalo con más cautela.'});
   const nativeLibs = [...new Set(names.filter(n=>/^lib\/[^/]+\/.+\.so$/.test(n)).map(n=>n.split('/').pop()))];
-  if(nativeLibs.length && !nativeResult.handled) findings.push({sev:'low', title:`${nativeLibs.length} librería(s) nativa(s) (.so)`, basic:'La app incluye código compilado directamente para el procesador del dispositivo, algo habitual en apps con funciones avanzadas.', eli5:'Es una parte del programa escrita en un lenguaje más cercano a la máquina, normal en apps que necesitan ir rápido (juegos, cámara, etc.) — no es una señal de alarma por sí sola.', desc: nativeLibs.slice(0,25).join(', ') + (nativeLibs.length>25?'…':'')});
+  if(nativeLibs.length && !nativeResult.handled) findings.push({ dim:'threat',sev:'low', title:`${nativeLibs.length} librería(s) nativa(s) (.so)`, basic:'La app incluye código compilado directamente para el procesador del dispositivo, algo habitual en apps con funciones avanzadas.', eli5:'Es una parte del programa escrita en un lenguaje más cercano a la máquina, normal en apps que necesitan ir rápido (juegos, cámara, etc.) — no es una señal de alarma por sí sola.', desc: nativeLibs.slice(0,25).join(', ') + (nativeLibs.length>25?'…':'')});
 
   const sizeMB = (file.size/1024/1024).toFixed(1);
-  findings.push({sev:'ok', title:`Tamaño del paquete: ${sizeMB} MB`, desc:`${names.length} archivos dentro del paquete.`});
+  findings.push({ dim:'threat',sev:'ok', title:`Tamaño del paquete: ${sizeMB} MB`, desc:`${names.length} archivos dentro del paquete.`});
   if(findings.filter(f=>f.sev!=='ok').length===0){
-    findings.push({sev:'ok', title:'Sin señales heurísticas relevantes en la extracción', desc:'Extracción básica de metadatos completada sin patrones de riesgo detectados. No sustituye un análisis estático/dinámico completo.'});
+    findings.push({ dim:'threat',sev:'ok', title:'Sin señales heurísticas relevantes en la extracción', desc:'Extracción básica de metadatos completada sin patrones de riesgo detectados. No sustituye un análisis estático/dinámico completo.'});
   }
   /* v221: hechos extraídos del paquete para el contraste y la comparación de versiones (solo memoria; nada aquí cambia la puntuación). */
   let appFacts = null;
@@ -16102,9 +16269,9 @@ async function analyzeIpaFile(file){
   renderDomainFindings(extractDomains(haystack).slice(0,60), findings);
 
   const sizeMB = (file.size/1024/1024).toFixed(1);
-  findings.push({sev:'ok', title:`Tamaño del paquete: ${sizeMB} MB`, desc:`${names.length} archivos dentro del paquete.`});
+  findings.push({ dim:'threat',sev:'ok', title:`Tamaño del paquete: ${sizeMB} MB`, desc:`${names.length} archivos dentro del paquete.`});
   if(findings.filter(f=>f.sev!=='ok').length===0){
-    findings.push({sev:'ok', title:'Sin señales heurísticas relevantes en la extracción', desc:'Extracción básica de metadatos completada sin patrones de riesgo detectados.'});
+    findings.push({ dim:'threat',sev:'ok', title:'Sin señales heurísticas relevantes en la extracción', desc:'Extracción básica de metadatos completada sin patrones de riesgo detectados.'});
   }
   let appFacts = null;   // v221: hechos para el contraste (solo memoria)
   try{
@@ -16134,7 +16301,7 @@ document.getElementById('appfile-analyze-btn').addEventListener('click', async (
     status.textContent = 'listo';
     const brand = extractBrandTag(res.findings);
     checkDomainBrandCorrelation(null, brand, 'app', res.findings);
-    const score = computeScore(res.findings);
+    const score = computeHeadlineScore(res.findings, 'apps');
     const editorTags = extractEditorTag(res.findings, res.certSubjectCN || res.certSubjectO);
     const trackers = extractTrackerTags(res.findings);
     saveHistory('app', res.subject, score, {hash, tags: Object.assign({}, brand?{brand}:{}, editorTags, trackers.length?{trackers}:{})});
@@ -16568,18 +16735,18 @@ function renderIosResult(app){
   if(updated){
     const monthsSince = (Date.now() - updated.getTime()) / (1000*60*60*24*30);
     if(monthsSince > 18){
-      findings.push({sev:'low', title:`Sin actualizaciones desde hace ${Math.round(monthsSince)} meses`, basic:'La app lleva mucho tiempo sin recibir ninguna actualización.', eli5:'Es como un local que lleva años sin renovar ni hacer mantenimiento: no significa que dentro pase algo malo, pero un abandono así aumenta el riesgo de que queden fallos sin arreglar.', desc:'Una app que no se actualiza desde hace mucho tiempo puede tener vulnerabilidades sin corregir. No es señal de fraude por sí sola.'});
+      findings.push({ dim:'threat',sev:'low', title:`Sin actualizaciones desde hace ${Math.round(monthsSince)} meses`, basic:'La app lleva mucho tiempo sin recibir ninguna actualización.', eli5:'Es como un local que lleva años sin renovar ni hacer mantenimiento: no significa que dentro pase algo malo, pero un abandono así aumenta el riesgo de que queden fallos sin arreglar.', desc:'Una app que no se actualiza desde hace mucho tiempo puede tener vulnerabilidades sin corregir. No es señal de fraude por sí sola.'});
     }
   }
   if((app.averageUserRating||0) > 0 && (app.userRatingCount||0) < 50){
-    findings.push({sev:'low', title:'Muy pocas valoraciones', basic:'Muy pocas personas la han valorado todavía, así que es difícil fiarse de su reputación pública.', eli5:'Es como un restaurante nuevo con solo dos reseñas: puede que sea excelente, pero todavía no hay suficiente gente que lo haya probado como para estar seguro.', desc:`Solo ${app.userRatingCount||0} valoraciones registradas. Un número muy bajo dificulta confiar en la reputación pública de la app.`});
+    findings.push({ dim:'threat',sev:'low', title:'Muy pocas valoraciones', basic:'Muy pocas personas la han valorado todavía, así que es difícil fiarse de su reputación pública.', eli5:'Es como un restaurante nuevo con solo dos reseñas: puede que sea excelente, pero todavía no hay suficiente gente que lo haya probado como para estar seguro.', desc:`Solo ${app.userRatingCount||0} valoraciones registradas. Un número muy bajo dificulta confiar en la reputación pública de la app.`});
   }
   if(findings.length===0){
-    findings.push({sev:'ok', title:'Sin señales de impersonación en el identificador', desc:'El bundle ID no coincide con patrones de suplantación de marcas conocidas.'});
+    findings.push({ dim:'threat',sev:'ok', title:'Sin señales de impersonación en el identificador', desc:'El bundle ID no coincide con patrones de suplantación de marcas conocidas.'});
   }
   const brand = extractBrandTag(findings);
   checkDomainBrandCorrelation(null, brand, 'app', findings);
-  const score = computeScore(findings);
+  const score = computeHeadlineScore(findings, 'apps');
   const editorTags = extractEditorTag(findings, app.sellerName);
   saveHistory('app', app.trackName || bundleId, score, {tags: Object.assign({}, brand?{brand}:{}, editorTags)});
   const uid = 'st' + Math.random().toString(36).slice(2,10);
@@ -16622,7 +16789,7 @@ function renderAndroidResult(parsed){
   }
   const brand = extractBrandTag(findings);
   checkDomainBrandCorrelation(null, brand, 'app', findings);
-  const score = computeScore(findings);
+  const score = computeHeadlineScore(findings, 'apps');
   saveHistory('app', pkg || parsed.term || 'búsqueda Android', score, {tags: brand?{brand}:{}});
   const uid = 'st' + Math.random().toString(36).slice(2,10);
   registerReport(uid, {
@@ -16950,7 +17117,7 @@ document.getElementById('netlog-analyze-btn').addEventListener('click', ()=>{
 
   const { results, trackerCount, categoryCounts, summary, total } = analyzeConnectionLog(appName, raw, ownDomain);
   const allFindings = results.flatMap(r=>r.findings);
-  const score = computeScore(allFindings);
+  const score = computeHeadlineScore(allFindings, 'netlog');
   const trackers = Object.keys(categoryCounts);
   saveHistory('app', (appName?appName+' · ':'')+`${summary.uniqueConnections} conexiones únicas`, score, {tags: trackers.length?{trackers}:{}});
 
@@ -17373,17 +17540,17 @@ function analyzeSmsText(sender, text){
 
   const hits = SMISHING_PATTERNS.filter(p=>lower.includes(p));
   if(hits.length){
-    findings.push({sev: hits.length>=2?'high':'med', title:'Frases típicas de smishing detectadas', basic:'El mensaje usa frases muy típicas de estafas por SMS, como avisos de paquetería, multas o premios.', eli5:'Son los mismos cebos de siempre, repetidos una y otra vez porque funcionan: "tu paquete está retenido", "has ganado un premio", "tu cuenta se bloqueará" — cuantas más frases de este tipo junte el mensaje, más probable es que sea un anzuelo.', desc:`Coincide con: ${hits.slice(0,5).join(', ')}. Estos temas (paquetería, multas, premios, bloqueo de cuenta) son los señuelos más usados en campañas de SMS fraudulentos en España.`});
+    findings.push({ dim:'threat',sev: hits.length>=2?'high':'med', title:'Frases típicas de smishing detectadas', basic:'El mensaje usa frases muy típicas de estafas por SMS, como avisos de paquetería, multas o premios.', eli5:'Son los mismos cebos de siempre, repetidos una y otra vez porque funcionan: "tu paquete está retenido", "has ganado un premio", "tu cuenta se bloqueará" — cuantas más frases de este tipo junte el mensaje, más probable es que sea un anzuelo.', desc:`Coincide con: ${hits.slice(0,5).join(', ')}. Estos temas (paquetería, multas, premios, bloqueo de cuenta) son los señuelos más usados en campañas de SMS fraudulentos en España.`});
   }
 
   /* 1. Lenguaje de presión / urgencia / autoridad */
   const urgencyHits = URGENCY_WORDS.filter(w=>lower.includes(w));
   if(urgencyHits.length){
-    findings.push({sev: urgencyHits.length>=2?'high':'med', title:'Lenguaje de presión o urgencia', basic:'El mensaje mete prisa, con frases del tipo "actúa ya" o amenazas de una consecuencia inmediata.', eli5:'Es la misma táctica que un vendedor a domicilio que dice "oferta solo hoy": cuanta más prisa te meten, menos tiempo tienes para pararte a pensar si es de verdad.', desc:`Frases como: ${urgencyHits.slice(0,5).join(', ')}. La presión temporal, la amenaza de consecuencias o la invocación de un organismo oficial buscan que actúes sin verificar. Es la técnica de ingeniería social más común en smishing.`});
+    findings.push({ dim:'threat',sev: urgencyHits.length>=2?'high':'med', title:'Lenguaje de presión o urgencia', basic:'El mensaje mete prisa, con frases del tipo "actúa ya" o amenazas de una consecuencia inmediata.', eli5:'Es la misma táctica que un vendedor a domicilio que dice "oferta solo hoy": cuanta más prisa te meten, menos tiempo tienes para pararte a pensar si es de verdad.', desc:`Frases como: ${urgencyHits.slice(0,5).join(', ')}. La presión temporal, la amenaza de consecuencias o la invocación de un organismo oficial buscan que actúes sin verificar. Es la técnica de ingeniería social más común en smishing.`});
   }
 
   if(/\b(c[oó]digo|otp|clave de un solo uso)\b/i.test(text) && isShareRequested(text)){
-    findings.push({sev:'high', evidenceGroup:'sms_otp_request', title:'Se pide compartir o reenviar un código', basic:'El mensaje pide que compartas o reenvíes un código de verificación.', eli5:'Un código de verificación es como la llave de una puerta que solo debe usar el dueño: ninguna entidad real te la pedirá jamás por SMS o teléfono. Si alguien te la pide, quiere entrar en tu cuenta, no ayudarte.', desc:'Ninguna entidad legítima te pedirá nunca que reenvíes o dictes un código de verificación por SMS, teléfono o chat. Si te lo piden, es fraude con total seguridad.'});
+    findings.push({ dim:'threat',sev:'high', evidenceGroup:'sms_otp_request', title:'Se pide compartir o reenviar un código', basic:'El mensaje pide que compartas o reenvíes un código de verificación.', eli5:'Un código de verificación es como la llave de una puerta que solo debe usar el dueño: ninguna entidad real te la pedirá jamás por SMS o teléfono. Si alguien te la pide, quiere entrar en tu cuenta, no ayudarte.', desc:'Ninguna entidad legítima te pedirá nunca que reenvíes o dictes un código de verificación por SMS, teléfono o chat. Si te lo piden, es fraude con total seguridad.'});
   }
 
   /* 3. Spoofing del remitente: mismo clasificador dominio/marca que URLs y Correo (punto 15, Fase
@@ -17420,7 +17587,7 @@ function analyzeSmsText(sender, text){
   // contenga al menos un espacio real para considerarlo ofuscación.
   const httpsObfuscated = httpsSpacedMatch && /\s/.test(httpsSpacedMatch[0]);
   if(obfuscatedDomainSpaces || httpsObfuscated){
-    findings.push({sev:'med', title:'Posible enlace ofuscado con espacios', basic:'El mensaje incluye un enlace escrito con espacios de más, como si quisiera pasar desapercibido para los filtros automáticos.', eli5:'Es como escribir una palabra prohibida separando las letras para que el corrector automático no la detecte — el enlace sigue funcionando para una persona, pero engaña a los sistemas que buscan enlaces sospechosos.', desc:'Se detecta un patrón tipo "h t t p s" o un dominio con espacios insertados entre las partes, una técnica para evitar que los filtros automáticos de SMS/spam reconozcan el enlace como tal.'});
+    findings.push({ dim:'threat',sev:'med', title:'Posible enlace ofuscado con espacios', basic:'El mensaje incluye un enlace escrito con espacios de más, como si quisiera pasar desapercibido para los filtros automáticos.', eli5:'Es como escribir una palabra prohibida separando las letras para que el corrector automático no la detecte — el enlace sigue funcionando para una persona, pero engaña a los sistemas que buscan enlaces sospechosos.', desc:'Se detecta un patrón tipo "h t t p s" o un dominio con espacios insertados entre las partes, una técnica para evitar que los filtros automáticos de SMS/spam reconozcan el enlace como tal.'});
   }
 
   const urls = extractSmsLinks(text);
@@ -17432,7 +17599,7 @@ function analyzeSmsText(sender, text){
   if(urls.length){
     analyzedUrls = urls.map(u=>analyzeSingleUrl(u));
     anyUrlHigh = analyzedUrls.some(r=>!r.error && r.findings.some(f=>f.sev==='high'));
-    findings.push({sev: anyUrlHigh?'high':'med', evidenceGroup:'sms_url_evidence', title:`${urls.length} enlace(s) detectado(s) en el mensaje`, basic: anyUrlHigh ? 'El mensaje incluye enlaces y al menos uno de ellos dio señales serias de riesgo (los tienes analizados por separado más abajo).' : 'El mensaje incluye enlaces; están analizados por separado más abajo.', eli5:'Casi todos los SMS fraudulentos llevan un enlace, muchas veces acortado para no dejar ver a dónde lleva de verdad. Se ha revisado con el mismo detector que usa Vigía para direcciones web.', desc:'Los SMS fraudulentos casi siempre incluyen un enlace, a menudo acortado. Se analiza abajo con el mismo motor del módulo de URLs, incluyendo la opción de ver a dónde redirige realmente.'});
+    findings.push({ dim:'threat',sev: anyUrlHigh?'high':'med', evidenceGroup:'sms_url_evidence', title:`${urls.length} enlace(s) detectado(s) en el mensaje`, basic: anyUrlHigh ? 'El mensaje incluye enlaces y al menos uno de ellos dio señales serias de riesgo (los tienes analizados por separado más abajo).' : 'El mensaje incluye enlaces; están analizados por separado más abajo.', eli5:'Casi todos los SMS fraudulentos llevan un enlace, muchas veces acortado para no dejar ver a dónde lleva de verdad. Se ha revisado con el mismo detector que usa Vigía para direcciones web.', desc:'Los SMS fraudulentos casi siempre incluyen un enlace, a menudo acortado. Se analiza abajo con el mismo motor del módulo de URLs, incluyendo la opción de ver a dónde redirige realmente.'});
     const linkWord = analyzedUrls.length>1 ? 'enlaces encontrados' : 'enlace encontrado';
     urlSection = `<div class="result-block"><details class="eli5-details"><summary class="eli5-summary">Ver análisis del ${linkWord} en el SMS</summary><p class="hint" style="margin:8px 0 10px;">El resultado de arriba ya tiene en cuenta ${analyzedUrls.length>1?'estos enlaces':'este enlace'}. Esto es el análisis completo por separado, con el mismo motor que el módulo de Enlaces.</p>${analyzedUrls.map(renderUrlResult).join('')}</details></div>`;
   }
@@ -17440,13 +17607,13 @@ function analyzeSmsText(sender, text){
   const bareDomains = extractDomains(text);
   const shortenerHits = bareDomains.filter(d=>URL_SHORTENERS.includes(d));
   if(shortenerHits.length && !urls.some(u=>shortenerHits.some(s=>u.includes(s)))){
-    findings.push({sev:'med', title:'Enlace acortado sin protocolo explícito', basic:'Menciona un enlace acortado que oculta a dónde lleva realmente.', eli5:'Es como recibir un paquete envuelto sin ninguna etiqueta: no sabes qué hay dentro hasta que lo abres. El enlace acortado esconde a dónde te lleva realmente hasta que haces clic.', desc:`Se menciona "${shortenerHits.join(', ')}" sin "https://" delante, habitual en SMS reales para ahorrar caracteres. No es posible saber el destino final sin visitarlo; usa una herramienta de vista previa antes de hacer clic.`});
+    findings.push({ dim:'threat',sev:'med', title:'Enlace acortado sin protocolo explícito', basic:'Menciona un enlace acortado que oculta a dónde lleva realmente.', eli5:'Es como recibir un paquete envuelto sin ninguna etiqueta: no sabes qué hay dentro hasta que lo abres. El enlace acortado esconde a dónde te lleva realmente hasta que haces clic.', desc:`Se menciona "${shortenerHits.join(', ')}" sin "https://" delante, habitual en SMS reales para ahorrar caracteres. No es posible saber el destino final sin visitarlo; usa una herramienta de vista previa antes de hacer clic.`});
   }
 
   /* 4. Números de tarificación especial mencionados en el propio texto */
   const premiumHits = findPremiumNumbersInText(text);
   if(premiumHits.length){
-    findings.push({sev:'high', evidenceGroup:'sms_premium_number', title:`Número(s) de tarificación especial mencionados: ${premiumHits.join(', ')}`, basic:'Pide llamar o enviar un SMS a un número de coste muy elevado.', eli5:'Es como un cartel que te invita a llamar a un número que cobra por minuto mucho más de lo normal — el objetivo es que hagas esa llamada o envíes ese SMS sin fijarte en el coste hasta que llega la factura.', desc:'El mensaje pide llamar o enviar un SMS a un número de coste elevado (prefijos españoles 803/806/807/905, o un código corto). Es un señuelo habitual para generar cargos en la factura sin que la víctima lo note hasta después.'});
+    findings.push({ dim:'threat',sev:'high', evidenceGroup:'sms_premium_number', title:`Número(s) de tarificación especial mencionados: ${premiumHits.join(', ')}`, basic:'Pide llamar o enviar un SMS a un número de coste muy elevado.', eli5:'Es como un cartel que te invita a llamar a un número que cobra por minuto mucho más de lo normal — el objetivo es que hagas esa llamada o envíes ese SMS sin fijarte en el coste hasta que llega la factura.', desc:'El mensaje pide llamar o enviar un SMS a un número de coste elevado (prefijos españoles 803/806/807/905, o un código corto). Es un señuelo habitual para generar cargos en la factura sin que la víctima lo note hasta después.'});
   }
 
   /* 6. BIN bancario: secuencia con forma de número de tarjeta y checksum de Luhn válido */
@@ -17456,7 +17623,7 @@ function analyzeSmsText(sender, text){
     const card = cardHits[0];
     const bin = card.slice(0,8);
     const network = classifyBinNetwork(card);
-    findings.push({sev:'high', evidenceGroup:'sms_card_evidence', title:'El mensaje contiene un número con formato de tarjeta de pago', basic:'El texto incluye una secuencia de dígitos con la forma de un número de tarjeta bancaria.', eli5:'Ningún banco de verdad te pide el número completo de tu tarjeta por SMS — es como si un banco real te pidiera que dejaras tu tarjeta en un buzón de la calle, algo que jamás haría.', desc:`Se ha detectado una secuencia de ${card.length} dígitos que supera la validación de checksum de tarjetas (Luhn)${network?`, compatible con el formato de ${network}`:''}. Ningún banco legítimo pide el número completo de tu tarjeta por SMS. Si esta cifra viene de ti mismo (p. ej. reenviaste un dato por error), elimínala del mensaje antes de reenviarlo a nadie.`});
+    findings.push({ dim:'threat',sev:'high', evidenceGroup:'sms_card_evidence', title:'El mensaje contiene un número con formato de tarjeta de pago', basic:'El texto incluye una secuencia de dígitos con la forma de un número de tarjeta bancaria.', eli5:'Ningún banco de verdad te pide el número completo de tu tarjeta por SMS — es como si un banco real te pidiera que dejaras tu tarjeta en un buzón de la calle, algo que jamás haría.', desc:`Se ha detectado una secuencia de ${card.length} dígitos que supera la validación de checksum de tarjetas (Luhn)${network?`, compatible con el formato de ${network}`:''}. Ningún banco legítimo pide el número completo de tu tarjeta por SMS. Si esta cifra viene de ti mismo (p. ej. reenviaste un dato por error), elimínala del mensaje antes de reenviarlo a nadie.`});
     const binUid = 'bin' + Math.random().toString(36).slice(2,10);
     binSection = `<div class="result-block">
       <h3>Identificar el banco emisor a partir del BIN (opcional)</h3>
@@ -17472,7 +17639,7 @@ function analyzeSmsText(sender, text){
   }));
 
   if(findings.filter(f=>f.sev!=='ok').length===0){
-    findings.push({sev:'ok', title:'Sin patrones de smishing evidentes', desc:'No se detectaron señales típicas en el texto. Sigue siendo prudente con enlaces y peticiones de datos inesperadas.'});
+    findings.push({ dim:'threat',sev:'ok', title:'Sin patrones de smishing evidentes', desc:'No se detectaron señales típicas en el texto. Sigue siendo prudente con enlaces y peticiones de datos inesperadas.'});
   }
   return { findings, urlSection, binSection };
 }
@@ -17489,7 +17656,7 @@ document.addEventListener('click', async (e)=>{
     const bankName = data.bank && data.bank.name ? data.bank.name : 'desconocido';
     const scheme = data.scheme ? data.scheme.toUpperCase() : (data.brand || 'desconocida');
     const country = data.country && data.country.name ? data.country.name : 'desconocido';
-    box.innerHTML = renderFinding({sev:'ok', title:`Emisor: ${bankName}`, desc:`Red: ${scheme}. Tipo: ${data.type||'desconocido'}. País de emisión: ${country}. Esto identifica de qué entidad es la tarjeta mencionada. No confirma si el SMS es legítimo ni si la tarjeta está comprometida.`});
+    box.innerHTML = renderFinding({ dim:'threat',sev:'ok', title:`Emisor: ${bankName}`, desc:`Red: ${scheme}. Tipo: ${data.type||'desconocido'}. País de emisión: ${country}. Esto identifica de qué entidad es la tarjeta mencionada. No confirma si el SMS es legítimo ni si la tarjeta está comprometida.`});
   }catch(err){
     if(isPrivacyBlockError(err)) box.innerHTML = '<p class="hint">' + escapeHtml(err.message) + '.</p>'; else box.innerHTML = `<p class="hint">No se pudo consultar el BIN (${escapeHtml(err.message||'error de red')}). El servicio externo puede estar limitando peticiones (5/hora) o no reconocer este BIN — esto no afecta al análisis del SMS de más arriba, que ya ha terminado.</p>`;
   } finally {
@@ -17508,7 +17675,7 @@ document.getElementById('sms-analyze-btn').addEventListener('click', ()=>{
   if(text.length < textFull.length) res.findings.push(inputTruncatedFinding('sms', textFull.length, text.length));
   const brand = extractBrandTag(res.findings);
   checkDomainBrandCorrelation(null, brand, 'sms', res.findings);
-  const score = computeScore(res.findings);
+  const score = computeHeadlineScore(res.findings, 'sms');
   const premium = res.findings.some(f=>/^Número\(s\) de tarificación especial mencionados/.test(f.title));
   const spoofed = res.findings.some(f=>f.id==='sms.sender_brand_lookalike');
   const senderNonNumeric = sender && !/^\+?\d[\d\s]{6,}$/.test(sender.trim()) ? sender.trim().slice(0,40) : null;
@@ -17596,28 +17763,28 @@ function classifyPhoneNumberingMetadata(phone){
 function buildNumberingMetadataFinding(m){
   const common = { dim:'threat', id:'phone.numbering_metadata', evidence:m };
   if(m.status==='known'){
-    return Object.assign({}, common, { sev:'ok',
+    return Object.assign({}, common, { dim:'threat', sev:'ok',
       title:`Metadatos de numeración: ${m.label}`,
       basic:`Según una tabla de rangos de numeración mantenida en Vigía (versión ${m.version}), este número encaja con: ${m.label.toLowerCase()}.`,
       eli5:'Es como mirar en una guía oficial de rangos de teléfono para saber qué tipo de línea es (móvil, fija, gratuita, de tarificación especial…), sin que eso diga nada sobre quién la usa realmente.',
       desc:`Clasificación por formato según ${m.source} (versión ${m.version}). Esto identifica el TIPO de número (${m.label.toLowerCase()}), nunca a su titular: el identificador de llamada/SMS puede falsificarse ("spoofing"), así que esta clasificación no es, en ningún caso, una prueba de identidad del remitente.` });
   }
   if(m.status==='unknown'){
-    return Object.assign({}, common, { sev:'low',
+    return Object.assign({}, common, { dim:'threat', sev:'low',
       title:'Metadatos de numeración: rango no reconocido',
       basic:'El número tiene la forma de un número español válido, pero no coincide con ningún rango concreto de la tabla mantenida en Vigía.',
       eli5:'Es como buscar una calle en una guía y no encontrarla: puede que exista perfectamente, simplemente esta guía en concreto no la tiene recogida.',
       desc:`Formato nacional reconocible (9 dígitos), pero ningún rango de ${m.source} (versión ${m.version}) lo cubre. Esto no implica nada, ni positivo ni negativo, por sí solo.` });
   }
   if(m.status==='invalid'){
-    return Object.assign({}, common, { sev:'low',
+    return Object.assign({}, common, { dim:'threat', sev:'low',
       title:'Metadatos de numeración: formato no válido para España',
       basic:'El número no tiene la forma de un número español válido (ni móvil, ni fijo, ni servicio especial).',
       eli5:'Es como una matrícula con un formato que no existe en ningún país: algo no encaja ya en la forma básica del número.',
       desc:`No coincide con ningún patrón de numeración español conocido según ${m.source} (versión ${m.version}).` });
   }
   // unavailable
-  return Object.assign({}, common, { sev:'low',
+  return Object.assign({}, common, { dim:'threat', sev:'low',
     title:'Metadatos de numeración: no disponibles para este número',
     basic:`${m.label}. El análisis básico de formato sigue aplicándose igual, pero no hay tabla de rangos mantenida para clasificar el tipo de línea.`,
     eli5:'Es como tener una guía de teléfonos que solo cubre un país: fuera de ese país no puede decirte si es un móvil o una línea gratuita, aunque el número en sí sea perfectamente válido.',
@@ -17661,7 +17828,7 @@ function analyzePhoneNumber(raw){
   const cleaned = raw.trim().replace(/[\s().-]/g,'');
 
   if(!/^\+?\d{4,15}$/.test(cleaned)){
-    findings.push({sev:'med', title:'Formato no reconocible como número de teléfono', basic:'El texto introducido no tiene la forma de un número de teléfono válido.', eli5:'Es como intentar marcar un número con letras mezcladas: antes de analizar nada, hace falta que tenga la forma correcta de un número real.', desc:'Revisa que solo contenga dígitos, espacios, guiones o un "+" inicial con el prefijo del país.'});
+    findings.push({ dim:'threat',sev:'med', title:'Formato no reconocible como número de teléfono', basic:'El texto introducido no tiene la forma de un número de teléfono válido.', eli5:'Es como intentar marcar un número con letras mezcladas: antes de analizar nada, hace falta que tenga la forma correcta de un número real.', desc:'Revisa que solo contenga dígitos, espacios, guiones o un "+" inicial con el prefijo del país.'});
     return findings;
   }
 
@@ -17674,7 +17841,7 @@ function analyzePhoneNumber(raw){
   findings.push(buildNumberingMetadataFinding(classifyPhoneNumberingMetadata(phone)));
 
   if(/^(\d)\1+$/.test(digitsOnly)){
-    findings.push({sev:'med', title:'Número con dígitos repetidos', basic:'El número está formado por el mismo dígito repetido, como 000000000.', eli5:'Es como una matrícula con todo el mismo número: casi nunca es un coche real, suele ser de pruebas o inventado a propósito para ocultar el número real de quien llama.', desc:'Un patrón como 000000000 o 111111111 suele indicar un número de prueba, inválido o deliberadamente falsificado ("spoofing") para mostrar un identificador falso.'});
+    findings.push({ dim:'threat',sev:'med', title:'Número con dígitos repetidos', basic:'El número está formado por el mismo dígito repetido, como 000000000.', eli5:'Es como una matrícula con todo el mismo número: casi nunca es un coche real, suele ser de pruebas o inventado a propósito para ocultar el número real de quien llama.', desc:'Un patrón como 000000000 o 111111111 suele indicar un número de prueba, inválido o deliberadamente falsificado ("spoofing") para mostrar un identificador falso.'});
   }
 
   // Wangiri: por definición es un prefijo internacional, así que solo tiene sentido
@@ -17683,7 +17850,7 @@ function analyzePhoneNumber(raw){
     for(const len of [3,2,1]){
       const p = digitsOnly.slice(0,len);
       if(WANGIRI_PREFIXES[p]){
-        findings.push({sev:'high', title:`Prefijo internacional de riesgo (+${p}, ${WANGIRI_PREFIXES[p]})`, basic:'El número empieza con un prefijo internacional muy asociado a la estafa de "llamada perdida".', eli5:'Es el truco de "te llamo, cuelgo enseguida, y espero a que me devuelvas la llamada por curiosidad" — en cuanto devuelves la llamada, te cobran una tarifa internacional muy cara sin que te des cuenta.', desc:'Este prefijo aparece con frecuencia en estafas de "llamada perdida" (wangiri): te llaman, cuelgan tras un tono, y si devuelves la llamada te cobran tarificación especial internacional. No devuelvas llamadas perdidas de números que no reconozcas.'});
+        findings.push({ dim:'threat',sev:'high', title:`Prefijo internacional de riesgo (+${p}, ${WANGIRI_PREFIXES[p]})`, basic:'El número empieza con un prefijo internacional muy asociado a la estafa de "llamada perdida".', eli5:'Es el truco de "te llamo, cuelgo enseguida, y espero a que me devuelvas la llamada por curiosidad" — en cuanto devuelves la llamada, te cobran una tarifa internacional muy cara sin que te des cuenta.', desc:'Este prefijo aparece con frecuencia en estafas de "llamada perdida" (wangiri): te llaman, cuelgan tras un tono, y si devuelves la llamada te cobran tarificación especial internacional. No devuelvas llamadas perdidas de números que no reconozcas.'});
         break;
       }
     }
@@ -17694,10 +17861,10 @@ function analyzePhoneNumber(raw){
   // es exactamente lo que faltaba para +34, y ahora cubre ambos formatos por igual.
   if(country === 'ES'){
     if(ES_PREMIUM_PREFIXES.some(p=>nationalNumber.startsWith(p))){
-      findings.push({sev:'high', title:'Prefijo español de tarificación especial', basic:'Empieza por un prefijo español con tarifa elevada por llamada o por minuto.', eli5:'Es como una cabina de teléfono que cobra mucho más de lo normal por minuto — legal si el servicio lo declara claramente, pero también un cebo típico para hacer que llames sin fijarte en lo que va a costarte.', desc:`Los números que empiezan por ${ES_PREMIUM_PREFIXES.join(', ')} tienen un coste por minuto o por llamada elevado en España. Legítimos en servicios de pago declarados, pero un señuelo habitual para hacer llamar a la víctima.`});
+      findings.push({ dim:'threat',sev:'high', title:'Prefijo español de tarificación especial', basic:'Empieza por un prefijo español con tarifa elevada por llamada o por minuto.', eli5:'Es como una cabina de teléfono que cobra mucho más de lo normal por minuto — legal si el servicio lo declara claramente, pero también un cebo típico para hacer que llames sin fijarte en lo que va a costarte.', desc:`Los números que empiezan por ${ES_PREMIUM_PREFIXES.join(', ')} tienen un coste por minuto o por llamada elevado en España. Legítimos en servicios de pago declarados, pero un señuelo habitual para hacer llamar a la víctima.`});
     }
     if(/^[5-9]\d{4,5}$/.test(nationalNumber) && nationalNumber.length<=6){
-      findings.push({sev:'med', title:'Número corto (posible código SMS Premium)', basic:'Es un número corto de 5-6 dígitos, un formato que usan tanto servicios legítimos como suscripciones no deseadas.', eli5:'Es como un apartado de correos con un número muy corto: algunos son de tu banco enviando avisos, otros son de servicios de suscripción que cobran cada mes sin que te des cuenta.', desc:'Los códigos cortos de 5-6 dígitos se usan tanto para servicios legítimos (avisos de bancos, 2FA) como para suscripciones SMS Premium no deseadas. Verifica con tu operador si el código es oficial de la marca que dice representar.'});
+      findings.push({ dim:'threat',sev:'med', title:'Número corto (posible código SMS Premium)', basic:'Es un número corto de 5-6 dígitos, un formato que usan tanto servicios legítimos como suscripciones no deseadas.', eli5:'Es como un apartado de correos con un número muy corto: algunos son de tu banco enviando avisos, otros son de servicios de suscripción que cobran cada mes sin que te des cuenta.', desc:'Los códigos cortos de 5-6 dígitos se usan tanto para servicios legítimos (avisos de bancos, 2FA) como para suscripciones SMS Premium no deseadas. Verifica con tu operador si el código es oficial de la marca que dice representar.'});
     }
   }
 
@@ -17705,7 +17872,7 @@ function analyzePhoneNumber(raw){
   // metadatos de numeración se añade SIEMPRE (arriba), así que ese conteo dejaría de disparar
   // nunca este aviso. Se pasa a contar solo los hallazgos que no son meramente informativos.
   if(findings.filter(f=>f.sev!=='ok').length===0){
-    findings.push({sev:'ok', title:'Sin patrones de riesgo evidentes en el formato', desc:'El número no coincide con prefijos de tarificación especial ni con patrones típicos de "wangiri". Esto no confirma quién es el titular real: la suplantación del identificador de llamada (spoofing) no se puede detectar solo por el formato.'});
+    findings.push({ dim:'threat',sev:'ok', title:'Sin patrones de riesgo evidentes en el formato', desc:'El número no coincide con prefijos de tarificación especial ni con patrones típicos de "wangiri". Esto no confirma quién es el titular real: la suplantación del identificador de llamada (spoofing) no se puede detectar solo por el formato.'});
   }
   return findings;
 }
@@ -17715,7 +17882,7 @@ document.getElementById('phone-analyze-btn').addEventListener('click', ()=>{
   const out = document.getElementById('sms-results');
   if(!raw.trim()){ out.innerHTML = '<p class="hint">Escribe un número de teléfono.</p>'; return; }
   const findings = analyzePhoneNumber(raw);
-  const score = computeScore(findings);
+  const score = computeHeadlineScore(findings, 'telefono');
   const premium = findings.some(f=>/^Prefijo español de tarificación especial/.test(f.title));
   const wangiri = findings.some(f=>/^Prefijo internacional de riesgo/.test(f.title));
   saveHistory('sms', 'tel: '+raw.trim(), score, {tags: Object.assign({}, premium?{premium:true}:{}, wangiri?{wangiri:true}:{})});
@@ -19916,7 +20083,7 @@ async function analyzeDocumentFile(file){
   } else if(sig.type === 'RTF'){
     result = analyzeRtfBytes(bytes);
   } else {
-    result = { findings:[{sev:'high', title:`Contenido no reconocido como documento: ${sig.label}`, desc:'El archivo no coincide con la estructura esperada de Office (ZIP/OLE), PDF, ni RTF, pese a su nombre o extensión.'}], hyperlinks:[], meta:'' };
+    result = { findings:[{ dim:'threat',sev:'high', title:`Contenido no reconocido como documento: ${sig.label}`, desc:'El archivo no coincide con la estructura esperada de Office (ZIP/OLE), PDF, ni RTF, pese a su nombre o extensión.'}], hyperlinks:[], meta:'' };
   }
   return { ...result, sig, sizeKB:(file.size/1024).toFixed(1) };
 }
@@ -19958,7 +20125,7 @@ document.getElementById('image-analyze-btn').addEventListener('click', async ()=
     const hash = await computeFileHash(f);
     checkHashCorrelation(hash, res.findings);
     status.textContent = 'listo';
-    const score = computeScore(res.findings);
+    const score = computeHeadlineScore(res.findings, 'archivos');
     saveHistory('archivo', f.name, score, {hash});
     const uid = 'im' + Math.random().toString(36).slice(2,10);
     registerReport(uid, {
@@ -20003,7 +20170,7 @@ document.getElementById('doc-analyze-btn').addEventListener('click', async ()=>{
     const hash = await computeFileHash(f);
     checkHashCorrelation(hash, res.findings);
     status.textContent = 'listo';
-    const score = computeScore(res.findings);
+    const score = computeHeadlineScore(res.findings, 'archivos');
     saveHistory('archivo', f.name, score, {hash});
     const uid = 'doc' + Math.random().toString(36).slice(2,10);
     registerReport(uid, {
@@ -20690,7 +20857,7 @@ function classifyAndAnalyzeQrContentCore(raw){
 
 function renderQrOutcome(decodedText, imgLabel){
   const { findings, subType, extraHtml } = classifyAndAnalyzeQrContent(decodedText);
-  const score = computeScore(findings);
+  const score = computeHeadlineScore(findings, 'archivos');
   const shownText = qrDisplaySafe(decodedText); // v206: secretos 2FA / ID de eSIM nunca en pantalla, historial ni informe
   saveHistory('archivo', 'QR: ' + shownText.slice(0,50), score);
   const uid = 'qr' + Math.random().toString(36).slice(2,10);
@@ -21972,7 +22139,7 @@ document.getElementById('exe-analyze-btn').addEventListener('click', async ()=>{
     const hash = await computeFileHash(f);
     checkHashCorrelation(hash, res.findings);
     status.textContent = 'listo';
-    const score = computeScore(res.findings);
+    const score = computeHeadlineScore(res.findings, 'archivos');
     saveHistory('archivo', f.name, score, {hash});
     const uid = 'ex' + Math.random().toString(36).slice(2,10);
     const pdfExtraTitle = res.extraTitle || (hash ? 'Hash SHA-256' : '');
@@ -22817,7 +22984,7 @@ async function analyzeArchiveFile(file){
    liberación de datos temporales (URLs blob:, informes, cachés de correo) y PDF con datos enmascarados. Ver el bloque «v209» al inicio de los scripts. */
 /* v213 — Technical Consolidation: componentes de terceros autohospedados (vendor/) con respaldo a CDN bajo consentimiento, extracción de cadenas
    en Web Worker para binarios grandes, exportación JSON + indicadores observados (IOC) y pruebas/documentación en tests/ y docs/. Ver el bloque «v213». */
-const VIGIA_BUILD = 'v221'; // versión de esta compilación; el nombre de caché del Service Worker (vigia-shell-v221) debe coincidir
+const VIGIA_BUILD = 'v222'; // versión de esta compilación; el nombre de caché del Service Worker (vigia-shell-v221) debe coincidir
 try{ const vEl = document.getElementById('vigia-version'); if(vEl) vEl.textContent = 'Vigía ' + VIGIA_BUILD; }catch(_){ /* sin pie */ }
 const ARTIFACT_EXT_KINDS = Object.freeze({
   png:'image', jpg:'image', jpeg:'image', gif:'image', bmp:'image', webp:'image', svg:'image',
@@ -23075,7 +23242,7 @@ document.getElementById('archive-analyze-btn').addEventListener('click', async (
     const hash = await computeFileHash(f);
     checkHashCorrelation(hash, res.findings);
     status.textContent = 'listo';
-    const score = computeScore(res.findings);
+    const score = computeHeadlineScore(res.findings, 'archivos');
     saveHistory('archivo', f.name, score, {hash});
     const uid = 'zp' + Math.random().toString(36).slice(2,10);
     const listingText = res.listing.length ? res.listing.map(e=>e.name).join('\n') : '';

@@ -1,4 +1,11 @@
-/* Service Worker de Vigía — v221 (Mobile App Intelligence).
+/* Service Worker de Vigía — v222 (Risk & Coverage Engine II).
+
+   Cambios de v222 respecto a v221: ninguno de comportamiento en este archivo. v222 añade en el .html el registro de reglas versionado
+   (dimensión por ID, no por texto), los veredictos separados de Amenaza / Autenticidad / Privacidad y el registro de comprobaciones
+   por módulo con cobertura local y externa; este worker solo sube CACHE_VERSION para que HTML y caché vayan juntos.
+   manifest.json no cambia en v222.
+
+   --- Notas de v221 (siguen vigentes) ---
 
    Cambios de v221 respecto a v220: ninguno de comportamiento en este archivo. v221 añade en el .html el contraste de la app (APK/IPA),
    el acceso manual ampliado a εxodus Privacy con comparación local de versión/firma, la comparación local de dos APK y la búsqueda
@@ -69,7 +76,7 @@
      consulta, peticiones a otros orígenes, ni respuestas con Cache-Control: no-store.
    - Cada ámbito (scope) usa su propia caché; limpiar una no toca las de otras apps del
      mismo origen. */
-const CACHE_VERSION = 'vigia-shell-v221';
+const CACHE_VERSION = 'vigia-shell-v222';
 const CACHE_PREFIX  = 'vigia-shell-';
 
 const SCOPE_URL  = new URL(self.registration.scope);      // p. ej. https://host/vigia-pwa/
