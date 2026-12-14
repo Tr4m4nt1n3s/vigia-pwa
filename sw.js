@@ -1,4 +1,12 @@
-/* Service Worker de Vigía — v220 (Email, SMS & Phone Intelligence).
+/* Service Worker de Vigía — v221 (Mobile App Intelligence).
+
+   Cambios de v221 respecto a v220: ninguno de comportamiento en este archivo. v221 añade en el .html el contraste de la app (APK/IPA),
+   el acceso manual ampliado a εxodus Privacy con comparación local de versión/firma, la comparación local de dos APK y la búsqueda
+   iOS directa a Apple (sin el proxy público allorigins.win); este worker solo sube CACHE_VERSION para que HTML y caché vayan juntos.
+   Las consultas externas siguen sin pasar por el Service Worker (van directas del navegador al proveedor, tras el permiso).
+   manifest.json no cambia en v221.
+
+   --- Notas de v220 (siguen vigentes) ---
 
    Cambios de v220 respecto a v219: ninguno de comportamiento en este archivo. v220 añade en el .html comprobaciones opcionales de los
    dominios de un correo, SMS o QR (reutilizando el motor de v217) y accesos manuales (Internet.nl, CNMC, Have I Been Pwned); este worker
@@ -61,7 +69,7 @@
      consulta, peticiones a otros orígenes, ni respuestas con Cache-Control: no-store.
    - Cada ámbito (scope) usa su propia caché; limpiar una no toca las de otras apps del
      mismo origen. */
-const CACHE_VERSION = 'vigia-shell-v220';
+const CACHE_VERSION = 'vigia-shell-v221';
 const CACHE_PREFIX  = 'vigia-shell-';
 
 const SCOPE_URL  = new URL(self.registration.scope);      // p. ej. https://host/vigia-pwa/

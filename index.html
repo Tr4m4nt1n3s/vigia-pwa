@@ -511,12 +511,12 @@ p.panel-sub{color:var(--text-dim);font-size:calc(14.5px * var(--fs-scale));margi
 .card:has(> .verdict){display:flex;flex-direction:column;}
 .card:has(> .verdict) > .row:has(.export-pdf-btn){order:5;margin-top:14px;margin-bottom:0 !important;}
 label.field-label{display:block;font-size:calc(14.5px * var(--fs-scale));color:var(--text-dim);margin-bottom:6px;font-family:var(--sans);letter-spacing:0.02em;}
-textarea, input[type=text], input[type=file], select{
+textarea, input[type=text], input[type=date], input[type=file], select{
   width:100%;background:var(--input-bg);border:1px solid var(--line);border-radius:8px;
   color:var(--text);font-family:var(--sans);font-size:calc(15.5px * var(--fs-scale));padding:10px 12px;
   resize:vertical;outline:none;transition:border-color .15s;
 }
-textarea:focus, input[type=text]:focus, select:focus{border-color:var(--signal);}
+textarea:focus, input[type=text]:focus, input[type=date]:focus, select:focus{border-color:var(--signal);}
 textarea.field-error{border-color:var(--danger);}
 .field-error-text{display:none;color:var(--danger);font-size:calc(14.5px * var(--fs-scale));margin:6px 0 0;}
 textarea.field-error + .field-error-text{display:block;}
@@ -2022,7 +2022,7 @@ footer .credits .license-line{letter-spacing:0.01em;}
       <details class="eli5-details" style="margin:-4px 0 14px;">
         <summary class="eli5-summary">¿Cómo funciona esta consulta externa?</summary>
         <p class="hint" style="margin-top:8px;">Vigía no puede descargar ni escanear el binario real de una app de la tienda (ni Google ni Apple lo permiten desde un navegador). Lo que sí hace: <b style="color:var(--text);">verificar la identidad real del editor</b> mediante la API pública de Apple, y ayudarte a encontrar el informe real de <b style="color:var(--text);">rastreadores y permisos</b> en fuentes independientes fiables, para completar después el formulario manual con lo que veas ahí.</p>
-        <p class="hint" style="margin-top:8px;">La búsqueda en App Store no puede llamar a Apple directamente desde el navegador (no lo permite), así que pasa primero por <span style="font-family:var(--mono);">allorigins.win</span>, un servicio-puente público y gratuito de solo lectura, antes de llegar a la API real de Apple. Si ese servicio-puente falla o está saturado, la búsqueda de App Store puede no responder aunque el resto de Vigía funcione con normalidad.</p>
+        <p class="hint" style="margin-top:8px;">La búsqueda en App Store consulta <b style="color:var(--text);">directamente a Apple</b> (<span style="font-family:var(--mono);">itunes.apple.com</span>), tras pedirte permiso. Apple no documenta que permita esa consulta desde una página web: si el navegador la bloquea, Vigía <b style="color:var(--text);">no</b> la envía por ningún servicio-puente público (veía cada búsqueda entera); te ofrece abrir tú la consulta en una pestaña y rellenar el formulario manual con lo que veas.</p>
       </details>
 
       <div class="row">
@@ -2111,6 +2111,7 @@ footer .credits .license-line{letter-spacing:0.01em;}
       <label class="field-label" for="app-file">Archivo .apk o .ipa</label>
       <input type="file" id="app-file" accept=".apk,.ipa">
       <p class="hint mt">Todo se procesa en tu navegador, sin subir el archivo a ningún sitio ni instalarlo o ejecutarlo en ningún momento. Se extraen y analizan: permisos (y permisos peligrosos), librerías y SDKs de terceros, SDKs de publicidad, Firebase, dominios embebidos, certificado/firma, hash SHA-256 (con enlace opcional a VirusTotal) y posibles empaquetadores/protectores. Es una extracción heurística: puede no detectar todo, y no sustituye un análisis estático/dinámico completo.</p>
+      <label class="hint" style="display:flex;gap:8px;align-items:flex-start;margin-top:8px;"><input type="checkbox" id="appfile-applinks" style="margin-top:3px;"> <span>Comprobar también los App Links (solo APK): Vigía pediría <span style="font-family:var(--mono);">/.well-known/assetlinks.json</span> a los dominios que declare la app. <b>Sale a internet</b>: esos dominios (los elige quien hizo la app) verían tu IP. Desactivado por defecto; no funciona en modo exclusivamente local.</span></label>
       <div class="row mt">
         <button class="btn" id="appfile-analyze-btn">Extraer y analizar app</button>
         <button class="btn ghost" id="appfile-clear-btn">Limpiar</button>
@@ -3099,10 +3100,10 @@ const EXTERNAL_PROVIDERS = Object.freeze({
   binlist: { kind:'query', name:'binlist.net · banco emisor (BIN)', hosts:['lookup.binlist.net','binlist.net'],
     purpose:'Identificar el banco y el tipo de una tarjeta a partir de sus primeros dígitos.',
     sends:'Solo los primeros dígitos (BIN) de la tarjeta; nunca el número completo.', notes:'' },
-  itunes_proxy: { kind:'query', name:'allorigins.win (proxy) → Apple iTunes · buscar una app', hosts:['api.allorigins.win'],
+  itunes: { kind:'query', name:'Apple · API pública de iTunes (buscar una app)', hosts:['itunes.apple.com'],
     purpose:'Buscar una app de iOS en la tienda oficial para comprobar quién la publica de verdad.',
-    sends:'El identificador de la app o el texto de búsqueda que has escrito.',
-    notes:'La petición pasa por un proxy público (allorigins.win), que la ve entera, y llega a Apple a través de él.' },
+    sends:'El identificador de la app o el texto de búsqueda que has escrito. Apple ve también tu dirección IP.',
+    notes:'Consulta directa a Apple, sin intermediarios (v221: ya no se usa un proxy público). Si el navegador la bloquea —Apple no documenta que permita este uso desde una página web (CORS)—, Vigía no recurre a otro servicio: te ofrece abrir tú la consulta.' },
   formspree: { kind:'query', name:'Formspree · formulario de contacto', hosts:['formspree.io'],
     purpose:'Enviar el mensaje que escribes en el formulario de contacto.',
     sends:'Los campos del formulario tal como los has escrito (nombre, correo si lo indicas, mensaje).',
@@ -3143,7 +3144,8 @@ const EXTERNAL_NAV = Object.freeze({
   shodan:       { data:true, name:'Shodan', hosts:['shodan.io'], sends:'La IP analizada.' },
   ipinfo:       { data:true, name:'IPinfo', hosts:['ipinfo.io'], sends:'La IP analizada.' },
   googleplay:   { data:true, name:'Google Play', hosts:['play.google.com'], sends:'El nombre del paquete de la app o el texto buscado.' },
-  exodus:       { data:true, name:'εxodus Privacy', hosts:['exodus-privacy.eu.org'], sends:'El nombre del paquete de la app.' },
+  exodus:       { data:true, name:'εxodus Privacy', hosts:['exodus-privacy.eu.org'], sends:'El nombre del paquete de la app (aparece en la dirección).' },
+  appstore:     { data:true, name:'App Store / API pública de Apple (en el navegador)', hosts:['apps.apple.com','itunes.apple.com'], sends:'El identificador numérico de la app o el texto buscado, que aparece en la dirección. Apple ve también tu IP.' },
   google:       { data:true, name:'Google (búsqueda)', hosts:['google.com'], sends:'El texto buscado: puede ser un número de teléfono completo o el nombre de una app. Google lo recibe junto con tu IP.' },
   greynoise:    { data:true, name:'GreyNoise Visualizer', hosts:['viz.greynoise.io'], sends:'La IP analizada.' },
   ripestat:     { data:true, name:'RIPEstat', hosts:['stat.ripe.net'], sends:'La IP analizada.' },
@@ -3249,10 +3251,7 @@ function describeExternalRequest(id, url, opts){
     else if(id === 'ipify') t = '(sin datos tuyos: devuelve la IP desde la que te conectas)';
     else if(id === 'ipapi') t = decodeURIComponent(u.pathname.replace(/^\//,''));
     else if(id === 'binlist') t = 'BIN ' + decodeURIComponent(u.pathname.replace(/^\//,''));
-    else if(id === 'itunes_proxy'){
-      const inner = new URL(g('url'));
-      t = inner.hostname + ' · ' + (inner.searchParams.get('term') ? 'búsqueda «' + inner.searchParams.get('term') + '»' : 'app ' + (inner.searchParams.get('id') || '?'));
-    }
+    else if(id === 'itunes') t = g('term') ? 'Búsqueda de app «' + g('term') + '»' : 'App con id ' + (g('id') || '?');
   }catch(_){ t = ''; }
   return String(t || (u ? u.hostname : '')).slice(0, 300);
 }
@@ -5999,7 +5998,7 @@ function renderFileIntelligence(uid){
     <div class="ce-out mt" aria-live="polite"></div>
   </div>`;
 }
-function renderHashBlock(hash, uid){
+function renderHashBlock(hash, uid, opts){
   if(!hash){
     return `<div class="result-block"><h3>Huella digital del archivo <span class="only-avanzado">(hash SHA-256)</span></h3><p class="hint">No se pudo calcular en este navegador (requiere un contexto seguro: https:// o localhost, algunos navegadores lo bloquean si el archivo se abre en local con file://).</p></div>`;
   }
@@ -6008,7 +6007,7 @@ function renderHashBlock(hash, uid){
   return `<div class="result-block"><h3>Huella digital del archivo <span class="only-avanzado">(hash SHA-256)</span></h3>
     <div class="hint" style="font-family:var(--mono);word-break:break-all;background:var(--input-bg);padding:8px;border-radius:6px;">${escapeHtml(hash)}</div>
     <div class="manual-links mt">${privNavLink('virustotal', 'https://www.virustotal.com/gui/file/' + enc, 'Buscar este hash en VirusTotal ↗')}${privNavLink('bazaar', 'https://bazaar.abuse.ch/sample/' + enc + '/', 'Buscar en MalwareBazaar ↗', { cls:'only-avanzado' })}${privNavLink('circl_hashlookup', FI_CIRCL_BASE + enc, 'CIRCL hashlookup (JSON, en el navegador) ↗', { cls:'only-avanzado' })}</div>
-    <p class="hint only-avanzado">Accesos manuales: no se sube ni se descarga ninguna muestra; solo viaja el hash, y únicamente cuando pulsas el enlace y lo confirmas. La API de MalwareBazaar exige una clave, por eso Vigía no la consulta por ti.</p>${intel}
+    <p class="hint only-avanzado">Accesos manuales: no se sube ni se descarga ninguna muestra; solo viaja el hash, y únicamente cuando pulsas el enlace y lo confirmas. La API de MalwareBazaar exige una clave, por eso Vigía no la consulta por ti.</p>${opts && opts.note ? '<p class="hint">' + opts.note + '</p>' : ''}${intel}
   </div>`;
 }
 
@@ -8405,8 +8404,8 @@ async function ceRunCheck(checkId, host, opts){
 /* ---------------------------- Evidencia en memoria + informes ---------------------------- */
 const ceStore = {};   // uid del informe -> { adapterId -> { evidence, include } }   SOLO memoria; jamás historial ni localStorage
 const fiStore = {};   // v218: uid del informe -> hash SHA-256 del archivo analizado. SOLO memoria (no va al DOM ni al historial); se borra con el resto de la evidencia
-function ceClearAll(){ Object.keys(ceStore).forEach(k => { delete ceStore[k]; }); Object.keys(fiStore).forEach(k => { delete fiStore[k]; }); }
-function cePrune(){ Object.keys(ceStore).forEach(k => { if(typeof reportStore === 'undefined' || !reportStore[k]) delete ceStore[k]; }); Object.keys(fiStore).forEach(k => { if(typeof reportStore === 'undefined' || !reportStore[k]) delete fiStore[k]; }); }
+function ceClearAll(){ Object.keys(ceStore).forEach(k => { delete ceStore[k]; }); Object.keys(fiStore).forEach(k => { delete fiStore[k]; }); try{ if(typeof appFactsClearAll === 'function') appFactsClearAll(); }catch(_){ /* v221 */ } }
+function cePrune(){ Object.keys(ceStore).forEach(k => { if(typeof reportStore === 'undefined' || !reportStore[k]) delete ceStore[k]; }); Object.keys(fiStore).forEach(k => { if(typeof reportStore === 'undefined' || !reportStore[k]) delete fiStore[k]; }); try{ if(typeof appFactsPrune === 'function') appFactsPrune(); }catch(_){ /* v221 */ } }
 function ceRemember(uid, ev, key, findings){   // v219: key distinto por IP (varias IP en un mismo informe) y hallazgos completos para reutilizar el resultado
   if(typeof reportStore === 'undefined' || !reportStore[uid] || privSessionBlocked()) return false;
   cePrune(); const bag = (ceStore[uid] = ceStore[uid] || {}); bag[key || ev.adapter] = { evidence: ev, include: false, findings: findings || null };
@@ -13617,15 +13616,25 @@ function normalizeFingerprint(hex){
   return (hex||'').replace(/[^0-9a-fA-F]/g,'').toUpperCase();
 }
 async function verifyAssetLinks(host, packageName, certFingerprintHex, fetchFn){
-  const f = fetchFn || (typeof fetch !== 'undefined' ? fetch : null);
-  if(!f) return { status:'no-fetch' };
+  /* v221: sin fetchFn inyectada (uso real) la petición sale endurecida: sin cookies ni Referer, sin redirecciones, con tiempo máximo y
+     cancelable por «Borrar datos»/revocar permisos. Las pruebas siguen inyectando su propia fetchFn. */
+  let f = fetchFn || null, op = null, timer = null;
+  if(!f){
+    if(typeof fetch === 'undefined') return { status:'no-fetch' };
+    if(privInternalHostReason(host)) return { status:'network-error', error:'destino interno o privado: no se consulta' };
+    op = privOpBegin('App Links · ' + host); const ctl = new AbortController();
+    op.ctl.signal.addEventListener('abort', () => ctl.abort(), { once:true }); timer = setTimeout(() => ctl.abort(), 8000);
+    f = (u, o) => fetch(u, Object.assign({}, o, { credentials:'omit', referrerPolicy:'no-referrer', redirect:'error', signal: ctl.signal }));
+  }
   const url = `https://${host}/.well-known/assetlinks.json`;
   let res;
   try{ res = await f(url, {mode:'cors'}); }
-  catch(e){ return { status:'network-error', error:String(e&&e.message||e) }; }
-  if(!res || !res.ok) return { status:'http-error', code: res?res.status:null };
+  catch(e){ if(timer) clearTimeout(timer); if(op) privOpEnd(op); return { status:'network-error', error:String(e&&e.message||e) }; }
+  if(timer) clearTimeout(timer);
+  if(!res || !res.ok){ if(op) privOpEnd(op); return { status:'http-error', code: res?res.status:null }; }
   let json;
-  try{ json = await res.json(); } catch(e){ return { status:'parse-error' }; }
+  try{ const txt = await res.text(); if(txt.length > 1024 * 1024) throw new Error('demasiado grande'); json = JSON.parse(txt); } catch(e){ if(op) privOpEnd(op); return { status:'parse-error' }; }
+  if(op) privOpEnd(op);
   if(!Array.isArray(json)) return { status:'parse-error' };
   const wantFp = normalizeFingerprint(certFingerprintHex);
   const entry = json.find(e => e && e.target && e.target.package_name === packageName &&
@@ -14709,7 +14718,8 @@ function buildSplitApkSection(info){
   return { finding, html };
 }
 
-async function analyzeApkFile(file){
+async function analyzeApkFile(file, opts){
+  opts = opts || {};   // v221: { skipExternal } (comparación local: nada sale del dispositivo) · { checkAppLinks } (opt-in: assetlinks.json)
   await ensureJSZip();
   const fileBytes = new Uint8Array(await file.arrayBuffer());
   const zip = await JSZip.loadAsync(fileBytes);
@@ -14877,6 +14887,7 @@ async function analyzeApkFile(file){
   // v206-01: la conclusión «sin firma» ya NO se emite aquí (antes de mirar v2/v3). Se decide más abajo, tras detectApkSigningBlock().
   const metaInfPresent = names.some(n=>n.startsWith('META-INF/'));
   const sigFile = names.find(n=>/^META-INF\/.*\.(RSA|DSA|EC)$/i.test(n));
+  let certInfo = null; // v221: datos del certificado v1 EXTRAÍDO (no verificado), para el contraste y la comparación de versiones
   let certFingerprint = null; // se rellena si se pudo leer el certificado — reutilizada más abajo para el cruce dominio↔paquete↔certificado (App Links)
   if(sigFile && zipEntryTooLarge(zip.file(sigFile))){
     findings.push({sev:'high', title:'Archivo de firma con tamaño descomprimido anómalo', basic:'El archivo de firma declara un tamaño imposible de grande, un truco típico para saturar quien intenta abrirlo.', eli5:'Igual que con el manifiesto: la etiqueta dice un peso pequeño pero por dentro sería enorme — Vigía no lo abre, y esa mentira sobre el tamaño ya es en sí misma una señal de alarma.', desc:`"${sigFile}" declara un tamaño real muy por encima de lo esperado para un certificado de firma. Vigía no lo descomprime; es en sí misma una señal de "bomba de descompresión".`});
@@ -14887,6 +14898,7 @@ async function analyzeApkFile(file){
       if(cert){
         const fingerprint = await sha256Hex(sigBuf.slice(cert.start, cert.end));
         certFingerprint = fingerprint;
+        certInfo = { sha256: fingerprint, sha1: await sha1Hex(sigBuf.slice(cert.start, cert.end)), subject: cert.subject || null, subjectO: cert.subjectO || null, subjectCN: cert.subjectCN || null, issuer: cert.issuer || null, notBefore: cert.notBefore || null, notAfter: cert.notAfter || null, serialHex: cert.serialHex || null, isDebug: !!cert.isDebugCert, source: 'v1_pkcs7_extracted' };
         findings.push({sev:'ok', dim:'authenticity', title:'Certificado de firma (v1) leído', desc:`Emisor: ${cert.issuer}\nSujeto: ${cert.subject}\nValidez: ${cert.notBefore} → ${cert.notAfter}\nSerie: ${cert.serialHex}\nHuella SHA-256: ${fingerprint}${cert.selfSigned?'\n(Autofirmado, normal en Android: no usa una CA como TLS.)':''}`});
         if(cert.isDebugCert) findings.push({sev:'high', dim:'authenticity', title:'Firmado con certificado de depuración (debug) de Android', basic:'La app está firmada con un certificado de pruebas para desarrolladores, no uno real de producción.', eli5:'Es como si un producto llegara a la tienda todavía con la etiqueta de "prototipo de fábrica" pegada — ese certificado es público y cualquiera puede usarlo, así que no demuestra que la app venga de quien dice ser.', desc:'Coincide con el patrón del keystore de depuración por defecto de Android Studio (CN=Android Debug). Una app publicada así nunca debería llegar a producción: cualquiera puede firmar apps con esa misma clave de depuración estándar y hacerlas pasar por actualizaciones.'});
         const notAfterDate = new Date(cert.notAfter.replace(' UTC','Z').replace(' ','T'));
@@ -14929,7 +14941,19 @@ async function analyzeApkFile(file){
   // fetch en directo: puede fallar por falta de conexión o porque el servidor no habilita
   // CORS para este archivo (no todos los sitios lo hacen); un fallo de red no se interpreta
   // como señal negativa, solo como "no se pudo comprobar".
-  if(manifestInfo && manifestInfo.appLinkDomains && manifestInfo.appLinkDomains.length && packageName){
+  /* v221 — hallazgo heredado corregido: hasta v220, ANALIZAR un APK hacía hasta 15 peticiones https a los dominios que el propio manifiesto
+     declara (fetch directo, sin permiso, sin pasar por el Centro de privacidad, también en «modo exclusivamente local» y con un
+     paquete que puede ser hostil: el dominio lo elige quien hizo la app y veía tu IP). Ahora es una comprobación OPCIONAL (casilla
+     desmarcada por defecto), nunca en modo local ni en la comparación de versiones, con tiempo máximo, sin cookies ni Referer,
+     sin redirecciones y cancelable. */
+  const appLinkHosts = (manifestInfo && manifestInfo.appLinkDomains) ? [...new Set(manifestInfo.appLinkDomains.map(d=>d.host))].slice(0, 15) : [];
+  const appLinkWanted = opts.checkAppLinks === true && !opts.skipExternal;
+  const appLinkAllowed = appLinkWanted && !isLocalOnlyMode();
+  if(appLinkHosts.length && packageName && !appLinkAllowed){
+    const why = opts.skipExternal ? 'comparación local: no sale nada del dispositivo' : (appLinkWanted ? 'el modo exclusivamente local está activado' : 'no has marcado la casilla «Comprobar también los App Links»');
+    findings.push({sev:'low', id:'manifest.applink_assetlinks_not_checked', role:'limitation', confidence:1, evidence:{state:'not_queried', hosts:appLinkHosts.length}, title:`App Links no contrastados con los dominios declarados (${appLinkHosts.length})`, basic:'La app declara enlaces a dominios web, pero Vigía no ha contactado con ellos.', eli5:'Es como ver que un paquete dice venir de una tienda, pero no haber llamado a la tienda para comprobarlo.', desc:`No se ha comprobado /.well-known/assetlinks.json de: ${appLinkHosts.join(', ')}. Motivo: ${why}. Vigía no contacta por su cuenta con dominios elegidos por quien hizo el paquete (verían tu IP). Es una limitación de cobertura, no una señal de riesgo.`});
+  }
+  if(manifestInfo && manifestInfo.appLinkDomains && manifestInfo.appLinkDomains.length && packageName && appLinkAllowed){
     const uniqueHosts = [...new Set(manifestInfo.appLinkDomains.map(d=>d.host))].slice(0, 15);
     for(const host of uniqueHosts){
       try{
@@ -14997,7 +15021,23 @@ async function analyzeApkFile(file){
   if(findings.filter(f=>f.sev!=='ok').length===0){
     findings.push({sev:'ok', title:'Sin señales heurísticas relevantes en la extracción', desc:'Extracción básica de metadatos completada sin patrones de riesgo detectados. No sustituye un análisis estático/dinámico completo.'});
   }
-  return { findings, subject: packageName || file.name, manifestCoverageHtml: manifestCoverage.html, splitApkHtml: splitApkSection.html };
+  /* v221: hechos extraídos del paquete para el contraste y la comparación de versiones (solo memoria; nada aquí cambia la puntuación). */
+  let appFacts = null;
+  try{
+    const mi = manifestInfo || {};
+    const libList = [...libHits.entries()].slice(0, APP_FACTS_MAX.libs).map(([name, cat]) => ({ name: String(name).slice(0, 80), cat: String(cat).slice(0, 20) }));
+    appFacts = {
+      platform:'android', packageName: packageName || null, packageSource: manifestInfo ? 'manifest_structural' : (packageInferred ? 'inferred_from_strings' : 'none'),
+      versionName: typeof mi.versionName === 'string' ? mi.versionName.slice(0, 80) : null, versionCode: Number.isInteger(mi.versionCode) ? mi.versionCode : null,
+      minSdk: Number.isInteger(mi.minSdk) ? mi.minSdk : null, targetSdk: Number.isInteger(mi.targetSdk) ? mi.targetSdk : null,
+      permissions: [...permissions].slice(0, APP_FACTS_MAX.perms).sort(), permissionsSource: manifestInfo ? 'structural' : (permissionsInferred ? 'inferred' : 'none'), dangerousPermissions: dangerousPerms.slice(0, APP_FACTS_MAX.perms),
+      components: (mi.components || []).slice(0, APP_FACTS_MAX.components).map(c => ({ tag: String(c.tag || '').slice(0, 20), name: String(c.name || '').slice(0, 200), exported: c.exported === true })),
+      libs: libList, trackers: libList.filter(l => l.cat === 'ads' || l.cat === 'tracker').map(l => l.name),
+      cert: certInfo, sig: { v1: !!sigFile, certRead: !!certInfo, block: !!sigBlock.present, v2: !!sigBlock.v2, v3: !!sigBlock.v3 }, split: splitApkInfo ? splitApkInfo.scope : null,
+      manifestCoverage: manifestCoverage ? manifestCoverage.state : null, fileSha256: null
+    };
+  }catch(_){ appFacts = null; }
+  return { findings, subject: packageName || file.name, manifestCoverageHtml: manifestCoverage.html, splitApkHtml: splitApkSection.html, appFacts };
 }
 
 /* =========================================================================
@@ -16066,7 +16106,15 @@ async function analyzeIpaFile(file){
   if(findings.filter(f=>f.sev!=='ok').length===0){
     findings.push({sev:'ok', title:'Sin señales heurísticas relevantes en la extracción', desc:'Extracción básica de metadatos completada sin patrones de riesgo detectados.'});
   }
-  return { findings, subject: bundleId || file.name, manifestCoverageHtml: plistCoverage.html };
+  let appFacts = null;   // v221: hechos para el contraste (solo memoria)
+  try{
+    const verLk = plistParsed ? plistLookup(plistParsed, 'CFBundleShortVersionString') : null;
+    const sensIos = usageDescriptions.filter(u => ['Camera','Microphone','LocationAlways','LocationWhenInUse','Contacts','PhotoLibrary','FaceID','Motion','Bluetooth','HealthShare','HealthUpdate','CallKit'].some(d => u.includes(d)));
+    appFacts = { platform:'ios', packageName: bundleId || null, packageSource: bundleId ? 'manifest_structural' : 'none', versionName: (verLk && verLk.state === 'found' && typeof verLk.value === 'string') ? verLk.value.slice(0, 80) : null,
+      usageCount: usageDescriptions.length, usageSensitive: sensIos.length, permissionsSource: plistParsed && plistParsed.state === 'found' ? 'structural' : (usageDescriptions.length ? 'inferred' : 'none'),
+      plistState: plistParsed ? plistParsed.state : 'unavailable', provisioning: !!hasProvisioning, entitlementsState: entResult.state, trackers: [...iosHits.entries()].filter(([, c]) => c === 'ads' || c === 'tracker').map(([n]) => String(n).slice(0, 80)) };
+  }catch(_){ appFacts = null; }
+  return { findings, subject: bundleId || file.name, manifestCoverageHtml: plistCoverage.html, appFacts };
 }
 
 document.getElementById('appfile-analyze-btn').addEventListener('click', async ()=>{
@@ -16079,7 +16127,8 @@ document.getElementById('appfile-analyze-btn').addEventListener('click', async (
   try{
     status.innerHTML = '<span class="spinner"></span> leyendo y analizando paquete…';
     const isApk = f.name.toLowerCase().endsWith('.apk');
-    const res = isApk ? await analyzeApkFile(f) : await analyzeIpaFile(f);
+    const appLinksBox = document.getElementById('appfile-applinks');
+    const res = isApk ? await analyzeApkFile(f, { checkAppLinks: !!(appLinksBox && appLinksBox.checked) }) : await analyzeIpaFile(f);
     const hash = await computeFileHash(f);
     checkHashCorrelation(hash, res.findings);
     status.textContent = 'listo';
@@ -16096,6 +16145,7 @@ document.getElementById('appfile-analyze-btn').addEventListener('click', async (
       extraTitle: hash ? 'Hash SHA-256 del paquete' : '', extraText: hash || '',
       disclaimer: `Extracción heurística de metadatos del paquete (${isApk?'APK':'IPA'}): permisos, librerías/SDKs, trackers, dominios, certificado/firma y posibles protectores. No incluye análisis de código, comportamiento en ejecución, ni verificación criptográfica completa de la firma.`
     });
+    if(res.appFacts){ res.appFacts.fileSha256 = hash || null; appFactsRemember(uid, res.appFacts); }   // v221: solo memoria
     out.innerHTML = `<div class="card">
       <div class="row" style="justify-content:flex-end;margin-bottom:4px;">${exportButtonHtml(uid)}</div>
       ${renderVerdict(score, null, 'apps', res.findings)}
@@ -16104,7 +16154,9 @@ document.getElementById('appfile-analyze-btn').addEventListener('click', async (
       ${res.splitApkHtml || ''}
       ${renderDimensionBars(computeDimensionScores(res.findings, 'app'))}
       <div class="result-block">${renderFindings(res.findings, 'apps')}</div>
-      ${renderHashBlock(hash, uid)}
+      ${renderAppContrast(res.appFacts)}
+      ${renderHashBlock(hash, uid, { note: escapeHtml('El hash es el del archivo completo que has cargado. Si es un fragmento de una instalación dividida (split/App Bundle) o una copia re-empaquetada, no coincidirá con el de la app completa ni con el que publica la tienda: una coincidencia o un «desconocido» solo hablan de ESTE archivo.') })}
+      ${(isApk && res.appFacts) ? renderExodusPanel(res.appFacts.packageName, uid) + renderApkCompareBox(uid) : ''}
       <p class="disclaimer"><b>Alcance:</b> extracción heurística de metadatos del paquete (${isApk?'APK':'IPA'}): permisos y permisos peligrosos, librerías/SDKs de terceros, trackers, SDKs de publicidad, Firebase, dominios embebidos, certificado de firma y detección de protectores/empaquetadores conocidos. No incluye análisis de código, comportamiento en ejecución, ni verificación criptográfica completa de la firma. Úsalo como apoyo, no como veredicto final de tu MTD.</p>
     </div>`;
     pulseSignal(score);
@@ -16117,13 +16169,306 @@ document.getElementById('appfile-clear-btn').addEventListener('click', ()=>{
   document.getElementById('app-file').value='';
   document.getElementById('appfile-status').textContent='';
   document.getElementById('apps-results').innerHTML='';
+  try{ appFactsClearAll(); }catch(_){ /* v221: los hechos de comparación son datos del análisis */ }
 });
+
+/* =========================================================================
+   v221 — Mobile App Intelligence.
+   Qué añade (todo LOCAL salvo la consulta a Apple, que ya existía y ahora es directa y con permiso):
+   · «Contraste de la app»: qué parte de la identidad de un APK/IPA (paquete, editor/firmante, permisos, rastreadores) se ha LEÍDO del
+     archivo y cuál NO se ha podido verificar. Un permiso sensible o un rastreador conocido no son prueba de malware; que no aparezca
+     nada tampoco lo es de legitimidad.
+   · εxodus Privacy: acceso MANUAL ampliado + comparación LOCAL de versión/fecha/huella del informe con las del archivo. La API de
+     εxodus se usa con una cabecera «Authorization: Token …» en los clientes públicos que la consumen; Vigía no usa ni guarda claves,
+     así que NO se integra. Un informe describe UNA versión (los rastreadores cambian entre versiones): sin evidencia de que informe y
+     archivo coinciden, no se atribuye nada de uno al otro.
+   · Comparación local de dos APK (permisos, componentes, SDK/rastreadores, certificado de firma). El certificado se EXTRAE (v1/PKCS#7);
+     no se verifica la firma criptográfica ni la cadena de confianza. No se instala ni se ejecuta nada y no se envía ningún archivo.
+   · Búsqueda iOS: se elimina el proxy público allorigins.win (veía cada búsqueda entera). Se consulta a Apple directamente y, si el
+     navegador lo bloquea (CORS, que Apple no documenta como permitido), Vigía NO recurre a otro intermediario: ofrece abrirla tú mismo.
+   Nada de esto modifica la puntuación local, se guarda en el historial ni sale del dispositivo. Los datos de comparación viven solo en
+   memoria (appFactsStore) y se borran con el resto de la sesión. */
+const APP_FACTS_MAX = { components:600, libs:80, perms:400 };
+const appFactsStore = {};   // uid del informe -> hechos extraídos del paquete. SOLO memoria: ni DOM, ni historial, ni localStorage
+function appFactsPrune(){ Object.keys(appFactsStore).forEach(k => { if(typeof reportStore === 'undefined' || !reportStore[k]) delete appFactsStore[k]; }); }
+function appFactsClearAll(){ Object.keys(appFactsStore).forEach(k => { delete appFactsStore[k]; }); }
+function appFactsRemember(uid, facts){
+  if(!uid || !facts || typeof reportStore === 'undefined' || !reportStore[uid] || privSessionBlocked()) return false;
+  appFactsPrune(); appFactsStore[uid] = facts;
+  const ks = Object.keys(appFactsStore); if(ks.length > 10) ks.slice(0, ks.length - 10).forEach(k => { delete appFactsStore[k]; });
+  return true;
+}
+async function sha1Hex(bytes){   // solo para comparar con la huella que muestra εxodus (SHA-1 del certificado); no es una garantía criptográfica
+  if(!(window.crypto && window.crypto.subtle)) return null;
+  try{ const d = await crypto.subtle.digest('SHA-1', bytes); return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, '0')).join(''); }catch(_){ return null; }
+}
+
+/* ---------------- Búsqueda iOS: alternativa manual (sin proxy) ---------------- */
+function renderIosManualAlternative(parsed, err){
+  const id = parsed && parsed.appId ? String(parsed.appId) : '';
+  const term = parsed && parsed.term ? String(parsed.term).trim().slice(0, 150) : '';
+  const k = ceClassifyError(err || null, null);
+  const why = (k.reason === 'cors_or_network')
+    ? 'El navegador no ha podido completar la consulta directa a Apple. Lo más probable es que Apple no permita esa consulta desde páginas web (política CORS), aunque también puede ser un fallo de red: desde aquí no se distingue.'
+    : ceReasonText(k.reason);
+  const links = [];
+  if(id){
+    links.push({ dest:'appstore', name:'Ficha oficial en la App Store ↗', href:'https://apps.apple.com/es/app/id' + encodeURIComponent(id) });
+    links.push({ dest:'appstore', name:'Datos públicos de Apple (JSON, se abren en el navegador) ↗', href:'https://itunes.apple.com/lookup?id=' + encodeURIComponent(id) + '&country=es' });
+  }else if(term){
+    links.push({ dest:'appstore', name:'Datos públicos de Apple (JSON, se abren en el navegador) ↗', href:'https://itunes.apple.com/search?term=' + encodeURIComponent(term) + '&country=es&entity=software&limit=5' });
+  }
+  if(id || term) links.push({ dest:'google', name:'Buscar en Google ↗', href:'https://www.google.com/search?q=' + encodeURIComponent('site:apps.apple.com ' + (term || ('id' + id))) });
+  return `<div class="card ios-manual-alt"><h3>Consulta a Apple no completada: alternativa manual</h3>
+    <p class="hint">${escapeHtml(why)} Vigía <b>no</b> usa un servicio-puente público (veía cada búsqueda entera) ni reintenta por otra vía: la consulta la puedes abrir tú.</p>
+    ${links.length ? `<div class="manual-links">${privNavLinks(links, null, '')}</div>` : ''}
+    <p class="hint">Qué mirar en la ficha oficial: el nombre del <b>editor</b> (¿es quien esperas?), el identificador de la app y la sección «Privacidad de la app». Después puedes rellenar el formulario manual con esos datos.</p>
+    ${(term || id) ? `<div class="row mt"><button class="btn ghost fill-manual-btn" data-name="${escapeHtml(term)}" data-id="" data-publisher="">Rellenar formulario manual →</button></div>` : ''}
+  </div>`;
+}
+
+/* ---------------- εxodus Privacy: comparación local informe ↔ archivo ---------------- */
+const XV_PKG_RE = /^[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)+$/;
+function xvValidPackage(p){ return typeof p === 'string' && p.length <= 200 && XV_PKG_RE.test(p); }
+function xvNormFingerprint(v){
+  const s = String(v == null ? '' : v).trim().toLowerCase().replace(/[\s:]/g, '');
+  return (/^[0-9a-f]{40}$/.test(s) || /^[0-9a-f]{64}$/.test(s)) ? s : null;
+}
+function xvParseVersion(v){   // «3.3.1», «3.3.1 (22)», «v3.3.1», «22»
+  const s = String(v == null ? '' : v).trim().slice(0, 80); if(!s) return null;
+  const m = /^(.*?)\s*\((\d{1,12})\)\s*$/.exec(s);
+  const name = (m ? m[1] : s).trim().replace(/^v(?=\d)/i, '').toLowerCase();
+  const code = m ? Number(m[2]) : null;
+  return (name || code != null) ? { name: name || null, code } : null;
+}
+function xvParseDate(v, nowMs){
+  const s = String(v == null ? '' : v).trim(); if(!s) return null;
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s); if(!m) return { state:'invalid' };
+  const t = Date.UTC(+m[1], +m[2] - 1, +m[3]);
+  if(!Number.isFinite(t) || new Date(t).getUTCMonth() !== (+m[2] - 1) || t < Date.UTC(2014, 0, 1) || t > nowMs + 86400000) return { state:'invalid' };
+  return { state:'ok', iso: s, ageDays: Math.floor((nowMs - t) / 86400000) };
+}
+const XV_OVERALL_TEXT = Object.freeze({
+  mismatch: 'El informe NO parece corresponder a este archivo (otra versión u otra firma). No le atribuyas sus rastreadores ni sus permisos: los de otra versión pueden ser distintos.',
+  consistent: 'La versión y la firma coinciden con las del informe: es buena señal de que trata de la misma versión firmada con el mismo certificado. Aun así εxodus analizó SU copia del APK (puede haber compilaciones distintas con el mismo número de versión), y que el informe no liste rastreadores conocidos no significa que no haya ninguno.',
+  version_only: 'Coincide la versión, pero no se ha comparado la firma: no se puede saber si es el mismo APK. Prudencia antes de atribuirle nada al archivo.',
+  signature_only: 'Coincide la firma, pero no se ha podido comparar la versión: el informe puede ser de otra versión. No le atribuyas sus rastreadores.',
+  insufficient: 'Faltan datos para comparar (versión y/o huella de firma). Sin ellos, no atribuyas al archivo los rastreadores del informe.'
+});
+/* local: { versionName, versionCode, certSha1, certSha256 }   rep: { version, date, fingerprint }  (todo texto que escribe la persona) */
+function xvCompareReport(local, rep, nowMs){
+  nowMs = Number.isFinite(nowMs) ? nowMs : Date.now(); local = local || {}; rep = rep || {};
+  const out = { version:{ state:'not_provided' }, fingerprint:{ state:'not_provided' }, date:{ state:'not_provided' }, overall:'insufficient', notes:[] };
+  const rv = xvParseVersion(rep.version);
+  if(rv){
+    const lv = xvParseVersion(local.versionName), lcode = Number.isInteger(local.versionCode) ? local.versionCode : null;
+    if(!lv && lcode == null) out.version = { state:'unknown_local' };
+    else{
+      const repDigitsOnly = rv.code == null && !!rv.name && /^\d{1,12}$/.test(rv.name);
+      let nameEq = null, codeEq = null;
+      if(lv && lv.name && rv.name){ if(lv.name === rv.name) nameEq = true; else if(!(repDigitsOnly && lcode != null)) nameEq = false; }
+      const repCode = rv.code != null ? rv.code : (repDigitsOnly ? Number(rv.name) : null);
+      if(lcode != null && repCode != null) codeEq = (lcode === repCode);
+      if(nameEq === false || codeEq === false) out.version = { state:'different' };
+      else if(nameEq === true || codeEq === true) out.version = { state:'same' };
+      else out.version = { state:'unknown_local' };
+    }
+  }
+  const rawFp = String(rep.fingerprint == null ? '' : rep.fingerprint).trim();
+  if(rawFp){
+    const nf = xvNormFingerprint(rawFp);
+    if(!nf) out.fingerprint = { state:'invalid' };
+    else{
+      const mine = nf.length === 40 ? local.certSha1 : local.certSha256;
+      if(typeof mine !== 'string' || !mine) out.fingerprint = { state:'unknown_local', bits: nf.length === 40 ? 'SHA-1' : 'SHA-256' };
+      else out.fingerprint = { state: mine.toLowerCase() === nf ? 'same' : 'different', bits: nf.length === 40 ? 'SHA-1' : 'SHA-256' };
+    }
+  }
+  const d = xvParseDate(rep.date, nowMs);
+  if(d){ out.date = d; if(d.state === 'ok' && d.ageDays > 365) out.notes.push('El informe tiene más de un año: la app puede haber cambiado desde entonces.'); }
+  const vs = out.version.state, fs = out.fingerprint.state;
+  out.overall = (vs === 'different' || fs === 'different') ? 'mismatch'
+    : (vs === 'same' && fs === 'same') ? 'consistent'
+    : (vs === 'same') ? 'version_only'
+    : (fs === 'same') ? 'signature_only' : 'insufficient';
+  if(fs === 'different') out.notes.push('La huella no coincide: o es otro certificado, o el informe calcula la huella de otra forma. No concluyas nada más allá de que no se puede dar por el mismo APK.');
+  return out;
+}
+const XV_STATE_TEXT = Object.freeze({ same:'Coincide', different:'No coincide', unknown_local:'No comparable (falta el dato del archivo)', not_provided:'No indicado', invalid:'Formato no válido', ok:'Indicada' });
+function xvRenderResult(res, fromFile){
+  const row = (k, v) => `<div class="assess-row"><span>${escapeHtml(k)}</span><span>${v}</span></div>`;
+  const ageTxt = res.date.state === 'ok' ? 'Indicada (hace ' + res.date.ageDays + ' día(s))' : XV_STATE_TEXT[res.date.state];
+  const fpTxt = XV_STATE_TEXT[res.fingerprint.state] + (res.fingerprint.bits ? ' (' + res.fingerprint.bits + ')' : '');
+  const rows = [row('Versión', escapeHtml(XV_STATE_TEXT[res.version.state])), row('Huella de la firma', escapeHtml(fpTxt)), row('Fecha del informe', escapeHtml(ageTxt))].join('');
+  const origin = fromFile ? '' : '<li>Sin un archivo analizado, solo se puede comparar la versión que tú escribas: no hay certificado que cotejar.</li>';
+  return `<div class="ce-box"><p class="hint"><b>${escapeHtml(XV_OVERALL_TEXT[res.overall])}</b></p>
+    <div class="assess-panel only-avanzado">${rows}<div class="assess-lim"><b>Límites</b><ul>${origin}${res.notes.map(n => '<li>' + escapeHtml(n) + '</li>').join('')}<li>Comparación local: no se ha consultado nada. Los datos del informe los has escrito tú.</li><li>Un informe de εxodus lista firmas de rastreadores halladas por análisis estático en un APK; no prueba que estén activos y puede omitir rastreadores que no conoce.</li></ul></div></div></div>`;
+}
+function renderExodusPanel(pkg, uid){
+  if(!xvValidPackage(pkg) || !uid) return '';
+  const url = 'https://reports.exodus-privacy.eu.org/en/reports/search/' + encodeURIComponent(pkg) + '/';
+  const sid = String(uid).replace(/[^A-Za-z0-9]/g, '');
+  const fromFile = !!appFactsStore[uid];
+  const localInput = fromFile ? '' : `<label class="field-label" for="xv-lv-${sid}">Versión de tu app (opcional, la de tu móvil)</label><input type="text" class="xv-local-version" id="xv-lv-${sid}" maxlength="80" autocomplete="off" placeholder="p. ej. 3.3.1">`;
+  return `<div class="result-block xv-panel" data-xv-uid="${escapeHtml(uid)}">
+    <h3>Contraste con el informe de εxodus Privacy (manual)</h3>
+    <p class="hint">εxodus es un proyecto sin ánimo de lucro que lista las firmas de rastreadores que encuentra en un APK. Vigía <b>no lo consulta por ti</b>: su API se usa con una clave (token) y Vigía no usa ni guarda claves. El enlace solo lleva el nombre del paquete y lo abres tú.</p>
+    <div class="manual-links">${privNavLink('exodus', url, 'Informes de rastreadores en εxodus ↗')}</div>
+    <p class="hint"><b>Un informe describe UNA versión concreta</b>: los rastreadores y permisos cambian de una versión a otra. Antes de atribuirle nada a ${fromFile ? 'este archivo' : 'tu app'}, comprueba que coinciden versión y firma. Copia del informe lo que indica (versión, fecha y la huella de «Signed by»):</p>
+    ${localInput}
+    <label class="field-label" for="xv-rv-${sid}">Versión que indica el informe</label><input type="text" class="xv-rep-version" id="xv-rv-${sid}" maxlength="80" autocomplete="off" placeholder="p. ej. 3.3.1 (22)">
+    <label class="field-label" for="xv-rd-${sid}">Fecha del informe</label><input type="date" class="xv-rep-date" id="xv-rd-${sid}">
+    <label class="field-label" for="xv-rf-${sid}">Huella de la firma que indica el informe (opcional)</label><input type="text" class="xv-rep-fp" id="xv-rf-${sid}" maxlength="120" autocomplete="off" spellcheck="false" placeholder="40 o 64 caracteres hexadecimales">
+    <div class="row mt"><button type="button" class="btn ghost xv-compare-btn">Comparar con el archivo (local)</button></div>
+    <div class="xv-out mt" aria-live="polite"></div>
+  </div>`;
+}
+document.addEventListener('click', e => {
+  const btn = e.target.closest && e.target.closest('.xv-compare-btn'); if(!btn) return;
+  const wrap = btn.closest('.xv-panel'); if(!wrap) return;
+  const out = wrap.querySelector('.xv-out'), f = appFactsStore[wrap.dataset.xvUid];
+  const val = c => { const el = wrap.querySelector('.' + c); return el ? String(el.value || '') : ''; };
+  const local = f ? { versionName: f.versionName, versionCode: f.versionCode, certSha1: f.cert && f.cert.sha1, certSha256: f.cert && f.cert.sha256 } : { versionName: val('xv-local-version') };
+  out.innerHTML = xvRenderResult(xvCompareReport(local, { version: val('xv-rep-version'), date: val('xv-rep-date'), fingerprint: val('xv-rep-fp') }), !!f);
+});
+
+/* ---------------- Contraste de la app: qué se ha leído y qué no se ha podido verificar ---------------- */
+const APP_CONTRAST_STATE = Object.freeze({ covered:'Leído del archivo', partial:'Parcial', not_verified:'Extraído, no verificado', not_available:'No disponible', external_manual:'Solo manual (no consultado)' });
+function appContrastRows(facts){
+  const rows = []; if(!facts) return rows;
+  const add = (id, label, state, detail) => rows.push({ id, label, state, detail });
+  const isApk = facts.platform === 'android';
+  // Paquete
+  const idName = isApk ? 'Paquete' : 'Bundle ID';
+  if(facts.packageName){
+    const st = facts.packageSource === 'inferred_from_strings' ? 'partial' : 'covered';
+    add('package', idName, st, `«${facts.packageName}» ${st === 'covered' ? 'leído de la estructura del manifiesto/Info.plist' : 'inferido por texto (el manifiesto no se pudo interpretar entero)'}. Vigía no tiene una lista de identificadores oficiales: que no imite a una marca no prueba que sea el publicado en la tienda; compáralo con la ficha oficial.` + (isApk && facts.split && facts.split !== 'monolithic' ? ' Este archivo parece ser solo una parte de una instalación dividida (split/App Bundle).' : ''));
+  }else add('package', idName, 'not_available', 'No se pudo leer el identificador de la app.');
+  // Editor / firmante
+  if(isApk){
+    const s = facts.sig || {};
+    if(facts.cert){
+      add('publisher', 'Editor / firmante', 'not_verified', `Certificado de firma v1 leído: sujeto «${facts.cert.subjectO || facts.cert.subjectCN || facts.cert.subject || 'sin nombre'}»; huella SHA-256 ${facts.cert.sha256}. Se ha EXTRAÍDO del archivo: no se verifica la firma criptográfica ni la cadena de confianza, y Vigía no sabe si ese certificado es el del editor oficial.`);
+    }else if(s.block){
+      add('publisher', 'Editor / firmante', 'partial', 'Hay un bloque de firma moderno (v2/v3) pero Vigía no extrae su certificado: no puede mostrar quién firma. No es una señal negativa por sí sola.');
+    }else add('publisher', 'Editor / firmante', 'not_available', 'No se ha encontrado ninguna firma legible en el archivo.');
+  }else{
+    add('publisher', 'Editor / firmante', facts.provisioning ? 'not_verified' : 'not_available', facts.provisioning ? 'Incluye un perfil de aprovisionamiento embebido (distribución de desarrollo o interna). La firma de código nunca se verifica criptográficamente.' : 'Sin perfil de aprovisionamiento: habitual en una exportación de la App Store. La firma de código se detecta pero no se verifica.');
+  }
+  // Permisos
+  const pc = Array.isArray(facts.permissions) ? facts.permissions.length : (facts.usageCount || 0);
+  const sens = Array.isArray(facts.dangerousPermissions) ? facts.dangerousPermissions.length : (facts.usageSensitive || 0);
+  if(pc || facts.permissionsSource === 'structural' || facts.permissionsSource === 'inferred'){
+    add('permissions', 'Permisos', facts.permissionsSource === 'inferred' ? 'partial' : 'covered', `${pc} declarado(s), ${sens} sensible(s). Un permiso sensible indica lo que la app PODRÍA pedir al sistema, no que lo use mal ni que sea malware: lo relevante es si encaja con lo que la app dice hacer.`);
+  }else add('permissions', 'Permisos', facts.platform === 'ios' && facts.plistState && facts.plistState !== 'found' ? 'not_available' : 'covered', 'No se han encontrado permisos declarados en las partes leídas.');
+  // Rastreadores
+  const tn = Array.isArray(facts.trackers) ? facts.trackers : [];
+  add('trackers', 'Rastreadores / SDK', 'partial', (tn.length ? `${tn.length} de publicidad/analítica reconocido(s): ${tn.slice(0, 8).join(', ')}${tn.length > 8 ? '…' : ''}. ` : 'Ninguno reconocido de la lista curada. ') + 'La lista de Vigía es corta y por cadenas de texto: no es un catálogo exhaustivo y no prueba que estén activos.');
+  // Informe externo
+  if(isApk) add('external', 'Informe de εxodus Privacy', 'external_manual', 'No consultado. Cotéjalo a mano con el panel de más abajo (versión y firma).');
+  else add('external', 'Informe de rastreadores', 'external_manual', 'εxodus cubre apps Android. Para iOS, la sección «Privacidad de la app» de la ficha de la App Store es lo que declara el editor.');
+  return rows;
+}
+function renderAppContrast(facts){
+  const rows = appContrastRows(facts); if(!rows.length) return '';
+  const lab = st => rows.filter(r => st.indexOf(r.state) >= 0).map(r => r.label.toLowerCase()).join(', ');
+  const ok = lab(['covered']), nv = lab(['not_verified']), no = lab(['partial', 'not_available', 'external_manual']);
+  const simple = 'Vigía ha leído del archivo: ' + (ok || 'casi nada') + '.' + (nv ? ' Ha extraído, pero sin poder verificar: ' + nv + '.' : '') + ' No ha podido comprobar del todo: ' + (no || 'nada') + '. Los permisos sensibles y los rastreadores no son, por sí solos, una prueba de malware, y que no aparezca nada tampoco prueba que la app sea legítima.';
+  const body = rows.map(r => `<div class="assess-row"><span>${escapeHtml(r.label)}</span><span><b>${escapeHtml(APP_CONTRAST_STATE[r.state])}</b>. ${escapeHtml(r.detail)}</span></div>`).join('');
+  return `<div class="result-block app-contrast"><h3>Contraste de la app: qué se ha podido comprobar</h3>
+    <p class="hint only-basico">${escapeHtml(simple)}</p>
+    <div class="assess-panel only-avanzado">${body}</div></div>`;
+}
+
+/* ---------------- Comparación local de dos APK ---------------- */
+function appCmpSet(x){ return new Set(Array.isArray(x) ? x : []); }
+function compareApkFacts(a, b){
+  a = a || {}; b = b || {};
+  const strip = p => String(p).replace(/^android\.permission\./, '');
+  const sa = appCmpSet(a.permissions), sb = appCmpSet(b.permissions);
+  const permAdded = [...sb].filter(p => !sa.has(p)).sort(), permRemoved = [...sa].filter(p => !sb.has(p)).sort();
+  const sensB = appCmpSet(b.dangerousPermissions);
+  const permAddedSens = permAdded.filter(p => sensB.has(p));
+  const ckey = c => c.tag + ':' + c.name;
+  const ca = new Map((a.components || []).map(c => [ckey(c), c])), cb = new Map((b.components || []).map(c => [ckey(c), c]));
+  const compAdded = [...cb.keys()].filter(k => !ca.has(k)), compRemoved = [...ca.keys()].filter(k => !cb.has(k));
+  const newlyExported = [...cb.keys()].filter(k => cb.get(k).exported && (!ca.has(k) || !ca.get(k).exported));
+  const la = new Set((a.libs || []).map(l => l.name)), lb = new Set((b.libs || []).map(l => l.name));
+  const ta = new Set(a.trackers || []), tb = new Set(b.trackers || []);
+  const trkAdded = [...tb].filter(t => !ta.has(t)).sort(), trkRemoved = [...ta].filter(t => !tb.has(t)).sort();
+  const libAdded = [...lb].filter(t => !la.has(t)).sort(), libRemoved = [...la].filter(t => !lb.has(t)).sort();
+  const sameFile = !!(a.fileSha256 && b.fileSha256 && a.fileSha256 === b.fileSha256);
+  const samePackage = !!(a.packageName && b.packageName) ? a.packageName === b.packageName : null;
+  let order = 'unknown';
+  if(Number.isInteger(a.versionCode) && Number.isInteger(b.versionCode)) order = b.versionCode > a.versionCode ? 'newer' : (b.versionCode < a.versionCode ? 'older' : 'same_code');
+  const certState = (a.cert && b.cert) ? (a.cert.sha256 === b.cert.sha256 ? 'same' : 'different') : 'unknown';
+  const list = arr => arr.slice(0, 12).join(', ') + (arr.length > 12 ? ' … (+' + (arr.length - 12) + ')' : '');
+  const F = [];
+  const f = (sev, id, title, desc, dim) => F.push({ sev, dim: dim || 'privacy', id: 'cmp.' + id, confidence: 1, evidence: { state: 'structural_manifest' }, role: 'context', title, desc });
+  if(sameFile) f('ok', 'same_file', 'Son exactamente el mismo archivo', 'Mismo hash SHA-256: no hay nada que comparar.');
+  if(samePackage === false) f('low', 'package_differs', 'No parecen versiones de la misma app: el paquete es distinto', `A: ${a.packageName} · B: ${b.packageName}. La comparación de permisos y componentes puede no tener sentido entre apps distintas.`, 'authenticity');
+  if(order === 'newer') f('ok', 'version_order', 'El archivo comparado es una versión más reciente', `versionCode ${a.versionCode} (${a.versionName || 'sin nombre'}) → ${b.versionCode} (${b.versionName || 'sin nombre'}).`);
+  else if(order === 'older') f('low', 'version_order', 'El archivo comparado es una versión anterior', `versionCode ${a.versionCode} (${a.versionName || 'sin nombre'}) → ${b.versionCode} (${b.versionName || 'sin nombre'}). Una versión anterior puede tener fallos de seguridad ya corregidos.`);
+  else if(order === 'same_code') f('ok', 'version_order', 'Mismo versionCode en los dos archivos', 'Si los archivos difieren, es la misma versión con compilaciones o firmas distintas.');
+  if(permAdded.length) f(permAddedSens.length ? 'low' : 'ok', 'permissions_added', permAddedSens.length ? `${permAddedSens.length} permiso(s) sensible(s) nuevo(s) (de ${permAdded.length} añadidos)` : `${permAdded.length} permiso(s) nuevo(s), ninguno de la lista de sensibles`, `Nuevos: ${list(permAdded.map(strip))}.` + (permAddedSens.length ? ' Un permiso nuevo no significa que la app sea maliciosa: comprueba que encaja con lo que dice hacer esta versión (por ejemplo, en sus notas de la versión).' : ''));
+  if(permRemoved.length) f('ok', 'permissions_removed', `${permRemoved.length} permiso(s) menos`, `Ya no están: ${list(permRemoved.map(strip))}.`);
+  if(newlyExported.length) f('low', 'components_exported', `${newlyExported.length} componente(s) nuevo(s) o recién exportado(s)`, `Accesibles desde otras apps: ${list(newlyExported)}. Exportar un componente es habitual si hay enlaces o integraciones; conviene saber por qué.`);
+  if(compAdded.length || compRemoved.length) f('ok', 'components_changed', `Componentes: +${compAdded.length} / −${compRemoved.length}`, (compAdded.length ? 'Nuevos: ' + list(compAdded) + '. ' : '') + (compRemoved.length ? 'Eliminados: ' + list(compRemoved) + '.' : ''));
+  if(trkAdded.length) f('low', 'trackers_added', `${trkAdded.length} SDK de publicidad/analítica nuevo(s)`, `Nuevos: ${list(trkAdded)}. Detección por cadenas de una lista curada y no exhaustiva: no atribuyas a una versión lo que otra no mostraba sin comprobarlo en un informe de esa versión.`);
+  if(trkRemoved.length) f('ok', 'trackers_removed', `${trkRemoved.length} SDK de publicidad/analítica menos`, `Ya no se reconocen: ${list(trkRemoved)}.`);
+  if(libAdded.length || libRemoved.length) f('ok', 'libs_changed', `Otras librerías reconocidas: +${libAdded.length} / −${libRemoved.length}`, (libAdded.length ? 'Nuevas: ' + list(libAdded) + '. ' : '') + (libRemoved.length ? 'Ya no están: ' + list(libRemoved) + '.' : ''));
+  if(certState === 'different') f('low', 'cert_changed', 'Certificado de firma distinto (extraído, no verificado)', `Huella SHA-256 A: ${a.cert.sha256} · B: ${b.cert.sha256}. Puede ser una versión re-firmada o no oficial, pero también una rotación legítima de clave: verifica el origen de cada archivo. No se ha verificado ninguna firma criptográficamente.`, 'authenticity');
+  else if(certState === 'same') f('ok', 'cert_same', 'Mismo certificado de firma v1 en los dos archivos (extraído, no verificado)', 'Que coincida no demuestra que el certificado sea el del editor oficial ni que la firma sea válida.', 'authenticity');
+  else f('ok', 'cert_unknown', 'No se puede comparar el certificado de firma', 'En uno o en los dos archivos no se ha podido extraer un certificado v1 (los esquemas v2/v3 se detectan, pero Vigía no extrae su certificado).', 'authenticity');
+  if(a.targetSdk != null && b.targetSdk != null && a.targetSdk !== b.targetSdk) f('ok', 'target_sdk', `targetSdk: ${a.targetSdk} → ${b.targetSdk}`, 'Nivel de la API de Android para el que declara estar preparada.');
+  const review = F.filter(x => x.sev === 'low').length;
+  return { sameFile, samePackage, order, perms:{ added:permAdded, removed:permRemoved, addedSensitive:permAddedSens }, components:{ added:compAdded, removed:compRemoved, newlyExported }, trackers:{ added:trkAdded, removed:trkRemoved }, libs:{ added:libAdded, removed:libRemoved }, cert:{ state:certState }, findings:F, reviewPoints:review };
+}
+function renderApkComparison(cmp){
+  const head = cmp.sameFile ? 'Los dos archivos son idénticos.' : (cmp.reviewPoints ? `${cmp.reviewPoints} cambio(s) para revisar entre los dos archivos. «Para revisar» no es «malicioso»: son diferencias que conviene poder explicar.` : 'No se han encontrado diferencias que requieran atención en lo que Vigía compara.');
+  return `<div class="ce-box"><p class="hint"><b>${escapeHtml(head)}</b></p>
+    <div class="factors-list">${cmp.findings.map(renderFinding).join('')}</div>
+    <p class="hint">Comparación local: no se instala ni se ejecuta ningún archivo y no se envía ninguno a ningún sitio. No cambia la puntuación ni se guarda en el historial. Compara solo lo que Vigía extrae (permisos y componentes del manifiesto, SDK por cadenas, certificado v1): no es un análisis de código.</p></div>`;
+}
+function renderApkCompareBox(uid){
+  const sid = String(uid).replace(/[^A-Za-z0-9]/g, '');
+  return `<div class="result-block apkcmp" data-apkcmp-uid="${escapeHtml(uid)}">
+    <h3>Comparar con otra versión de este APK (local)</h3>
+    <p class="hint">Elige otro APK de la misma app para ver qué cambia en permisos, componentes, SDK de publicidad/analítica y certificado de firma. Todo se hace en tu navegador: no se instala, no se ejecuta y no se sube nada. El certificado se <b>extrae</b>; su firma no se verifica criptográficamente.</p>
+    <label class="field-label" for="apkcmp-f-${sid}">Segundo archivo .apk</label>
+    <input type="file" class="apkcmp-file" id="apkcmp-f-${sid}" accept=".apk">
+    <div class="row mt"><button type="button" class="btn ghost apkcmp-run-btn">Comparar</button><span class="hint apkcmp-status"></span></div>
+    <div class="apkcmp-out mt" aria-live="polite"></div>
+  </div>`;
+}
+document.addEventListener('click', async e => {
+  const btn = e.target.closest && e.target.closest('.apkcmp-run-btn'); if(!btn) return;
+  const wrap = btn.closest('.apkcmp'); if(!wrap) return;
+  const out = wrap.querySelector('.apkcmp-out'), st = wrap.querySelector('.apkcmp-status'), base = appFactsStore[wrap.dataset.apkcmpUid];
+  if(!base){ out.innerHTML = '<p class="hint">Ya no hay datos de este análisis en memoria (se borraron o se limpió la sesión): analiza el primer APK de nuevo.</p>'; return; }
+  const inp = wrap.querySelector('.apkcmp-file'), f = inp && inp.files && inp.files[0];
+  if(!f){ out.innerHTML = '<p class="hint">Selecciona el segundo archivo .apk.</p>'; return; }
+  if(!/\.apk$/i.test(f.name)){ out.innerHTML = '<p class="hint">La comparación solo admite archivos .apk.</p>'; return; }
+  const sizeErr = validateFileSize(f, MAX_GENERIC_FILE_SIZE); if(sizeErr){ out.innerHTML = sizeErr; return; }
+  const epoch = _privSessionEpoch; btn.disabled = true; st.innerHTML = '<span class="spinner"></span> analizando el segundo archivo…'; out.innerHTML = '';
+  try{
+    const res = await analyzeApkFile(f, { skipExternal:true });
+    const h = await computeFileHash(f);
+    if(epoch !== _privSessionEpoch || privSessionBlocked() || !document.contains(wrap)) return;
+    if(!res || !res.appFacts) throw new Error('no se pudieron extraer datos comparables');
+    out.innerHTML = renderApkComparison(compareApkFacts(base, Object.assign({}, res.appFacts, { fileSha256: h })));
+    st.textContent = 'listo';
+  }catch(err){
+    st.textContent = ''; out.innerHTML = `<p class="hint">No se pudo comparar (${escapeHtml((err && err.message) || 'error desconocido')}). Comprueba que sea un .apk válido.</p>`;
+  }finally{ btn.disabled = false; }
+});
+window.VigiaAppIntel = Object.freeze({ compareReport: xvCompareReport, normFingerprint: xvNormFingerprint, parseVersion: xvParseVersion, validPackage: xvValidPackage, contrastRows: appContrastRows,
+  compareApk: compareApkFacts, factsCount: () => Object.keys(appFactsStore).length, iosManual: renderIosManualAlternative });
 
 /* ==================== SUB-MÓDULO: BUSCAR APP PÚBLICA (Play Store / App Store) ==================== */
 
-// Proxy público de solo lectura para poder consultar la API de Apple desde el navegador
-// (la API de Apple no envía cabeceras CORS permisivas para peticiones directas).
-const CORS_PROXY = 'https://api.allorigins.win/raw?url=';
+// v221: ya NO hay proxy público (allorigins.win veía cada búsqueda entera). La consulta va directa a Apple; si el navegador la bloquea
+// (Apple no documenta CORS para este uso) se ofrece una alternativa manual, nunca otro intermediario.
 
 function checkPackageBrandImpersonation(pkg){
   const findings = [];
@@ -16189,10 +16534,12 @@ async function lookupIosApp(parsed){
   const base = parsed.appId
     ? `https://itunes.apple.com/lookup?id=${encodeURIComponent(parsed.appId)}&country=es`
     : `https://itunes.apple.com/search?term=${encodeURIComponent(parsed.term)}&country=es&entity=software&limit=5`;
-  const data = await fetchExternalJson(CORS_PROXY + encodeURIComponent(base), { maxBytes: 1024 * 1024 });
+  const data = await fetchExternalJson(base, { maxBytes: 1024 * 1024 });
+  // v221: una respuesta sin «results» NO es «sin resultados» (antes se leía como lista vacía → «no se encontró ninguna app»)
+  if(!data || typeof data !== 'object' || Array.isArray(data) || !Array.isArray(data.results)) throw extError('unexpected_shape', 'Respuesta de Apple con forma inesperada');
   return sanitizeItunesResults(data.results);
 }
-/* v208 — la respuesta llega a través de un proxy CORS público (allorigins.win), es decir, de un intermediario ajeno:
+/* v208 — la respuesta es de un tercero (Apple; hasta v220 llegaba además por un proxy público, retirado en v221):
    se tratan como NO fiables los campos de iTunes. Solo escalares acotados; valoración numérica 0-5 y recuento entero;
    trackViewUrl solo si es un https:// de apple.com sin credenciales (antes se ponía tal cual en un href: un valor
    javascript: habría ejecutado código al pulsarlo, porque la CSP conserva 'unsafe-inline'). */
@@ -16286,9 +16633,7 @@ function renderAndroidResult(parsed){
   const playUrl = pkg
     ? `https://play.google.com/store/apps/details?id=${encodeURIComponent(pkg)}`
     : `https://play.google.com/store/search?q=${encodeURIComponent(parsed.term)}&c=apps`;
-  const exodusUrl = pkg ? `https://reports.exodus-privacy.eu.org/en/reports/search/${encodeURIComponent(pkg)}/` : null;
   const links = [{dest:'googleplay', name: pkg ? 'Ficha oficial en Google Play ↗' : 'Buscar en Google Play ↗', href: playUrl}];
-  if(exodusUrl) links.push({dest:'exodus', name:'Informe de rastreadores en εxodus ↗', href: exodusUrl});
   links.push({dest:'google', name:'Buscar en Google ↗', href:`https://www.google.com/search?q=${encodeURIComponent(pkg||parsed.term||'')}`});
 
   return `<div class="card">
@@ -16304,6 +16649,7 @@ function renderAndroidResult(parsed){
       <p class="hint">Google no expone esta información por API pública. Consulta la sección "Seguridad de los datos" en la ficha oficial, y el informe independiente de εxodus (proyecto sin ánimo de lucro especializado en detectar rastreadores en apps Android):</p>
       <div class="manual-links">${privNavLinks(links, null, '')}</div>
     </div>
+    ${renderExodusPanel(pkg, uid)}
     <div class="row mt">
       <button class="btn ghost fill-manual-btn" data-name="${escapeHtml(parsed.term||'')}" data-id="${escapeHtml(pkg)}" data-publisher="">Rellenar formulario manual con estos datos →</button>
     </div>
@@ -16334,7 +16680,7 @@ document.getElementById('store-analyze-btn').addEventListener('click', async ()=
     pulseSignal();
   }catch(err){
     status.textContent = '';
-    if(isPrivacyBlockError(err)) out.innerHTML = '<p class="hint">' + escapeHtml(err.message) + '.</p>'; else out.innerHTML = `<p class="hint">No se pudo completar la búsqueda (${escapeHtml(err.message||'error de red')}). El servicio de consulta pública puede estar limitando peticiones temporalmente. Inténtalo de nuevo en un momento.</p>`;
+    if(isPrivacyBlockError(err)) out.innerHTML = '<p class="hint">' + escapeHtml(err.message) + '.</p>'; else if(parsed.platform === 'ios') out.innerHTML = renderIosManualAlternative(parsed, err); else out.innerHTML = `<p class="hint">No se pudo completar la búsqueda (${escapeHtml(err.message||'error de red')}). El servicio de consulta pública puede estar limitando peticiones temporalmente. Inténtalo de nuevo en un momento.</p>`;
   }
 });
 document.getElementById('store-clear-btn').addEventListener('click', ()=>{
@@ -22471,7 +22817,7 @@ async function analyzeArchiveFile(file){
    liberación de datos temporales (URLs blob:, informes, cachés de correo) y PDF con datos enmascarados. Ver el bloque «v209» al inicio de los scripts. */
 /* v213 — Technical Consolidation: componentes de terceros autohospedados (vendor/) con respaldo a CDN bajo consentimiento, extracción de cadenas
    en Web Worker para binarios grandes, exportación JSON + indicadores observados (IOC) y pruebas/documentación en tests/ y docs/. Ver el bloque «v213». */
-const VIGIA_BUILD = 'v220'; // versión de esta compilación; el nombre de caché del Service Worker (vigia-shell-v220) debe coincidir
+const VIGIA_BUILD = 'v221'; // versión de esta compilación; el nombre de caché del Service Worker (vigia-shell-v221) debe coincidir
 try{ const vEl = document.getElementById('vigia-version'); if(vEl) vEl.textContent = 'Vigía ' + VIGIA_BUILD; }catch(_){ /* sin pie */ }
 const ARTIFACT_EXT_KINDS = Object.freeze({
   png:'image', jpg:'image', jpeg:'image', gif:'image', bmp:'image', webp:'image', svg:'image',
