@@ -1,0 +1,1117 @@
+/* Vigía v223 — hoja de estilos (extraída del .html; sin cambios de reglas salvo la ruta relativa de las fuentes). */
+/* Fuente accesible (Atkinson Hyperlegible Next, Braille Institute): diseñada para baja
+   visión. Autohospedada a propósito (nunca CDN externo) para no romper la filosofía
+   "local-first, sin llamadas automáticas" del proyecto ni el CSP actual (font-src 'self').
+   4 pesos cargados (los únicos que usa la app: 400 normal, 500 en un sitio puntual, 600
+   en botones/etiquetas/cabeceras, 700 en <b>/<h1-3> por defecto del navegador). Sube estos
+   .woff2 a GitHub en una carpeta /fonts/ junto a este .html si no lo has hecho ya; mientras
+   no estén subidos, el navegador usa automáticamente la fuente de reserva sin romperse. */
+@font-face{
+  font-family:'Atkinson Hyperlegible Next';
+  src:url('../fonts/AtkinsonHyperlegibleNext-Regular.woff2') format('woff2');
+  font-weight:400; font-style:normal; font-display:swap;
+}
+@font-face{
+  font-family:'Atkinson Hyperlegible Next';
+  src:url('../fonts/AtkinsonHyperlegibleNext-Medium.woff2') format('woff2');
+  font-weight:500; font-style:normal; font-display:swap;
+}
+@font-face{
+  font-family:'Atkinson Hyperlegible Next';
+  src:url('../fonts/AtkinsonHyperlegibleNext-SemiBold.woff2') format('woff2');
+  font-weight:600; font-style:normal; font-display:swap;
+}
+@font-face{
+  font-family:'Atkinson Hyperlegible Next';
+  src:url('../fonts/AtkinsonHyperlegibleNext-Bold.woff2') format('woff2');
+  font-weight:700; font-style:normal; font-display:swap;
+}
+:root{
+  /* color-scheme evita que Android/Chrome apliquen su "oscurecimiento forzado"
+     heurístico a una página que no declara explícitamente su esquema de color —
+     causa real de que el modo Claro se viera "a medias" (fondo general invertido
+     a oscuro por el navegador, con solo algunas tarjetas respetadas). */
+  color-scheme: light;
+  /* ---- Tema Claro (accesible, por defecto): fondo crema cálido, alto contraste,
+     pensado para personas mayores/baja visión en móvil. Colores medidos y verificados
+     contra WCAG (todos ≥4.5:1 para texto, la mayoría AAA ≥7:1). ---- */
+  --ink:#F8F7F2;
+  --panel:#F0EDE4;
+  --panel-2:#E8E3D5;
+  --line:#756B50;
+  --text:#171914;
+  --text-dim:#4C4F48;
+  --signal:#0B5C46;
+  --signal-rgb:11,92,70;
+  --signal-dim:#3E806B;
+  --accent2:#1F4FA6;
+  --accent2-rgb:31,79,166;
+  --warn:#8A5A06;
+  /* Petición del usuario: la bombilla de "Consejo de hoy" debía notarse más como amarilla en
+     claro — --warn ahí es un ámbar oscuro (pensado para texto/iconos de advertencia con buen
+     contraste), no un amarillo vivo. Variable dedicada solo para este icono decorativo. */
+  --tip-icon-color:#C99400;
+  --risk-high:#A34800;
+  --danger:#A91F2A;
+  --safe:#0C6B45;
+  /* ---- Variantes "vivas" para elementos gráficos grandes (anillo de veredicto, insignias
+     circulares, franja de pulso, cifras grandes del panel) — NO para texto pequeño. Un
+     experto en accesibilidad señaló que estos colores se veían apagados para personas
+     mayores o con baja visión. Medición real: los de arriba ya están casi al máximo de
+     luminosidad físicamente posible manteniendo AA 4.5:1 como texto sobre crema (ese es el
+     motivo de que se vean oscuros/mate) — no hay margen para aclararlos sin dejar de ser
+     legibles como texto. Pero como relleno de un círculo o trazo de anillo (objeto gráfico,
+     no texto — WCAG 1.4.11, basta ≥3:1) hay mucho más margen: estas variantes son más
+     saturadas y claras, y siguen midiendo ≥3.3:1 contra el fondo crema Y contra el icono
+     blanco que llevan encima. */
+  --warn-fill:#A36D00;
+  --warn-fill-rgb:163,109,0;
+  --risk-high-fill:#D14D00;
+  --danger-fill:#F50A12;
+  --danger-fill-rgb:245,10,18;
+  --safe-fill:#0B894E;
+  --safe-fill-rgb:11,137,78;
+  --signal-fill:#0F8A6B;
+  /* Pista (parte sin rellenar) del anillo de veredicto: --line normal (gris cálido oscuro,
+     L=45%) mide solo 1.12:1 contra el relleno "medio" — casi el mismo tono, así que el arco
+     se funde con el fondo del anillo. Esta pista dedicada, mucho más clara y neutra, da
+     ≥3:1 contra los 5 colores de relleno a la vez. */
+  /* Petición del usuario (v183): en modo claro, el fondo del anillo (--ring-track) quedaba
+     casi del mismo tono que el panel de la tarjeta (#E0DDD7 vs --panel-2:#E8E3D5) — se veía
+     "demasiado claro"/lavado. Oscurecido un poco sin pasarse, manteniendo el mismo tono
+     grisáceo-marrón de la paleta de claro (más cerca de --line:#756B50, pero sin llegar). El
+     modo oscuro no se toca (ya usa var(--line), no reportado como problema). */
+  --ring-track:#C9C2B0;
+  --cta-bg:var(--signal);
+  --cta-bg-hover:#083F30;
+  --cta-text:#FFFFFF;
+  --cta-shadow: rgba(var(--signal-rgb),0.28);
+  --input-bg:#FFFFFF;
+  --mono: 'IBM Plex Mono', 'SFMono-Regular', Menlo, Consolas, monospace;
+  --sans: 'Atkinson Hyperlegible Next', 'Atkinson Hyperlegible', -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+  --radius: 10px;
+  /* Tamaño de texto configurable (Ajustes → Apariencia): multiplicador único aplicado a las
+     126 declaraciones font-size del CSS vía calc(Npx * var(--fs-scale)) — así toda la escala
+     tipográfica ya afinada (16/14.5/13.5/12.5px...) crece de forma proporcional con un solo
+     número, en vez de tener que fijar a mano un tamaño de destino distinto para cada uno de
+     los ~17 valores de px que existen en el archivo. */
+  --fs-scale: 1;
+}
+body.text-large{ --fs-scale: 1.125; }
+body.text-xlarge{ --fs-scale: 1.25; }
+/* ---- Tema Oscuro (el original de Vigía): pasa a opción secundaria, se activa
+   añadiendo esta clase a <body>. Mismos valores exactos de siempre, solo cambia
+   la tipografía (--sans), que ahora es accesible en ambos temas. ---- */
+body.theme-dark{
+  color-scheme: dark;
+  --ink:#0A0F1A;
+  --panel:#111A2B;
+  --panel-2:#16213A;
+  --line:#4A5A78;
+  --text:#E8EDF7;
+  --text-dim:#93A0BD;
+  --signal:#46E0C6;
+  --signal-rgb:70,224,198;
+  --signal-dim:#2F7A70;
+  --accent2:#5B8DEF;
+  --accent2-rgb:91,141,239;
+  --warn:#F2A93B;
+  --tip-icon-color:#F2A93B;
+  --risk-high:#F2793B;
+  --danger:#F05A60;
+  --safe:#3DDC97;
+  /* En tema Oscuro los colores base YA son vivos (pensados para fondo oscuro), así que las
+     variantes de relleno son las mismas — solo existen para que las mismas variables
+     `-fill` funcionen igual en ambos temas. */
+  --warn-fill:#F2A93B;
+  --warn-fill-rgb:242,169,59;
+  --risk-high-fill:#F2793B;
+  --danger-fill:#F05A60;
+  --danger-fill-rgb:240,90,96;
+  --safe-fill:#3DDC97;
+  --safe-fill-rgb:61,220,151;
+  --signal-fill:#46E0C6;
+  --ring-track:var(--line);
+  --cta-bg:#46E0C6;
+  --cta-bg-hover:#5FE8D2;
+  --cta-text:#04211D;
+  --cta-shadow: rgba(var(--signal-rgb),0.18);
+  --input-bg:#0C1424;
+}
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;background:var(--ink);color:var(--text);font-family:var(--sans);}
+body{
+  min-height:100vh;
+  background:var(--ink);
+  padding-bottom:64px;
+}
+/* El halo decorativo con degradado solo pertenece a la estética del tema oscuro original */
+body.theme-dark{
+  background:
+    radial-gradient(1200px 600px at 15% -10%, rgba(var(--signal-rgb),0.08), transparent 60%),
+    radial-gradient(900px 500px at 110% 10%, rgba(240,90,96,0.06), transparent 55%),
+    var(--ink);
+}
+a{color:var(--signal);}
+::selection{background:rgba(var(--signal-rgb),0.35);}
+
+/* ---------- Encabezado ---------- */
+.topbar{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:18px 20px 10px;
+  max-width:1040px;margin:0 auto;
+}
+.brand{display:flex;align-items:center;gap:12px;min-width:0;flex:1;}
+.brand > div{min-width:0;}
+.brand-mark{width:34px;height:34px;flex:none;overflow:visible;}
+.brand-mark .bm-ring{fill:none;stroke:var(--signal-dim);stroke-width:2.4;}
+.brand-mark .bm-ring-inner{fill:none;stroke:var(--signal-dim);stroke-width:1.25;opacity:.72;}
+.brand-mark .bm-ticks line{stroke:var(--signal-dim);stroke-width:1.7;stroke-linecap:round;opacity:.78;}
+.brand-mark .bm-sweep{transform-origin:32px 32px;animation:bm-spin 3.2s linear infinite;}
+.brand-mark .bm-beam{fill:var(--signal);opacity:.16;}
+.brand-mark .bm-edge{stroke:var(--signal);stroke-width:2;stroke-linecap:round;opacity:.95;filter:drop-shadow(0 0 3px rgba(var(--signal-rgb),0.7));}
+.brand-mark .bm-center{fill:var(--signal);filter:drop-shadow(0 0 4px rgba(var(--signal-rgb),.55));}
+.brand-mark .bm-dot{fill:var(--signal);filter:drop-shadow(0 0 4px rgba(var(--signal-rgb),.55));}
+.brand-mark .bm-d1{animation:bm-ping 3.2s linear infinite .42s;}
+.brand-mark .bm-d2{animation:bm-ping 3.2s linear infinite 1.28s;}
+@keyframes bm-spin{ from{transform:rotate(0deg);} to{transform:rotate(360deg);} }
+@keyframes bm-ping{
+  0%,6%{opacity:.22;transform:scale(.75);}
+  12%,24%{opacity:1;transform:scale(1.12);}
+  32%,100%{opacity:.55;transform:scale(1);}
+}
+@keyframes pulse-dot{
+  0%,100%{opacity:1;transform:scale(1);}
+  50%{opacity:0.45;transform:scale(0.7);}
+}
+.brand h1{font-family:var(--sans);font-size:calc(18px * var(--fs-scale));letter-spacing:0.06em;margin:0;font-weight:600;}
+.brand small{display:block;color:var(--text-dim);font-size:calc(13px * var(--fs-scale));letter-spacing:0.03em;margin-top:2px;}
+.status-chip{
+  font-family:var(--sans);font-size:calc(12.5px * var(--fs-scale));color:var(--text-dim);
+  border:1px solid var(--line);padding:5px 10px;border-radius:20px;
+  display:flex;align-items:center;gap:6px;
+}
+.status-chip .dot{width:6px;height:6px;border-radius:50%;background:var(--safe);}
+button.status-chip{background:var(--panel);font:inherit;}
+.private-chip{border-color:var(--signal);color:var(--signal);font-size:calc(11.5px * var(--fs-scale));}
+/* v209 — Centro de privacidad y diálogos de consentimiento */
+/* v214 — corrección: el diálogo usaba var(--card,#fff), pero --card no existe en ningún tema, así que en Oscuro caía siempre al respaldo blanco
+   con texto claro (var(--text)). Ahora usa --panel, que sí cambia con el tema (body.theme-dark). */
+.vg-modal-overlay{position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(10,14,22,.62);}
+.vg-modal{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:14px;max-width:560px;width:100%;max-height:calc(100vh - 32px);overflow:auto;padding:20px 22px;box-shadow:0 18px 50px rgba(0,0,0,.35);}
+.vg-modal-title{font-family:var(--sans);font-size:calc(17px * var(--fs-scale));margin:0 0 10px;color:var(--text);}
+.vg-modal-body{font-size:calc(14px * var(--fs-scale));line-height:1.5;color:var(--text);}
+.vg-modal-body p{margin:0 0 10px;}
+.vg-prov{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0 0 10px;}
+.vg-prov h3{font-size:calc(14px * var(--fs-scale));margin:0 0 6px;font-family:var(--sans);color:var(--text);}
+.vg-prov h3 code,.pc-dl code{font-family:var(--mono);font-size:.9em;color:var(--text-dim);word-break:break-all;}
+.vg-prov dl,.pc-dl{margin:0;display:grid;grid-template-columns:max-content 1fr;gap:4px 12px;}
+.vg-prov dt,.pc-dl dt{font-weight:600;color:var(--text-dim);}
+.vg-prov dd,.pc-dl dd{margin:0;}
+.vg-now{background:var(--input-bg);border:1px dashed var(--line);border-radius:8px;padding:8px 10px;margin:0 0 10px;}
+.vg-now pre{margin:4px 0 0;white-space:pre-wrap;word-break:break-all;font-family:var(--mono);font-size:calc(12.5px * var(--fs-scale));}
+.vg-warn{margin:0 0 10px;padding:8px 10px 8px 26px;border-left:3px solid var(--warn-fill);background:rgba(var(--warn-fill-rgb),.10);border-radius:6px;}
+.vg-small{font-size:calc(12.5px * var(--fs-scale));color:var(--text-dim);}
+.vg-modal-checks{margin:10px 0 0;}
+.vg-check,.pc-check{display:flex;align-items:flex-start;gap:8px;cursor:pointer;font-size:calc(13px * var(--fs-scale));color:var(--text);}
+.vg-check input,.pc-check input{width:16px;height:16px;margin-top:2px;accent-color:var(--signal);cursor:pointer;flex:none;}
+.vg-modal-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:16px;position:sticky;bottom:-20px;background:var(--panel);padding:10px 0 2px;}
+.vg-danger{color:var(--danger) !important;border-color:var(--danger) !important;}
+.pc-section{border-top:1px dashed var(--line);margin-top:16px;padding-top:14px;}
+.pc-h{font-family:var(--sans);font-size:calc(14px * var(--fs-scale));margin:0 0 6px;color:var(--text);}
+.pc-h5{font-family:var(--sans);font-size:calc(12.5px * var(--fs-scale));margin:12px 0 6px;color:var(--text-dim);text-transform:uppercase;letter-spacing:.03em;}
+.pc-prov{border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin:0 0 8px;}
+.pc-prov summary{cursor:pointer;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;font-size:calc(13px * var(--fs-scale));}
+.pc-prov .pc-dl{margin:8px 0;font-size:calc(13px * var(--fs-scale));}
+.pc-badge{font-size:calc(11.5px * var(--fs-scale));border:1px solid var(--line);border-radius:999px;padding:2px 8px;color:var(--text-dim);}
+.pc-badge.pc-allowed{color:var(--signal);border-color:var(--signal);}
+.pc-badge.pc-blocked{color:var(--danger);border-color:var(--danger);}
+.pc-field{display:flex;flex-direction:column;gap:4px;font-size:calc(12.5px * var(--fs-scale));color:var(--text-dim);}
+.pc-field select{background:var(--input-bg);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:7px 8px;font-size:calc(13px * var(--fs-scale));}
+.pc-log{margin:0 0 8px;padding-left:18px;font-size:calc(12.5px * var(--fs-scale));line-height:1.6;}
+.pc-log code{font-family:var(--mono);word-break:break-all;}
+.pc-log-t{color:var(--text-dim);font-family:var(--mono);}
+@media (max-width:520px){.vg-prov dl,.pc-dl{grid-template-columns:1fr;}.vg-modal-actions .btn{flex:1 1 100%;}}
+
+.theme-toggle-btn{
+  font-size:calc(16px * var(--fs-scale));line-height:1;border:1px solid var(--line);background:var(--panel);
+  border-radius:20px;padding:6px 10px;cursor:pointer;color:var(--text);
+  display:inline-flex;align-items:center;justify-content:center;
+  /* Punto 4 del documento "Correcciones UX/UI v181": área táctil mínima 44×44px, "especialmente
+     cerrar/cambiar tema" — con el padding anterior (6px 10px + icono 17px) el botón medía
+     ~28px de alto, por debajo del mínimo recomendado (WCAG 2.5.5/2.5.8). min-height/min-width
+     no cambian el tamaño visual del icono, solo garantizan el área pulsable real alrededor. */
+  min-height:44px;min-width:44px;
+}
+@media(pointer:fine){
+  /* Petición del usuario: en escritorio (ratón/trackpad) no hace falta el mínimo táctil de
+     44px — la forma ovalada se veía más grande de lo necesario. Solo se reduce aquí; en
+     táctil se mantiene el tamaño accesible de arriba. */
+  .theme-toggle-btn{min-height:36px;min-width:36px;padding:5px 9px;}
+}
+.theme-toggle-btn svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;}
+.theme-toggle-btn:hover{border-color:var(--signal);}
+
+/* ---------- Hero de franja de pulso (elemento firma) ---------- */
+.pulse-strip{
+  max-width:1040px;margin:8px auto 4px;padding:0 20px;
+}
+.pulse-strip svg{width:100%;height:46px;display:block;overflow:hidden;}
+.pulse-strip .ecg-dim{fill:none;stroke:var(--signal-dim);stroke-width:1.5;}
+.pulse-strip .lead{fill:none;stroke:var(--signal);stroke-width:2;opacity:0.9;filter:drop-shadow(0 0 4px rgba(var(--signal-rgb),0.45));}
+.pulse-strip .ecg-track{animation:ecg-scroll 3.2s linear infinite;}
+@keyframes ecg-scroll{ from{transform:translateX(0);} to{transform:translateX(-200px);} }
+
+.intro{max-width:1040px;margin:6px auto 22px;padding:0 20px;color:var(--text-dim);font-size:calc(14px * var(--fs-scale));line-height:1.55;max-width:680px;}
+.intro-more-btn{
+  background:none;border:none;padding:0;margin-left:2px;cursor:pointer;
+  color:var(--signal);font-family:var(--sans);font-size:calc(14.5px * var(--fs-scale));font-weight:600;text-decoration:underline;
+  transition:color .15s ease;
+}
+.intro-more-btn:hover{color:var(--text);}
+.intro strong{color:var(--text);}
+
+/* ---------- Navegación de pestañas ---------- */
+.nav-wrap{
+  position:relative;max-width:1040px;margin:0 auto;
+}
+nav.tabs{
+  padding:0 28px;
+  display:flex;gap:6px;border-bottom:1px solid var(--line);
+  overflow-x:auto;
+  /* Barra de scroll fina y visible (antes oculta del todo): única pista pasiva de que hay
+     más pestañas a los lados, en vez de que el corte brusco del borde sea la única señal. */
+  scrollbar-width:thin;scrollbar-color:var(--signal-dim) transparent;
+}
+nav.tabs::-webkit-scrollbar{height:4px;display:block;}
+nav.tabs::-webkit-scrollbar-thumb{background:var(--signal-dim);border-radius:4px;}
+nav.tabs::-webkit-scrollbar-track{background:transparent;}
+.tab-icon{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.3;
+  vertical-align:-3px;margin-right:6px;flex:none;}
+.chip-icon{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.3;
+  vertical-align:-2px;margin-right:5px;flex:none;}
+nav.tabs button{
+  font-family:var(--sans);font-size:calc(15px * var(--fs-scale));letter-spacing:0.02em;
+  background:none;border:none;color:var(--text-dim);
+  padding:12px 16px;cursor:pointer;white-space:nowrap;
+  border-bottom:2px solid transparent;transition:color .15s, border-color .15s;
+}
+nav.tabs button:hover{color:var(--signal);}
+nav.tabs button[aria-selected="true"]{
+  color:var(--signal);border-bottom-color:var(--signal);
+  background:rgba(var(--signal-rgb),0.08);border-radius:8px 8px 0 0;
+}
+/* Flechas de desplazamiento: solo para dispositivos con puntero fino (ratón/trackpad de PC),
+   donde no existe el gesto natural de deslizar que sí tiene una pantalla táctil. */
+.nav-scroll-btn{
+  display:none;position:absolute;top:0;bottom:1px;width:26px;z-index:3;
+  align-items:center;justify-content:center;border:none;cursor:pointer;
+  background:var(--ink);color:var(--text-dim);font-family:var(--sans);font-size:calc(14px * var(--fs-scale));
+  opacity:0.85;transition:color .15s,opacity .15s;
+}
+.nav-scroll-btn:hover{color:var(--signal);opacity:1;}
+.nav-scroll-btn:disabled{opacity:0.25;cursor:default;color:var(--text-dim);}
+.nav-scroll-btn.left{left:0;}
+.nav-scroll-btn.right{right:0;}
+@media (pointer:fine){
+  .nav-scroll-btn{display:flex;}
+  /* Petición del usuario: las tarjetas de acceso rápido de Inicio (Historial/Aprender/
+     Ajustes) no daban ninguna pista visual al pasar el ratón por encima en escritorio.
+     Sutil a propósito — un ligero cambio de fondo y del icono, sin desplazamiento ni sombra
+     — y solo con puntero fino: en táctil el :hover puede quedarse "pegado" tras el toque. */
+  /* Petición del usuario: el hover anterior sustituía el fondo por uno plano
+     (background:var(--panel-2)), y .home-shortcut hereda de .card un fondo en degradado
+     (linear-gradient(180deg, var(--panel), var(--panel-2))) — al pasar el ratón, el
+     degradado se aplanaba de golpe, un efecto raro más que sutil. Cambiado a un tinte de
+     borde + sombra ligera, sin tocar el fondo ni forzar el color del icono. */
+  .home-shortcut{transition:border-color .15s ease, box-shadow .15s ease;}
+  .home-shortcut:hover{border-color:var(--signal-dim); box-shadow:0 2px 10px rgba(0,0,0,.08);}
+}
+/* Detectado en la auditoría de Inicio: en pantalla táctil (el caso más habitual del público
+   objetivo) no hay flecha (arriba, solo puntero fino) NI barra de scroll visible en iOS Safari
+   (oculta el indicador nativo salvo durante el propio gesto de deslizar) — nada avisaba de que
+   hubiera más pestañas fuera de la vista. Este degradado en el borde derecho es una pista
+   pasiva, siempre visible, independiente del tipo de puntero.*/
+.nav-edge-fade{
+  position:absolute;top:0;bottom:1px;right:0;width:22px;z-index:2;pointer-events:none;
+  background:linear-gradient(to right, transparent, var(--ink) 80%);
+  transition:opacity .15s ease;
+}
+
+/* Barra de navegación plegable en móvil: 6 pestañas ocupan bastante alto en pantallas
+   pequeñas para algo que solo se usa de vez en cuando (se navega sobre todo con los botones
+   de dentro de cada pantalla). En móvil se sustituye por un botón compacto que muestra la
+   pestaña activa y se despliega al tocarlo; en escritorio no cambia nada. */
+.nav-toggle-btn{display:none;}
+@media(max-width:680px){
+  /* v186 probó a bajar los botones a una segunda línea cuando no cabían junto al logo+título
+     — el usuario prefiere que se queden a la derecha como estaba, así que se revierte esto y
+     se soluciona por el otro lado: .brand (logo+título+descripción) se deja encoger de
+     verdad (min-width:0) para que sea SU contenido el que se ajuste/trunque si hace falta,
+     en vez de que los botones se vean empujados a otra fila. */
+  .nav-toggle-btn{
+    display:flex;align-items:center;gap:9px;width:93%;max-width:1040px;margin:0 auto 8px;
+    background:var(--panel);border:1px solid var(--line);border-radius:10px;
+    padding:12px 14px;cursor:pointer;color:var(--text);
+    font-family:var(--sans);font-size:calc(15px * var(--fs-scale));font-weight:600;
+  }
+  .nav-toggle-btn svg.tab-icon{margin-right:0;width:16px;height:16px;color:var(--signal);}
+  .nav-toggle-label{flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .nav-toggle-label-hint{color:var(--text-dim);font-weight:500;}
+  .nav-toggle-chevron{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:1.6;
+    stroke-linecap:round;stroke-linejoin:round;color:var(--text-dim);transition:transform .2s ease;flex:none;}
+  .nav-toggle-btn[aria-expanded="true"] .nav-toggle-chevron{transform:rotate(180deg);}
+  .nav-wrap{max-height:0;overflow:hidden;transition:max-height .25s ease;margin-bottom:0;}
+  .nav-wrap.nav-expanded{max-height:400px;}
+  /* Petición del usuario: el chip "en línea"/"sin conexión" de la cabecera ocupaba espacio
+     valioso en móvil sin aportar gran cosa (la propia app ya avisa si algo falla por falta
+     de red al analizar). Se mantiene en escritorio, donde sí hay sitio de sobra. El chip de
+     "Modo privado" NO se toca: ese sí es un estado activo relevante que conviene ver siempre. */
+  .conn-status-chip{display:none;}
+  /* Petición del usuario: "Modo privado" (visible a propósito, ver nota de arriba) chocaba
+     con el texto de la descripción de la app en móvil por ser demasiado grande. Reducido
+     solo aquí, sin tocar su tamaño en escritorio donde no hay ese problema de espacio. */
+  .private-chip{font-size:calc(11px * var(--fs-scale));padding:4px 8px;gap:4px;}
+  .private-chip .dot{width:5px;height:5px;}
+  /* "local y sin backend" quedaba pegado a los botones de la cabecera — salta a su propia
+     línea, debajo de "Estación de análisis de amenazas", solo en móvil. */
+  .tagline-break{display:block;}
+}
+
+main{max-width:1040px;margin:0 auto;padding:22px 20px 40px;}
+section.panel{display:none;}
+section.panel.active{display:block;animation:fade-in .25s ease;}
+@keyframes fade-in{from{opacity:0;transform:translateY(4px);}to{opacity:1;transform:none;}}
+
+/* v177 (punto 3.6 del documento "Correcciones UX/UI"): 15px era demasiado pequeño para
+   funcionar como encabezado principal de pantalla — el propio documento pide 20-24px y
+   advierte de no hacerlo competir visualmente con el veredicto del resultado (19px, en
+   negrita 700 — ver .verdict-headline). Subido a 21px pero con peso 600 (no 700): se nota
+   claramente como encabezado sin superar en peso visual al veredicto. La escala --fs-scale
+   se mantiene para que Grande/Muy grande sigan aumentando proporcionalmente. */
+h2.panel-title{font-family:var(--sans);font-size:calc(21px * var(--fs-scale));font-weight:600;color:var(--text);margin:0 0 4px;letter-spacing:0.02em;}
+p.panel-sub{color:var(--text-dim);font-size:calc(14.5px * var(--fs-scale));margin:0 0 18px;line-height:1.5;}
+
+/* Botón "Atrás" contextual (punto 2 del experto, navegación móvil, v111). Aparece solo en las
+   pantallas internas que son "hijas" de otra (hoy: los 5 módulos de análisis, hijos de Comprobar)
+   para que ningún usuario quede atrapado dentro de un módulo sin saber cómo salir — no depende de
+   que sepa usar el gesto o el botón físico del sistema. */
+.contextual-back-btn{display:inline-flex;align-items:center;gap:6px;background:none;border:none;padding:2px 0 12px;margin:0;color:var(--text-dim);font-family:inherit;font-size:calc(13.5px * var(--fs-scale));cursor:pointer;}
+.contextual-back-btn:hover,.contextual-back-btn:focus-visible{color:var(--signal);}
+.contextual-back-btn svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
+
+/* Indicador visual del gesto de deslizar para volver (punto 3 del experto, solo Android — ver
+   comentario junto al JS). Empieza pegado al borde izquierdo, fuera de la vista
+   (translateX(-100%)), y se va revelando según el dedo se desplaza hacia la derecha; el propio
+   JS mueve el transform en cada touchmove, así que aquí solo definimos apariencia y el estado
+   "ready" (cuando ya se ha arrastrado lo suficiente para que soltar dispare el volver). */
+.swipe-back-indicator{position:fixed;top:50%;left:0;transform:translate(-100%,-50%);display:flex;align-items:center;gap:7px;background:var(--panel-2);border:1px solid var(--line);color:var(--text-dim);padding:10px 18px 10px 12px;border-radius:0 999px 999px 0;font-size:calc(13px * var(--fs-scale));z-index:9999;pointer-events:none;box-shadow:0 2px 10px rgba(0,0,0,.2);}
+.swipe-back-indicator svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
+.swipe-back-indicator.ready{color:var(--signal);border-color:var(--signal);}
+
+/* Cabeceras de grupo dentro de Ajustes (Personalización/Privacidad/Aplicación/Ayuda) —
+   agrupación puramente visual, sin cambiar la navegación de la app. */
+.settings-group-title{
+  font-family:var(--sans);font-size:calc(16px * var(--fs-scale));font-weight:800;
+  color:var(--text);margin:26px 0 10px;padding-top:14px;border-top:1px solid var(--line);
+}
+.settings-group-title:first-of-type{margin-top:6px;padding-top:0;border-top:none;}
+/* Petición del usuario: solo los títulos de sección de Preguntas frecuentes ("Vigía y
+   funcionamiento", "Privacidad y seguridad"...) pasan a mayúsculas — no los de Ajustes ni
+   los del Glosario (misma clase .settings-group-title, así que se acota al contenedor). */
+#faq-list .settings-group-title{text-transform:uppercase;letter-spacing:0.03em;}
+
+.card{
+  background:linear-gradient(180deg, var(--panel), var(--panel-2));
+  border:1px solid var(--line);border-radius:var(--radius);
+  padding:18px;margin-bottom:16px;
+}
+/* Detectado en la auditoría de resultados: "Exportar a PDF" (acción secundaria) aparecía
+   como el primer elemento interactivo de cada resultado, por delante del propio veredicto.
+   Reordenado con :has() en vez de tocar cada plantilla de los 8 módulos: mejora progresiva
+   —los navegadores que no soporten :has() simplemente mantienen el orden anterior, sin
+   ningún efecto negativo—, y :has() está soportado en todos los navegadores modernos
+   relevantes (Safari 15.4+, Chrome/Edge 105+, Firefox 121+) desde 2022-2023. */
+.card:has(> .verdict){display:flex;flex-direction:column;}
+.card:has(> .verdict) > .row:has(.export-pdf-btn){order:5;margin-top:14px;margin-bottom:0 !important;}
+label.field-label{display:block;font-size:calc(14.5px * var(--fs-scale));color:var(--text-dim);margin-bottom:6px;font-family:var(--sans);letter-spacing:0.02em;}
+textarea, input[type=text], input[type=date], input[type=file], select{
+  width:100%;background:var(--input-bg);border:1px solid var(--line);border-radius:8px;
+  color:var(--text);font-family:var(--sans);font-size:calc(15.5px * var(--fs-scale));padding:10px 12px;
+  resize:vertical;outline:none;transition:border-color .15s;
+}
+textarea:focus, input[type=text]:focus, input[type=date]:focus, select:focus{border-color:var(--signal);}
+textarea.field-error{border-color:var(--danger);}
+.field-error-text{display:none;color:var(--danger);font-size:calc(14.5px * var(--fs-scale));margin:6px 0 0;}
+textarea.field-error + .field-error-text{display:block;}
+input[type=file]{font-family:var(--sans);font-size:calc(15.5px * var(--fs-scale));padding:8px;}
+
+.btn{
+  font-family:var(--sans);font-size:calc(15px * var(--fs-scale));letter-spacing:0.03em;
+  background:var(--cta-bg);color:var(--cta-text);border:none;border-radius:8px;
+  padding:11px 18px;cursor:pointer;font-weight:600;transition:transform .1s, box-shadow .15s;
+}
+.btn:hover{background:var(--cta-bg-hover);box-shadow:0 0 0 3px var(--cta-shadow);}
+.btn:active{transform:scale(0.98);}
+.btn.ghost{
+  background:none;border:1px solid var(--line);color:var(--text-dim);
+  padding:9px 16px;font-weight:500;
+  /* Antes .ghost solo cambiaba de color, heredando el mismo tamaño/peso/relleno que el
+     botón principal — un experto en accesibilidad señaló que, sobre todo en móvil,
+     "Analizar" y "Limpiar" quedaban visualmente demasiado igualados (misma prominencia,
+     solo distinto color), cuando Analizar es la acción importante y Limpiar es secundaria.
+     Se mantiene el mismo tamaño de letra (15px, igual que el resto de botones, por
+     accesibilidad) pero con menos peso y menos relleno, para que se lea claramente como
+     la opción secundaria sin sacrificar legibilidad. */
+}
+.btn.ghost:hover{color:var(--signal);border-color:var(--signal);}
+/* Petición del usuario: los botones de GitHub en Contacto necesitaban más padding en
+   escritorio para verse bien (el .ghost normal se quedaba corto para estos dos en concreto),
+   y en móvil el texto no quedaba centrado — en vez de seguir ajustando padding a ciegas, se
+   fuerza ancho completo + texto centrado, así no hay ninguna dependencia de si el texto
+   envuelve a una o dos líneas dentro del botón. */
+.contact-gh-btn{padding:12px 20px;display:inline-block;}
+@media(max-width:520px){
+  .contact-gh-btn{display:block;width:100%;text-align:center;}
+}
+/* Antes existía .btn.accent2 (azul), pensada para "Escanear en directo con la cámara" —
+   un experto en UX para personas mayores señaló que introducía un segundo lenguaje de
+   color para acciones, cuando el sistema debería ser: verde=acción principal,
+   crema+borde=acción secundaria, ámbar/naranja/rojo=riesgo, azul=solo información. Los
+   botones que la usaban pasaron a .ghost (ya se diferencian entre sí por icono/texto,
+   igual que "Detectar mi IP pública" o "Comprobar fuga de IP por WebRTC"). La variable
+   --accent2 se conserva porque sigue usándose para elementos puramente informativos
+   (el punto del interruptor "Técnico" y un icono del tutorial de bienvenida). */
+.btn:disabled{opacity:0.5;cursor:not-allowed;box-shadow:none;}
+
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;}
+/* En móvil, cuando estos botones concretos (subir/analizar QR + escanear en directo)
+   se apilan uno encima de otro al envolver, el hueco normal de .row (10px) se nota
+   justo para dos botones grandes seguidos — se amplía un poco solo aquí para reducir
+   el riesgo de pulsar el que no tocaba. */
+@media(max-width:520px){
+  .qr-actions-row{gap:14px;}
+  .qr-actions-row .btn{width:100%;}
+}
+.mt{margin-top:14px;}
+
+/* chips de permisos / opciones */
+#dash-intel-card summary::-webkit-details-marker{display:none;}
+#dash-intel-card summary::marker{content:"";}
+#dash-intel-card summary::after{
+  content:'⌄';
+  margin-left:auto;padding-left:10px;flex-shrink:0;align-self:center;
+  color:var(--text-dim);font-size:calc(16px * var(--fs-scale));line-height:1;
+  transition:transform .2s ease;
+}
+#dash-intel-card[open] summary::after{ transform:rotate(180deg); color:var(--signal); }
+
+.chip-grid{display:flex;flex-wrap:wrap;gap:8px;}
+
+/* Tarjeta "Consejo de hoy" de Inicio — sustituye al bloque de accesos directos, que era
+   redundante con la pestaña Comprobar (mismo destino, mismo propósito, un toque de nav
+   más allá). Un consejo distinto cada día (estable durante el día, sin backend). */
+.tip-card{display:flex;gap:14px;align-items:flex-start;background:linear-gradient(180deg, var(--panel), var(--panel-2));}
+
+/* Botón grande de Inicio: la única decisión que pide la pantalla ahora. Reutiliza .card como
+   base (mismo borde/radio que el resto de tarjetas) pero con el color CTA sólido, para que se
+   lea inequívocamente como "el botón principal" y no como una tarjeta informativa más. */
+/* Botón grande de Inicio: la única decisión que pide la pantalla ahora. Reutiliza .card como
+   base (mismo borde/radio que el resto de tarjetas) pero con el color CTA sólido, para que se
+   lea inequívocamente como "el botón principal" y no como una tarjeta informativa más.
+   Contenido centrado como grupo (icono+texto), no texto suelto a la izquierda; el icono va en
+   una insignia circular propia para que destaque más que un simple trazo suelto. */
+.home-cta{
+  width:100%;display:flex;align-items:center;justify-content:center;gap:16px;cursor:pointer;
+  background:var(--cta-bg);border:1px solid var(--cta-bg);color:var(--cta-text);
+  transition:background .15s, box-shadow .15s;
+}
+.home-cta:hover{background:var(--cta-bg-hover);box-shadow:0 0 0 3px var(--cta-shadow);}
+.home-cta-icon-wrap{
+  width:46px;height:46px;flex:none;border-radius:50%;background:rgba(255,255,255,0.2);
+  display:flex;align-items:center;justify-content:center;
+}
+/* Petición del usuario: en modo oscuro, --signal (el fondo de este botón, vía --cta-bg) es un
+   verde menta CLARO (#46E0C6), así que el círculo blanco al 20% quedaba casi lavado sobre un
+   botón ya de por sí claro — poca definición entre círculo y botón. En light --signal es
+   oscuro (#0B5C46) y el mismo blanco sí funciona, así que se deja tal cual; solo se
+   sobrescribe para oscuro, con un overlay negro en vez de blanco. */
+body.theme-dark .home-cta-icon-wrap{background:rgba(4,33,29,0.22);}
+.home-cta-icon{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;}
+.home-cta-text{text-align:left;}
+.home-cta-title{display:block;font-family:var(--sans);font-size:calc(16px * var(--fs-scale));font-weight:700;}
+.home-cta-sub{display:block;font-size:calc(14px * var(--fs-scale));opacity:.85;margin-top:2px;}
+
+.home-shortcuts{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;}
+.home-shortcut{
+  display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;
+  padding:14px 8px;cursor:pointer;color:var(--text);
+}
+.home-shortcut svg{width:20px;height:20px;color:var(--text-dim);stroke:currentColor;fill:none;stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round;}
+.home-shortcut-title{font-family:var(--sans);font-size:calc(14.5px * var(--fs-scale));font-weight:700;}
+.home-shortcut-sub{font-size:calc(12.5px * var(--fs-scale));color:var(--text-dim);line-height:1.3;}
+@media(max-width:400px){.home-shortcut-sub{display:none;}}
+.tip-card .tip-icon{
+  width:38px;height:38px;flex:none;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  background:rgba(var(--warn-fill-rgb),0.28);font-size:calc(18px * var(--fs-scale));
+}
+.tip-card .tip-title{font-family:var(--sans);font-size:calc(14.5px * var(--fs-scale));font-weight:700;color:var(--text);margin:0 0 4px;}
+.tip-card .tip-text{font-size:calc(16px * var(--fs-scale));color:var(--text-dim);line-height:1.5;margin:0;}
+
+/* ---------- Inicio: tarjetas de síntoma y Analizar: acceso directo ---------- */
+.symptom-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:18px;margin-bottom:18px;}
+.symptom-card{
+  display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:left;
+  background:linear-gradient(180deg, var(--panel), var(--panel-2));
+  border:1px solid var(--line);border-radius:var(--radius);
+  padding:16px 14px;cursor:pointer;transition:border-color .15s, transform .1s;
+  font-family:var(--sans);color:var(--text);
+}
+.symptom-card:hover{border-color:var(--signal-dim);}
+.symptom-card.active{border-color:var(--signal);}
+.symptom-card.active .symptom-icon{stroke:var(--signal);}
+.symptom-card:active{transform:scale(0.98);}
+.symptom-card .symptom-icon{width:22px;height:22px;stroke:var(--signal);fill:none;stroke-width:1.2;}
+.symptom-card .symptom-title{font-size:calc(14px * var(--fs-scale));font-weight:600;line-height:1.35;}
+.symptom-card .symptom-sub{font-size:calc(13px * var(--fs-scale));color:var(--text-dim);line-height:1.4;}
+.symptom-card-muted{background:transparent;border-style:dashed;}
+.symptom-card-muted .symptom-icon{stroke:var(--text-dim);}
+.triage-options{display:flex;flex-direction:column;gap:8px;align-items:flex-start;}
+.triage-options .btn{width:100%;text-align:left;}
+@media(max-width:480px){.symptom-grid{grid-template-columns:1fr 1fr;}}
+
+/* ---------- Móvil (personas mayores): 2 columnas / 3 filas, tal como pidió el usuario
+   siguiendo la maqueta de un experto externo — antes colapsaba a 1 sola columna (tarjetas
+   más grandes, decisión de una sesión anterior). Se mantienen iconos y letra ampliados
+   respecto al escritorio, pero con menos relleno para que quepan cómodamente en 2 columnas.
+   Escritorio no se toca. ---- */
+@media(max-width:640px){
+  .symptom-grid{grid-template-columns:1fr 1fr;gap:10px;}
+  .symptom-card{padding:14px 12px;min-height:96px;}
+  .symptom-card .symptom-icon{width:24px;height:24px;}
+  .symptom-card .symptom-title{font-size:calc(15px * var(--fs-scale));}
+  .symptom-card .symptom-sub{font-size:calc(12.5px * var(--fs-scale));}
+
+  nav.tabs{
+    display:grid;grid-template-columns:repeat(3, 1fr);
+    overflow-x:visible;padding:6px 8px;gap:6px;border-bottom:1px solid var(--line);
+  }
+  nav.tabs button{
+    min-height:60px;padding:8px 4px;font-size:calc(15px * var(--fs-scale));
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+    white-space:normal;border-radius:10px;border-bottom:none;
+  }
+  nav.tabs button[aria-selected="true"]{border-radius:10px;}
+  nav.tabs .tab-icon{width:19px;height:19px;margin-right:0;}
+  .nav-scroll-btn{display:none !important;}
+  .nav-edge-fade{display:none !important;}
+
+  .tabbtn-inline button{min-height:52px;font-size:calc(15px * var(--fs-scale));}
+  .chip{min-height:48px;display:inline-flex;align-items:center;}
+  .mode-switch-btn{min-height:52px;}
+  .btn{min-height:52px;}
+}
+
+/* ---------- Modo Sencillo / Técnico (antes Básico/Avanzado; los valores internos data-mode="basico"/"avanzado" y localStorage no cambian, solo el texto visible) ---------- */
+body:not(.mode-avanzado) .only-avanzado{display:none !important;}
+body.mode-avanzado .only-basico{display:none !important;}
+
+/* "¿Por qué?" (segunda depuración UX): fusiona lo que antes eran dos cajas visuales
+   distintas ("En pocas palabras" + "¿Qué hemos encontrado?") en una sola, reutilizando
+   la tipografía legible de la antigua .basic-signal-list para las señales adicionales.
+   Tercera depuración (punto 14): el borde lateral coloreado por severidad se retira — un
+   resultado naranja con una franja roja dentro de "¿Por qué?" podía leerse como un
+   segundo aviso de peligro independiente. El color de riesgo se concentra en el veredicto;
+   aquí queda una superficie neutra, sin border, apoyada solo en tipografía y espaciado
+   (punto 13: menos aspecto de caja/dashboard). */
+/* v185: feedback real del usuario tras v184 — el fondo oscuro (--summary-box-bg) quedaba
+   "demasiado oscuro", pedía uno "mucho más claro" y volver a un color de letra legible. En
+   vez de mantener dos variables de color por tema (bg+texto) que hay que ajustar a mano cada
+   vez que no acierten, se simplifica a un tinte CLARO derivado directamente de --signal sobre
+   --panel con color-mix — se adapta solo a cada tema (usa los propios --signal/--panel de
+   claro u oscuro) y el texto normal (var(--text) de siempre, SIN redefinir aquí) ya es
+   legible encima al ser un tinte suave, no un fondo oscuro. Ya no hace falta sobrescribir
+   --text/--text-dim/--panel-2/--line como en v184: con un fondo claro, las reglas de
+   siempre (texto oscuro sobre claro) ya funcionan sin tocarlas. */
+.result-summary-box{
+  background:color-mix(in srgb, var(--signal) 10%, var(--panel));
+  border-radius:var(--radius);padding:14px 16px;margin:12px 0;
+}
+.why-box{
+  margin:10px 0;padding:4px 2px;
+}
+.why-heading{font-family:var(--sans);font-size:calc(13px * var(--fs-scale));text-transform:uppercase;letter-spacing:.05em;color:var(--text-dim);margin:0 0 6px;}
+.why-box p{font-size:calc(15.5px * var(--fs-scale));line-height:1.6;margin:0 0 8px;color:var(--text);}
+.why-box p:last-child{margin-bottom:0;}
+.why-extra-list{margin:6px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:5px;}
+.why-extra-list li{font-size:calc(14px * var(--fs-scale));color:var(--text-dim);line-height:1.4;}
+.why-more-details{margin-top:8px;}
+.why-more-details summary{cursor:pointer;font-size:calc(14px * var(--fs-scale));color:var(--signal);font-weight:600;}
+.why-more-details[open] summary{margin-bottom:4px;}
+
+.eli5-details{margin-top:12px;border-top:1px dashed var(--line);padding-top:12px;}
+.eli5-summary{
+  cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;
+  font-size:calc(14.5px * var(--fs-scale));font-weight:600;color:var(--signal);
+}
+.eli5-summary::-webkit-details-marker{display:none;}
+.eli5-summary::marker{content:"";}
+.eli5-summary::after{
+  content:'⌄';margin-left:auto;padding-left:10px;color:var(--text-dim);font-size:calc(15px * var(--fs-scale));line-height:1;
+  transition:transform .2s ease;
+}
+.eli5-details[open] .eli5-summary::after{ transform:rotate(180deg); }
+.eli5-list{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:10px;}
+.eli5-list li{
+  font-size:calc(15px * var(--fs-scale));color:var(--text);line-height:1.55;padding:10px 12px;border-radius:var(--radius);
+  background:var(--panel-2);border-left:2px solid var(--signal-dim);
+}
+
+/* Punto 13 (tercera depuración UX): menos aspecto de caja — se retira el borde y el
+   degradado de fondo; la separación queda solo por espaciado y la cabecera en mayúsculas,
+   igual que el resto de la guía. */
+.action-checklist{
+  margin:6px 0 8px;padding:2px;
+}
+.action-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;}
+.action-list li{font-size:calc(16px * var(--fs-scale));color:var(--text);line-height:1.45;}
+
+.mode-switch{display:flex;gap:8px;margin:10px 0;}
+.mode-switch-btn{
+  flex:1;padding:10px 12px;border-radius:var(--radius);border:1px solid var(--line);
+  background:var(--panel);color:var(--text-dim);font-family:var(--sans);font-size:calc(15px * var(--fs-scale));font-weight:600;
+  cursor:pointer;transition:border-color .15s, color .15s, background-color .15s;
+}
+/* Petición del usuario: en móvil apenas se notaba qué botón estaba activo (Sencillo/Técnico,
+   Claro/Oscuro) — la única diferencia era el color de un borde ya fino de por sí. Añadido un
+   tinte de fondo + negrita, para que el estado activo se note sin depender solo de un cambio
+   de color sutil en el borde (aplica también en escritorio: no hay motivo para que ahí se
+   vea peor). */
+.mode-switch-btn.active{border-color:var(--signal);color:var(--signal);background:color-mix(in srgb, var(--signal) 14%, var(--panel));font-weight:800;}
+.mode-switch-btn svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.4;
+  stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px;margin-right:5px;}
+.mode-switch-btn .mode-dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:1px;}
+
+.chip{
+  font-family:var(--sans);font-size:calc(14.5px * var(--fs-scale));border:1px solid var(--line);
+  border-radius:20px;padding:7px 12px;cursor:pointer;color:var(--text-dim);
+  user-select:none;transition:all .15s;
+  background:transparent;-webkit-appearance:none;appearance:none;
+  -webkit-tap-highlight-color:transparent;
+}
+.chip:hover{border-color:var(--signal-dim);color:var(--text);}
+.chip input{display:none;}
+.chip.active{border-color:var(--signal);color:var(--signal);background:rgba(var(--signal-rgb),0.08);}
+
+/* ---------- Veredicto / medidor de riesgo ---------- */
+.verdict{
+  border:3px solid var(--line);border-radius:var(--radius);padding:16px;
+  display:flex;gap:16px;align-items:center;margin-bottom:12px;
+  transition:background-color .2s, border-color .2s;
+}
+.verdict .ring{width:60px;height:60px;flex:none;position:relative;}
+.verdict .ring svg{width:100%;height:100%;transform:rotate(-90deg);}
+.verdict .ring circle{fill:none;stroke-width:9;}
+.verdict .ring .bg{stroke:var(--ring-track);}
+.verdict .ring .fg{stroke-linecap:round;transition:stroke-dashoffset .6s ease;}
+/* v183: el reborde de esta línea (--line sobre el borde exterior del anillo) se añadió
+   porque --ring-track era casi invisible en Claro y el anillo no se leía como un círculo.
+   El usuario pidió quitar este reborde ("quitar el borde que lo recorre") — ahora que
+   --ring-track se ha oscurecido de verdad más arriba, el anillo ya se distingue sin
+   necesitar este contorno extra; el problema que lo motivó ya no existe. El círculo
+   ".outline" del marcado se deja tal cual (no aporta nada sin stroke, pero quitarlo del SVG
+   no cambia nada visual y no hacía falta tocar la plantilla para esto). */
+.verdict .ring .outline{stroke:none;}
+
+.dim-bars{display:flex;flex-direction:column;gap:10px;}
+/* v210 — Risk & Evidence Engine */
+.f-basis{display:inline-block;margin-left:8px;padding:1px 7px;border:1px solid var(--line);border-radius:999px;font-size:calc(10.5px * var(--fs-scale));font-weight:600;color:var(--text-dim);vertical-align:1px;white-space:nowrap;}
+.f-basis.f-limit{border-style:dashed;}
+.verdict-score-note{color:var(--text-dim);font-weight:400;}
+.assess-panel{margin-top:14px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--panel);}
+.assess-panel h3{margin:0 0 8px;font-family:var(--sans);font-size:calc(12.5px * var(--fs-scale));color:var(--text-dim);text-transform:uppercase;letter-spacing:.06em;}
+.assess-row{display:flex;gap:12px;justify-content:space-between;flex-wrap:wrap;padding:4px 0;border-bottom:1px solid var(--line);font-size:calc(13px * var(--fs-scale));}
+.assess-row>span:first-child{color:var(--text-dim);}
+.ce-row{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line);}
+.ce-row .btn{flex:0 0 auto;}
+.ce-box{margin-top:10px;}
+.assess-lim{margin-top:8px;font-size:calc(13px * var(--fs-scale));}
+.assess-lim ul{margin:4px 0 0;padding-left:18px;}
+.assess-note{margin:8px 0 0;}
+.why-limits{margin:8px 0 0;}
+.dim-bar-head{display:flex;justify-content:space-between;font-family:var(--sans);font-size:calc(14px * var(--fs-scale));color:var(--text-dim);margin-bottom:4px;}
+.dim-bar-track{height:8px;border-radius:4px;background:var(--ring-track);overflow:hidden;}
+.dim-bar-fill{height:100%;border-radius:4px;transition:width .5s ease;}
+.verdict .ring .score{
+  position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  font-family:var(--sans);font-size:calc(14.5px * var(--fs-scale));font-weight:600;
+}
+.verdict .label{font-family:var(--sans);font-size:calc(16.5px * var(--fs-scale));font-weight:600;letter-spacing:0.02em;display:flex;align-items:center;}
+.verdict .verdict-dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px;flex:none;}
+.verdict .desc{color:var(--text-dim);font-size:calc(14.5px * var(--fs-scale));margin-top:3px;}
+.verdict .verdict-action{margin-top:10px;padding-top:10px;border-top:1px dashed var(--line);}
+.verdict .verdict-action b{font-family:var(--sans);font-size:calc(13px * var(--fs-scale));color:var(--text);}
+.verdict .verdict-action p{margin:2px 0 0;color:var(--text-dim);font-size:calc(14px * var(--fs-scale));}
+/* Punto 3/4 del rediseño UX del experto: el titular humano es ahora lo primero y más grande
+   que se lee dentro del veredicto — antes ese protagonismo lo tenía el número de puntuación. */
+.verdict-headline{font-family:var(--sans);font-size:calc(19px * var(--fs-scale));font-weight:700;letter-spacing:0.01em;display:flex;align-items:center;gap:8px;line-height:1.3;}
+/* Petición del usuario: el emoji de color (🟢/🟠/🔴) pasa a ser el mismo SVG que ya se usa en
+   "Cómo calculamos el riesgo" (icon-check-circle/alert-circle/x-circle), y "a un tamaño que
+   se vea para los usuarios de mayor edad" — más grande que el emoji anterior (21px), ya que
+   es el icono principal del resultado en Modo Sencillo. El color lo pone el propio
+   .verdict-headline (color:${simple.color} en el estilo inline), heredado por stroke:currentColor. */
+.verdict-headline-emoji{flex:none;line-height:1;display:inline-flex;align-items:center;}
+.verdict-headline-emoji svg{width:28px;height:28px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;}
+.verdict-score-line{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin-top:8px;}
+.verdict-score-secondary{font-size:calc(13px * var(--fs-scale));color:var(--text-dim);}
+.verdict-score-secondary b{color:var(--text);font-weight:700;}
+.verdict-score-line .label{font-size:calc(12.5px * var(--fs-scale));}
+
+.factors-list{margin-bottom:2px;}
+.finding-bullet{
+  display:block;border-bottom:1px solid var(--line);padding:8px 0;
+}
+.finding-bullet:last-child{border-bottom:none;}
+.finding-bullet summary{
+  cursor:pointer;list-style:none;display:flex;align-items:flex-start;gap:8px;
+  font-size:calc(14.5px * var(--fs-scale));font-weight:500;color:var(--text);
+}
+.finding-bullet summary::-webkit-details-marker{display:none;}
+.finding-bullet summary::marker{content:"";}
+.finding-bullet summary::after{
+  content:'⌄';
+  margin-left:auto;padding-left:10px;flex-shrink:0;align-self:center;
+  color:var(--text-dim);font-size:calc(14px * var(--fs-scale));line-height:1;
+  transition:transform .2s ease;
+}
+.finding-bullet[open] summary::after{ transform:rotate(180deg); color:var(--signal); }
+.finding-bullet .f-icon{flex:none;line-height:1;display:inline-flex;align-items:center;margin-top:1px;}
+.finding-bullet .f-icon svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;}
+.finding-bullet.sev-ok .f-icon{color:var(--safe);}
+.finding-bullet.sev-low .f-icon{color:var(--signal);}
+.finding-bullet.sev-med .f-icon{color:var(--warn);}
+.finding-bullet.sev-high .f-icon{color:var(--danger);}
+.finding-bullet summary:hover{color:var(--signal);}
+.finding-bullet .f-desc{
+  font-size:calc(13.5px * var(--fs-scale));color:var(--text-dim);margin:6px 0 0 21px;line-height:1.55;white-space:pre-line;
+}
+/* Apunte de Glosario dentro de un resultado técnico (Modo Avanzado) — mismo término, misma
+   definición que en Aprender → Glosario, sin duplicar el texto a mano en dos sitios. */
+.f-glossary-hint{
+  font-size:calc(12.5px * var(--fs-scale));color:var(--text-dim);margin:8px 0 0 21px;line-height:1.5;
+  padding:9px 11px;border-radius:8px;background:var(--panel-2);border:1px solid var(--line);
+}
+.f-glossary-hint-label{display:block;font-weight:700;color:var(--text);margin-bottom:3px;}
+
+/* "Contenido analizado" (punto 6, segunda depuración UX): caja compacta y etiquetada,
+   colocada justo debajo del veredicto — reemplaza los .hint sin etiquetar que antes vivían
+   sueltos por encima del resultado. */
+.analyzed-subject{
+  margin:8px 0;padding:10px 12px;border-radius:8px;background:var(--panel-2);border:1px solid var(--line);
+}
+.analyzed-subject-label{font-family:var(--sans);font-size:calc(11px * var(--fs-scale));text-transform:uppercase;letter-spacing:.06em;color:var(--text-dim);margin-bottom:3px;}
+.analyzed-subject-value{font-family:var(--mono);font-size:calc(14px * var(--fs-scale));color:var(--text);word-break:break-all;overflow-wrap:anywhere;}
+
+.result-block{margin-top:14px;}
+.result-block h3{font-family:var(--sans);font-size:calc(13.5px * var(--fs-scale));color:var(--text-dim);text-transform:uppercase;letter-spacing:0.06em;margin:0 0 10px;}
+
+.manual-links{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px;}
+.manual-links a{
+  font-family:var(--sans);font-size:calc(13.5px * var(--fs-scale));border:1px solid var(--line);border-radius:20px;
+  padding:6px 12px;text-decoration:none;color:var(--text-dim);
+}
+.manual-links a:hover{color:var(--signal);border-color:var(--signal);}
+
+/* Línea de tiempo de saltos "Received" del correo */
+.timeline{display:flex;flex-direction:column;gap:0;}
+.timeline-hop{display:flex;gap:12px;padding:8px 0;border-left:2px solid var(--line);margin-left:10px;padding-left:16px;position:relative;}
+.timeline-hop:last-child{border-left-color:transparent;}
+.th-index{
+  position:absolute;left:-11px;top:8px;width:20px;height:20px;border-radius:50%;
+  background:var(--ink);border:2px solid var(--signal-dim);color:var(--text-dim);
+  font-family:var(--sans);font-size:calc(11px * var(--fs-scale));display:flex;align-items:center;justify-content:center;flex-shrink:0;
+}
+.th-body{flex:1;min-width:0;}
+.th-title{font-size:calc(14.5px * var(--fs-scale));color:var(--text);word-break:break-word;}
+.th-meta{font-size:calc(12.5px * var(--fs-scale));color:var(--text-dim);margin-top:2px;font-family:var(--sans);word-break:break-word;}
+
+/* Tabla de cabeceras completas del correo */
+.headers-table{display:flex;flex-direction:column;gap:0;border:1px solid var(--line);border-radius:8px;overflow:hidden;}
+.hdr-row{display:flex;gap:10px;padding:6px 10px;border-bottom:1px solid var(--line);font-size:calc(12.5px * var(--fs-scale));}
+.hdr-row:last-child{border-bottom:none;}
+.hdr-row:nth-child(odd){background:rgba(255,255,255,0.015);}
+.hdr-name{font-family:var(--mono);color:var(--text-dim);flex:0 0 150px;word-break:break-word;}
+.hdr-val{font-family:var(--mono);color:var(--text-dim);flex:1;word-break:break-all;}
+
+.hint{font-size:calc(14.5px * var(--fs-scale));color:var(--text-dim);line-height:1.5;}
+.disclaimer{
+  font-size:calc(13.5px * var(--fs-scale));color:var(--text-dim);border-top:1px dashed var(--line);
+  margin-top:16px;padding-top:12px;line-height:1.5;
+}
+.disclaimer b{color:var(--text);}
+
+.history-item{
+  display:flex;justify-content:space-between;gap:10px;padding:9px 0;
+  border-bottom:1px solid var(--line);font-size:calc(14px * var(--fs-scale));
+}
+.history-item:last-child{border-bottom:none;}
+.history-item .h-meta{color:var(--text-dim);font-family:var(--sans);font-size:calc(12.5px * var(--fs-scale));}
+/* Petición del usuario: en móvil, un análisis con una URL larga desbordaba la fila — flex
+   sin min-width:0 no deja que el texto se encoja por debajo de su ancho "natural" (la URL
+   entera sin cortes), así que en vez de hacer salto de línea se salía de la tarjeta. La
+   puntuación (a la derecha, "white-space:nowrap" en su propio estilo inline) no se toca. */
+.history-item > div:first-child{min-width:0;overflow-wrap:anywhere;word-break:break-word;}
+
+.stat-row{
+  display:flex;justify-content:space-between;align-items:center;
+  padding:9px 0;border-bottom:1px solid var(--line);
+  font-family:var(--sans);font-size:calc(14.5px * var(--fs-scale));color:var(--text-dim);
+}
+.stat-row:last-child{border-bottom:none;}
+.stat-row .stat-value{color:var(--signal);font-weight:600;font-size:calc(15px * var(--fs-scale));}
+.iw-icon{display:inline-flex;width:13px;height:13px;vertical-align:-2px;margin-right:5px;flex:none;}
+.iw-icon svg{width:100%;height:100%;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;}
+
+.tabbtn-inline{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;}
+.tabbtn-inline button{
+  flex:1 1 130px;font-family:var(--sans);font-size:calc(15px * var(--fs-scale));background:var(--input-bg);border:1px solid var(--line);
+  color:var(--text-dim);padding:9px;border-radius:8px;cursor:pointer;
+}
+.tabbtn-inline button.active{border-color:var(--signal);color:var(--signal);}
+.tabbtn-inline button svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.4;
+  stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px;margin-right:5px;}
+
+.subgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+@media(max-width:640px){.subgrid{grid-template-columns:1fr;}}
+
+footer{max-width:1040px;margin:0 auto;padding:10px 20px 30px;color:var(--text-dim);font-size:calc(12.5px * var(--fs-scale));text-align:center;}
+footer .credits{
+  margin-top:14px;padding-top:12px;border-top:1px solid var(--line);
+  /* Auditoría de contraste real (WCAG AA) pedida por un experto: esta opacidad se
+     combinaba con la de .license-line (0.75 × 0.85 ≈ 0.64 efectivo) y el texto de
+     copyright caía a ~3.2:1 en tema Claro y ~3.6:1 en Oscuro — por debajo de 4.5:1
+     pese a partir de --text-dim, que por sí solo pasa de sobra (6.1-8.3:1). Un único
+     nivel de opacidad (0.85, sin anidar) mide 5.26:1 claro / 5.53:1 oscuro. */
+  font-size:calc(12px * var(--fs-scale));color:var(--text-dim);opacity:0.85;
+  display:flex;flex-direction:column;gap:5px;
+}
+footer .credits a{color:var(--text-dim);text-decoration:none;transition:color .15s ease;}
+footer .credits a:hover{color:var(--signal);}
+footer .credits .license-line{letter-spacing:0.01em;}
+.inline-link{color:inherit;text-decoration:none;transition:color .15s ease;}
+.inline-link:hover{color:var(--signal);}
+
+.spinner{
+  width:14px;height:14px;border-radius:50%;border:2px solid rgba(var(--signal-rgb),0.25);
+  border-top-color:var(--signal);display:inline-block;animation:spin .7s linear infinite;vertical-align:-2px;
+}
+@keyframes spin{to{transform:rotate(360deg);}}
+
+.visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);}
+:focus-visible{outline:2px solid var(--signal);outline-offset:2px;}
+@media (prefers-reduced-motion: reduce){
+  *{animation-duration:0.001ms !important; transition-duration:0.001ms !important;}
+}
+
+/* ---------- Banner de instalación (flotante, tras el 1er análisis) ---------- */
+.install-banner{
+  position:fixed;left:14px;right:14px;bottom:14px;z-index:80;
+  max-width:520px;margin:0 auto;
+  background:linear-gradient(180deg, var(--panel), var(--panel-2));
+  border:1px solid var(--signal-dim);border-radius:var(--radius);
+  /* Petición del usuario: en móvil, la "X" (ya ampliada a 44px de área táctil) competía por
+     sitio dentro del flujo flex normal junto al icono y el texto, y podía forzar un salto de
+     línea que descuadraba todo el banner. Sacada del flujo (position:absolute, ver más abajo)
+     y compensada aquí con padding-right para que el texto nunca quede debajo de ella. */
+  padding:14px 52px 14px 16px;box-shadow:0 8px 28px rgba(0,0,0,0.45), 0 0 0 1px rgba(var(--signal-rgb),0.06);
+  display:flex;gap:12px;align-items:flex-start;
+  animation:install-rise .35s ease;
+}
+@keyframes install-rise{from{opacity:0;transform:translateY(16px);}to{opacity:1;transform:none;}}
+.install-banner .ib-icon{
+  width:34px;height:34px;flex:none;border-radius:50%;
+  background:rgba(var(--signal-rgb),0.1);border:1px solid var(--signal-dim);
+  display:flex;align-items:center;justify-content:center;font-size:calc(17px * var(--fs-scale));
+  animation:pulse-dot 2.4s ease-in-out infinite;
+}
+.install-banner .ib-body{flex:1;min-width:0;}
+.install-banner .ib-title{font-family:var(--sans);font-size:calc(14.5px * var(--fs-scale));color:var(--text);margin:0 0 3px;}
+.install-banner .ib-sub{font-size:calc(14px * var(--fs-scale));color:var(--text-dim);line-height:1.4;margin:0 0 10px;}
+.install-banner .ib-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
+.install-banner .ib-actions .btn{padding:8px 14px;font-size:calc(14px * var(--fs-scale));}
+.install-banner .ib-snooze{background:none;border:none;color:var(--text-dim);font-family:var(--sans);font-size:calc(13px * var(--fs-scale));cursor:pointer;text-decoration:underline;text-underline-offset:2px;padding:8px 2px;}
+.install-banner .ib-snooze:hover{color:var(--text);}
+.install-banner .ib-close{
+  /* Petición del usuario: la "X" era pequeña y costaba pulsarla — ahora, además de más
+     grande (glifo 16px→24px, área táctil 44px→48px), position:absolute la saca del flujo
+     flex normal (ver el comentario en .install-banner) para que nunca provoque un salto de
+     línea que descuadre el resto del banner en móvil. */
+  position:absolute;top:6px;right:6px;
+  background:none;border:none;color:var(--text-dim);cursor:pointer;
+  font-size:calc(24px * var(--fs-scale));line-height:1;
+  min-width:48px;min-height:48px;display:flex;align-items:center;justify-content:center;
+}
+.install-banner .ib-close:hover{color:var(--text);}
+@media(max-width:480px){
+  .install-banner{flex-wrap:wrap;}
+  .install-banner .ib-actions{width:100%;}
+}
+
+/* ---------- Modal de pasos de instalación (iOS/Safari/Firefox) ---------- */
+.install-modal-backdrop{
+  position:fixed;inset:0;z-index:90;background:rgba(5,8,14,0.72);backdrop-filter:blur(2px);
+  display:flex;align-items:flex-end;justify-content:center;
+  animation:fade-in .2s ease;
+}
+@media(min-width:640px){.install-modal-backdrop{align-items:center;}}
+.install-modal{
+  width:100%;max-width:460px;max-height:88vh;overflow-y:auto;
+  background:linear-gradient(180deg, var(--panel), var(--panel-2));
+  border:1px solid var(--line);border-top:1px solid var(--signal-dim);
+  border-radius:16px 16px 0 0;padding:22px 20px 26px;
+  animation:install-rise .25s ease;
+}
+@media(min-width:640px){.install-modal{border-radius:var(--radius);}}
+/* Estos estilos de "pasos de instalación" son compartidos: se usan tanto dentro
+   de la modal (.install-modal) como en la sección permanente de Guía
+   (#guia-install-content) — sin el prefijo .install-modal, esta última se
+   quedaba con la tipografía por defecto del navegador en vez de la de Vigía. */
+.im-head{display:flex;align-items:center;gap:10px;margin-bottom:10px;}
+.im-icon{font-size:calc(22px * var(--fs-scale));display:inline-flex;color:var(--signal);}
+.im-icon svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;}
+.im-head h3{font-family:var(--sans);font-size:calc(14.5px * var(--fs-scale));color:var(--text);margin:0;}
+.im-sub{color:var(--text-dim);font-size:calc(14.5px * var(--fs-scale));margin:4px 0 18px;line-height:1.5;font-family:var(--sans);}
+.im-step{display:flex;gap:12px;margin-bottom:16px;align-items:flex-start;}
+.im-num{
+  flex:none;width:26px;height:26px;border-radius:50%;background:rgba(var(--signal-rgb),0.12);
+  border:1px solid var(--signal-dim);color:var(--signal);font-family:var(--sans);font-size:calc(14px * var(--fs-scale));
+  display:flex;align-items:center;justify-content:center;font-weight:600;
+}
+.im-step-text{font-size:calc(15.5px * var(--fs-scale));color:var(--text);line-height:1.5;padding-top:3px;font-family:var(--sans);}
+.im-step-text b{color:var(--signal);}
+.im-close{width:100%;margin-top:6px;}
+
+/* ---------------- Tutorial de bienvenida (primer uso) ----------------
+   3 pantallas ilustradas (antes 4, con un icono centrado en círculo), rediseñadas
+   siguiendo al pie de la letra una maqueta que trajo el usuario de un experto externo
+   (mismo formato/textos que la maqueta, imágenes similares) — sustituyendo el logo
+   genérico de la maqueta por el logo real y animado de Vigía (.brand-mark), y usando
+   las variables de tema (--signal/--warn/--danger/--safe...) en vez de los colores fijos
+   de la maqueta, para que siga siendo reactivo entre modo claro/oscuro como el resto de
+   la app. Los 3 botones se quedan en el mismo verde (--signal) de siempre: la maqueta
+   usaba un tono distinto para "Siguiente" vs "Empezar con Vigía", pero eso reintroduciría
+   el segundo lenguaje de color que se retiró expresamente en la sesión anterior. */
+.onboarding-modal{
+  width:100%;max-width:420px;max-height:88vh;overflow-y:auto;position:relative;
+  background:linear-gradient(180deg, var(--panel), var(--panel-2));
+  border:1px solid var(--line);border-top:1px solid var(--signal-dim);
+  border-radius:16px 16px 0 0;padding:30px 24px 24px;text-align:center;
+  animation:install-rise .25s ease;
+}
+@media(min-width:640px){.onboarding-modal{border-radius:var(--radius);}}
+.ob-skip{
+  position:absolute;top:14px;right:16px;background:rgba(var(--signal-rgb),0.1);
+  border:1px solid var(--signal-dim);border-radius:20px;color:var(--signal);
+  font-family:var(--sans);font-size:calc(13.5px * var(--fs-scale));font-weight:700;
+  cursor:pointer;padding:6px 14px;
+}
+.ob-skip:hover{background:rgba(var(--signal-rgb),0.18);}
+
+.ob-illus{position:relative;height:172px;margin:8px 0 20px;display:flex;align-items:center;justify-content:center;flex:none;}
+.brand-mark.ob-logo-sm{width:56px;height:56px;}
+.brand-mark.ib-logo{width:24px;height:24px;}
+.brand-mark.ob-logo-md{width:88px;height:88px;}
+.brand-mark.ob-logo-lg{width:112px;height:112px;}
+
+/* Tarjeta 1: teléfono con el mensaje sospechoso y el logo asomando */
+.ob-phone{
+  width:128px;height:158px;border:3px solid var(--line);border-radius:20px;
+  background:var(--panel-2);position:relative;box-shadow:0 6px 18px rgba(0,0,0,.08);
+}
+.ob-phone::before{content:'';position:absolute;top:9px;left:50%;transform:translateX(-50%);
+  width:34px;height:4px;border-radius:3px;background:var(--line);}
+.ob-bubble{
+  position:absolute;top:26px;left:8px;right:8px;background:var(--panel);border:1px solid var(--line);
+  border-radius:12px 12px 12px 3px;padding:8px 9px;font-family:var(--sans);
+  font-size:calc(11px * var(--fs-scale));color:var(--text);line-height:1.35;text-align:left;
+}
+.ob-link-chip{
+  position:absolute;top:92px;left:8px;right:8px;background:rgba(var(--signal-rgb),0.1);
+  border:1px solid var(--signal-dim);border-radius:8px;padding:6px 8px;font-family:var(--mono);
+  font-size:calc(9.5px * var(--fs-scale));color:var(--signal);text-align:left;overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap;
+}
+.ob-badge-logo{position:absolute;right:-14px;bottom:-10px;filter:drop-shadow(0 3px 6px rgba(0,0,0,.18));}
+
+/* Tarjeta 2: logo central con los 5 tipos de contenido orbitando alrededor, en un círculo
+   real de radio fijo (62px) — la versión anterior usaba una elipse con ángulos iguales,
+   que parece "regular" en la fórmula pero NO da la misma distancia en píxeles reales;
+   con un círculo de verdad los 5 quedan exactamente a la misma distancia del logo. */
+.ob-orbit{position:relative;width:210px;height:158px;}
+.ob-orbit-center{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);}
+.ob-orbit-icon{
+  position:absolute;width:34px;height:34px;border-radius:50%;background:var(--panel);
+  border:1px solid var(--line);display:flex;align-items:center;justify-content:center;
+  color:var(--text-dim);box-shadow:0 3px 8px rgba(0,0,0,.08);
+}
+.ob-orbit-icon svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;}
+.ob-oi-1{top:0px;left:88px;}
+.ob-oi-2{top:43px;left:29px;}
+.ob-oi-3{top:43px;left:147px;}
+.ob-oi-4{top:112px;left:52px;}
+.ob-oi-5{top:112px;left:124px;}
+.ob-orbit-arrow{position:absolute;bottom:38px;left:50%;transform:translateX(-50%);
+  color:var(--signal-dim);opacity:.8;}
+
+/* Tarjeta 3: logo grande + insignia de veredicto positivo (más grande y visible que antes,
+   sin llegar al tamaño del logo). Los símbolos +/- decorativos de la maqueta se retiraron. */
+.ob-check-badge{
+  position:absolute;width:42px;height:42px;border-radius:50%;background:var(--safe-fill);
+  color:#fff;display:flex;align-items:center;justify-content:center;
+  right:calc(50% - 74px);bottom:2px;box-shadow:0 3px 10px rgba(0,0,0,.18);
+  border:3px solid var(--panel);
+}
+.ob-check-badge svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2;}
+
+.ob-title{font-family:var(--sans);font-size:calc(19px * var(--fs-scale));font-weight:700;color:var(--text);margin:0 0 12px;}
+.ob-title .ob-highlight{color:var(--signal);}
+.ob-desc{font-size:calc(15.5px * var(--fs-scale));color:var(--text-dim);line-height:1.6;margin:0 0 18px;text-align:center;}
+.ob-desc p{margin:0 0 14px;}
+.ob-desc .ob-highlight{color:var(--signal);font-weight:600;}
+.ob-verdict-list{list-style:none;margin:14px 0;padding:0;display:flex;flex-direction:column;gap:10px;text-align:left;}
+.ob-vrow{display:flex;align-items:center;gap:10px;font-size:calc(14.5px * var(--fs-scale));color:var(--text);
+  padding:9px 12px;border-radius:10px;}
+.ob-vrow-safe{background:rgba(var(--safe-fill-rgb),0.1);}
+.ob-vrow-warn{background:rgba(var(--warn-fill-rgb),0.12);}
+.ob-vrow-danger{background:rgba(var(--danger-fill-rgb),0.1);}
+.ob-vi{width:22px;height:22px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;color:#fff;}
+.ob-vi svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:2;}
+.ob-vi-safe{background:var(--safe-fill);}
+.ob-vi-warn{background:var(--warn-fill);}
+.ob-vi-danger{background:var(--danger-fill);}
+.ob-dots{display:flex;justify-content:center;gap:7px;margin:22px 0 20px;}
+.ob-dot{width:7px;height:7px;border-radius:50%;background:var(--line);transition:background .2s,width .2s;}
+.ob-dot.active{background:var(--signal);width:20px;border-radius:4px;}
+.ob-actions{display:flex;flex-direction:column;gap:10px;}
+/* v212 — Asistente de respuesta a incidentes */
+.ir-group{margin:0 0 14px;}
+.ir-group-title{font-family:var(--sans);font-size:calc(12.5px * var(--fs-scale));font-weight:700;color:var(--text-dim);text-transform:uppercase;letter-spacing:.05em;margin:0 0 6px;}
+.ir-opt{display:flex;align-items:flex-start;gap:10px;min-height:48px;padding:10px 12px;margin:0 0 6px;border:1px solid var(--line);border-radius:10px;background:var(--panel);cursor:pointer;font-size:calc(14.5px * var(--fs-scale));color:var(--text);line-height:1.4;}
+.ir-opt input{width:18px;height:18px;margin-top:2px;flex:none;accent-color:var(--signal);cursor:pointer;}
+.ir-opt:has(input:checked){border-color:var(--signal);background:color-mix(in srgb, var(--signal) 12%, var(--panel));}
+.ir-opt:has(input:focus-visible){outline:2px solid var(--signal);outline-offset:2px;}
+.ir-urgent{border:1px solid var(--danger);border-radius:10px;padding:12px 14px;margin:0 0 16px;background:color-mix(in srgb, var(--danger) 8%, var(--panel));font-size:calc(14px * var(--fs-scale));color:var(--text);line-height:1.5;}
+.ir-h{font-family:var(--sans);font-size:calc(17px * var(--fs-scale));font-weight:800;color:var(--text);margin:0 0 8px;}
+.ir-h:focus{outline:none;}
+.ir-phase{font-family:var(--sans);font-size:calc(14px * var(--fs-scale));font-weight:800;color:var(--signal);text-transform:uppercase;letter-spacing:.04em;margin:18px 0 6px;}
+.ir-steps{margin:0;padding-left:22px;}
+.ir-step{margin:0 0 14px;padding-left:4px;line-height:1.5;}
+.ir-step-title{font-family:var(--sans);font-weight:700;color:var(--text);font-size:calc(15px * var(--fs-scale));}
+.ir-step p,.ir-step li{font-size:calc(14px * var(--fs-scale));color:var(--text);margin:3px 0 0;}
+.ir-step ul{margin:4px 0 0;padding-left:18px;}
+.ir-tech{margin-top:6px;padding:8px 10px;border-left:3px solid var(--accent2);background:color-mix(in srgb, var(--accent2) 8%, var(--panel));border-radius:0 8px 8px 0;font-size:calc(13px * var(--fs-scale));}
+.ir-tools,.ir-refs{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;}
+.ir-refs a{color:var(--signal);font-size:calc(13.5px * var(--fs-scale));font-weight:600;}
+.ir-warn{color:var(--danger);}
+.symptom-card.ir-grid-card{grid-column:1 / -1;}
+.verdict-incident{margin-top:10px;}

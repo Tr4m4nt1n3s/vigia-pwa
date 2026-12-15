@@ -1,0 +1,17 @@
+{
+  "name": "vigia-pwa",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Vigía — PWA estática de análisis de amenazas. Sin dependencias de ejecución; las de prueba (playwright) solo se usan en desarrollo/CI.",
+  "type": "module",
+  "scripts": {
+    "check": "node tools/build.mjs --check . && node tools/gen-headers.mjs . --check && node tools/sbom.mjs . && node tests/unit_export.mjs .",
+    "build": "node tools/build.mjs --write . && node tools/gen-headers.mjs . && node tools/sbom.mjs . --write",
+    "ocr:fetch": "node tools/fetch-ocr-assets.mjs .",
+    "test": "node tests/run-all.mjs .",
+    "audit:vendor": "node tools/sbom.mjs . --npm"
+  },
+  "devDependencies": {
+    "playwright": "^1.66.0"
+  }
+}

@@ -1,4 +1,18 @@
-/* Service Worker de Vigía — v222 (Risk & Coverage Engine II).
+/* Service Worker de Vigía — v223 (Modular Architecture).
+
+   Cambios de v223 respecto a v222:
+   - La interfaz ya no es un único .html: el JavaScript y el CSS viven en archivos propios (js/**, css/vigia.css) para poder retirar
+     'unsafe-inline' de la CSP. TODOS ellos son recursos IMPRESCINDIBLES: se precachean en la instalación junto al documento (si alguno falla,
+     la instalación falla y se reintenta, así nunca queda una versión a medias) y se sirven siempre de la copia de ESTA versión.
+   - OCR autohospedado (vendor/tesseract/, opcional, ver tools/fetch-ocr-assets.mjs): no se precachea; se guarda en caché la primera vez que se usa
+     (lista cerrada OCR_RE) y el estado informa si ya está disponible sin conexión.
+   - La lista PRECACHE_REQUIRED se genera y comprueba con tools/build.mjs (--write / --check) a partir del propio index.html.
+   - Riesgo residual de la PRIMERA actualización modular (v222 -> v223): mientras el worker v222 siga al mando, solo conoce el documento; si
+     descargó el .html nuevo y la persona queda sin conexión ANTES de confirmar la actualización, js/ y css/ no estarán en su caché. El worker
+     nuevo ya está instalado y esperando: con conexión basta aceptar la actualización o recargar. Desde v223 en adelante esto no se repite.
+
+   --- Notas de v222 (siguen vigentes) ---
+
 
    Cambios de v222 respecto a v221: ninguno de comportamiento en este archivo. v222 añade en el .html el registro de reglas versionado
    (dimensión por ID, no por texto), los veredictos separados de Amenaza / Autenticidad / Privacidad y el registro de comprobaciones
@@ -58,7 +72,7 @@
    vigia-analisis-amenazas.html), manifest.json y las carpetas icons/, fonts/ y vendor/.
 
    IMPORTANTE al publicar una versión nueva del .html: sube también este archivo
-   con CACHE_VERSION incrementado (v220 -> v221 -> ...). El navegador solo
+   con CACHE_VERSION incrementado (v222 -> v223 -> ...). El navegador solo
    reinstala el Service Worker cuando sw.js cambia byte a byte; cambiar
    CACHE_VERSION es la forma de forzarlo y de que se purguen las cachés viejas.
 
@@ -76,7 +90,7 @@
      consulta, peticiones a otros orígenes, ni respuestas con Cache-Control: no-store.
    - Cada ámbito (scope) usa su propia caché; limpiar una no toca las de otras apps del
      mismo origen. */
-const CACHE_VERSION = 'vigia-shell-v222';
+const CACHE_VERSION = 'vigia-shell-v223';
 const CACHE_PREFIX  = 'vigia-shell-';
 
 const SCOPE_URL  = new URL(self.registration.scope);      // p. ej. https://host/vigia-pwa/
@@ -90,8 +104,33 @@ const MANIFEST_PATH = 'manifest.json';
 const ICON_RE = /^icons\/[A-Za-z0-9._-]+\.(?:png|svg|ico|webp)$/;
 const VENDOR_RE = /^vendor\/[A-Za-z0-9._-]+\.js$/;
 const FONT_RE = /^fonts\/[A-Za-z0-9._-]+\.woff2$/;
+const APP_JS_RE = /^js\/(?:[a-z0-9-]+\/)*[A-Za-z0-9._-]+\.js$/;     // v223: partes de la aplicación (scripts clásicos y módulos ES)
+const OCR_RE = /^vendor\/tesseract\/(?:(?:core|lang)\/)?[A-Za-z0-9._-]+\.(?:js|gz)$/;   // v223: OCR autohospedado; NO se precachea (≈12 MB): se guarda al usarlo la primera vez
+const APP_CSS_RE = /^css\/[A-Za-z0-9._-]+\.css$/;                 // v223
 
-const PRECACHE_REQUIRED = [ { rel: '', kind: 'document' } ];
+const PRECACHE_REQUIRED = [
+  { rel: '', kind: 'document' },
+  /* BEGIN APP_PARTS (generado por tools/build.mjs --write; no editar a mano) */
+  { rel: 'css/vigia.css',                   kind: 'appcss' },
+  { rel: 'js/boot/antiframe.js',            kind: 'appjs' },
+  { rel: 'js/ui/navigation.js',             kind: 'appjs' },
+  { rel: 'js/privacy/privacy-center.js',    kind: 'appjs' },
+  { rel: 'js/core/platform.js',             kind: 'appjs' },
+  { rel: 'js/modules/export.js',            kind: 'appjs' },
+  { rel: 'js/core/utils-scoring.js',        kind: 'appjs' },
+  { rel: 'js/ui/guide.js',                  kind: 'appjs' },
+  { rel: 'js/analyzers/url.js',             kind: 'appjs' },
+  { rel: 'js/analyzers/email.js',           kind: 'appjs' },
+  { rel: 'js/analyzers/app.js',             kind: 'appjs' },
+  { rel: 'js/analyzers/sms.js',             kind: 'appjs' },
+  { rel: 'js/analyzers/files.js',           kind: 'appjs' },
+  { rel: 'js/ui/pwa.js',                    kind: 'appjs' },
+  { rel: 'js/ui/install-guide.js',          kind: 'appjs' },
+  { rel: 'js/ui/contact.js',                kind: 'appjs' },
+  { rel: 'js/ui/keyboard.js',               kind: 'appjs' },
+  { rel: 'js/ui/incident-response.js',      kind: 'appjs' }
+  /* END APP_PARTS */
+];
 const PRECACHE_OPTIONAL = [
   { rel: 'manifest.json',          kind: 'manifest' },
   { rel: 'icons/favicon.svg',      kind: 'icon' },
@@ -133,6 +172,9 @@ function assetKind(url){
   if(ICON_RE.test(rel)) return 'icon';
   if(VENDOR_RE.test(rel)) return 'script';
   if(FONT_RE.test(rel)) return 'font';
+  if(APP_JS_RE.test(rel)) return 'appjs';
+  if(OCR_RE.test(rel)) return 'ocr';
+  if(APP_CSS_RE.test(rel)) return 'appcss';
   return null;
 }
 function cleanKey(url){ return url.origin + url.pathname; } // clave de caché SIN consulta ni fragmento
@@ -145,7 +187,9 @@ function isCacheable(res, kind){
   if(kind === 'document') return ct.startsWith('text/html');
   if(kind === 'manifest') return ct.includes('json');
   if(kind === 'icon')     return ct.startsWith('image/');
-  if(kind === 'script')   return /javascript|ecmascript/.test(ct);
+  if(kind === 'script' || kind === 'appjs') return /javascript|ecmascript/.test(ct);
+  if(kind === 'appcss')   return ct.startsWith('text/css');
+  if(kind === 'ocr')      return /javascript|ecmascript|gzip|octet-stream/.test(ct);
   if(kind === 'font')     return /font|woff|octet-stream/.test(ct);
   return false;
 }
@@ -189,6 +233,7 @@ async function precache(){
   };
   // Lo imprescindible (el documento de la app) debe quedar guardado o la instalación falla y se reintentará.
   await Promise.all(PRECACHE_REQUIRED.map(fetchOne));
+  // Lo imprescindible incluye, desde v223, el CSS y todos los js/ de la aplicación (ver PRECACHE_REQUIRED).
   // Lo opcional (manifest, iconos) no bloquea la instalación si alguno falta.
   await Promise.allSettled(PRECACHE_OPTIONAL.map(fetchOne));
 }
@@ -347,6 +392,10 @@ self.addEventListener('message', e => {
         for(const item of PRECACHE_REQUIRED.concat(PRECACHE_OPTIONAL)){
           resources[item.rel || '(documento)'] = !!(await cache.match(cleanKey(new URL(item.rel, SCOPE_URL))));
         }
+        // v223: ¿está guardado el OCR autohospedado? Motor, worker, los dos idiomas y AL MENOS un núcleo (el navegador solo pide el que usa: con o sin SIMD).
+        const ocrKeys = (await cache.keys()).map(r => new URL(r.url).pathname.slice(SCOPE_PATH.length)).filter(p => OCR_RE.test(p));
+        const has = f => ocrKeys.includes('vendor/tesseract/' + f);
+        resources['(ocr-local)'] = ['tesseract.min.js', 'worker.min.js', 'lang/spa.traineddata.gz', 'lang/eng.traineddata.gz'].every(has) && (has('core/tesseract-core-simd-lstm.wasm.js') || has('core/tesseract-core-lstm.wasm.js'));
       }catch(_){}
       port.postMessage({ ok: true, version: CACHE_VERSION, scope: SCOPE_PATH, shellCached, resources });
     })());
@@ -402,7 +451,7 @@ async function handleNavigation(e, url){
   return cached || offlineResponse();
 }
 
-/* v216: los recursos estáticos (vendor/, fuentes, iconos, manifest) se sirven de la copia precacheada de ESTA versión y NO se
+/* v216/v223: los recursos estáticos (vendor/, fuentes, iconos, manifest, js/ y css/ de la aplicación) se sirven de la copia precacheada de ESTA versión y NO se
    actualizan en segundo plano: cambian solo al cambiar CACHE_VERSION, para no mezclar componentes de dos versiones. Si no están en
    la caché (no se pudieron precachear) se piden a la red y se guardan. */
 async function handleAsset(e, url, kind){

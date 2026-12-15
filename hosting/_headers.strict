@@ -1,0 +1,23 @@
+# Vigía — PERFIL ESTRICTO: connect-src solo a los destinos del registro de proveedores. La consulta RDAP seguiría redirecciones a servidores de registro que no se pueden enumerar, así que en este perfil queda NO DISPONIBLE (la app lo indica); el resto funciona igual.
+# Vigía — cabeceras HTTP (generado por tools/gen-headers.mjs; no editar a mano).
+# Solo tienen efecto si el alojamiento las sirve: compruébalo con `node tools/check-headers.mjs https://TU-DOMINIO/`.
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; script-src-attr 'none'; worker-src 'self' blob:; style-src 'self'; style-src-elem 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self' data: https://api.greynoise.io https://api.ipify.org https://binlist.net https://cloudflare-dns.com https://crt.sh https://formspree.io https://hashlookup.circl.lu https://internetdb.shodan.io https://ipapi.co https://itunes.apple.com https://lookup.binlist.net https://rdap.org https://redirectcheck.org https://scanmalware.com https://stat.ripe.net https://urlscan.io; object-src 'none'; frame-src 'none'; manifest-src 'self'; base-uri 'none'; form-action 'self' https://formspree.io; upgrade-insecure-requests; frame-ancestors 'none'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  Permissions-Policy: camera=(self), microphone=(), geolocation=(), payment=(), usb=(), serial=(), bluetooth=(), accelerometer=(), gyroscope=(), magnetometer=(), interest-cohort=()
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Resource-Policy: same-origin
+  Strict-Transport-Security: max-age=31536000
+
+/index.html
+  Cache-Control: no-cache
+
+/sw.js
+  Cache-Control: no-cache
+
+/js/*
+  Cache-Control: no-cache
+
+/css/*
+  Cache-Control: no-cache

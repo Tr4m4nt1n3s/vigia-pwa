@@ -1,0 +1,2104 @@
+(self.__vigiaParts = self.__vigiaParts || []).push('core/utils-scoring@v223');
+/* =========================================================================
+   VIGÍA — utilidades compartidas
+   ========================================================================= */
+
+function levenshtein(a,b){
+  a=a.toLowerCase(); b=b.toLowerCase();
+  const m=a.length,n=b.length;
+  const d=Array.from({length:m+1},()=>new Array(n+1).fill(0));
+  for(let i=0;i<=m;i++) d[i][0]=i;
+  for(let j=0;j<=n;j++) d[0][j]=j;
+  for(let i=1;i<=m;i++){
+    for(let j=1;j<=n;j++){
+      const cost = a[i-1]===b[j-1] ? 0 : 1;
+      d[i][j]=Math.min(d[i-1][j]+1, d[i][j-1]+1, d[i-1][j-1]+cost);
+    }
+  }
+  return d[m][n];
+}
+
+function escapeHtml(s){
+  return String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+/* SHA-256 nativo (Web Crypto). Requiere "contexto seguro" (https:// o localhost);
+   en un archivo abierto localmente (file://) puede no estar disponible según el
+   navegador, por eso siempre se comprueba y se degrada sin romper el análisis. */
+async function sha256Hex(bytes){
+  if(!(window.crypto && window.crypto.subtle)) return null;
+  try{
+    const digest = await crypto.subtle.digest('SHA-256', bytes);
+    return [...new Uint8Array(digest)].map(b=>b.toString(16).padStart(2,'0')).join('');
+  }catch(e){ return null; }
+}
+
+/* Convierte hallazgos (findings) con severidades en una puntuación 0-100 y una etiqueta */
+// v176 (prompt "Normalización definitiva de resultados", punto 15 — matriz de decisión:
+// "¿hay una detección fuerte o evidencia de alto riesgo? → ROJO"; y punto 10, ejemplo rojo
+// textual del experto: un dominio con caracteres confusables imitando una marca, POR SÍ SOLO,
+// debe caer en rojo): bug real confirmado antes de tocar nada — un único hallazgo `high`
+// (p. ej. `url.confusable_skeleton_brand`) pesaba exactamente 34 puntos, uno por debajo del
+// umbral de "Riesgo alto"/rojo (`score >= 35` en scoreLabel/simpleVerdictHeadline), así que
+// ese caso exacto del documento, aislado y sin otros hallazgos concurrentes, se mostraba en
+// NARANJA en vez de ROJO. "high" es por definición "evidencia de alto riesgo" (así se etiqueta
+// el propio hallazgo al crearlo) — un único hallazgo `high` debe bastar por sí solo para cruzar
+// a rojo, sin depender de que además coincida con algo más. Corrección mínima y global (afecta
+// a los 6 módulos por igual, no solo a URL, con el mismo razonamiento): 34→35.
+const SEVERITY_WEIGHT = { high: 35, med: 16, low: 6, ok: 0 };
+// Rendimientos decrecientes por gravedad: cada hallazgo adicional del MISMO nivel pesa un 60%
+// del anterior de ese nivel, en vez de sumarse siempre a peso completo. Una segunda señal
+// "grave" suele ser el mismo problema de fondo (p. ej. suplantación de marca) visto desde otro
+// ángulo, no una prueba independiente adicional — sumarla a peso completo infla el resultado
+// más de lo que la evidencia real justifica. El descuento es automático y uniforme (no depende
+// de mapear a mano qué pares de hallazgos concretos están relacionados entre los 8 módulos),
+// para mantener el cálculo tan explicable como hasta ahora: "cada factor suma según su
+// gravedad, pero el segundo del mismo tipo cuenta algo menos que el primero".
+const SEVERITY_DECAY = 0.6;
+
+/* Documento del experto "Corrección de puntuación — evidencia independiente v194→v195": el
+   decaimiento de arriba agrupa SOLO por severidad (f.sev), no por si dos hallazgos describen el
+   MISMO hecho subyacente. Confirmado con código real, no hipotético: checkDomainBrandCorrelation()
+   puede empujar `correlation.domain_seen_before` (low) Y `correlation.brand_seen_before` (med) a
+   partir de la MISMA entrada del historial (mismo prior.ts) — son la MISMA observación ("ya viste
+   esto antes") contada dos veces con severidades distintas. Como el decaimiento por severidad no
+   compara 'low' contra 'med', ambas suman a peso completo: 6+16=22 puntos por un solo hecho.
+   evidenceGroup es un campo OPCIONAL: los hallazgos que no lo llevan (la inmensa mayoría — no se
+   ha tocado ningún otro finding del archivo) se comportan exactamente igual que antes, cada uno es
+   su propio grupo de un solo elemento. Solo cuando dos hallazgos comparten explícitamente el mismo
+   evidenceGroup (mismo hecho subyacente, no el mismo módulo ni la misma severidad — ver el punto 5
+   del documento) se colapsan a UNO solo antes del decaimiento: se queda el de mayor severidad del
+   grupo, exactamente como haría un analista humano al ver dos alertas sobre lo mismo. Búsqueda
+   deliberada de otros candidatos reales (nested-redirect + marca, permisos + firma + reputación en
+   apps, remitente + dominio en correo): ninguno resultó ser el MISMO hecho medido dos veces —
+   son técnicas distintas que un atacante podría usar por separado, así que se dejan sin agrupar
+   (evidencia independiente real, tal como pide el punto 4 del documento: no penalizarla). */
+/* ======================================================================================
+   v210 — Risk & Evidence Engine (VIGIA_ROADMAP.md)
+   Separa cuatro cosas que hasta v209 se mezclaban en una sola puntuación:
+     · RIESGO        → señales (hallazgos no «ok») que suman a la puntuación de Amenaza/Autenticidad/Privacidad.
+     · COBERTURA     → qué parte del análisis pudo realizarse (completa / parcial / sin datos).
+     · EVIDENCIA     → de dónde procede cada hallazgo: heurística local, reputación u observación externa.
+     · LIMITACIONES  → hallazgos cuyo único contenido es «no se pudo comprobar X»: NO suman riesgo.
+   Estado «indeterminado»: no hay señales pero tampoco cobertura completa → NO se presenta como «sin señales».
+   Las puntuaciones ordenan señales; NO son probabilidades de que algo sea fraudulento o seguro.
+   ====================================================================================== */
+const LIMITING_STATES = new Set(['unavailable','partial','error','exceeded','indeterminate','unsupported',
+  'verification_unavailable','skipped_due_to_recursion_limit','skipped_due_to_size_limit']);
+// Hallazgos que llevan un estado «limitante» pero NO son una limitación de cobertura: o son una propiedad inherente
+// (el remitente de un SMS nunca se autentica), o una anomalía que puede ser evasión (ciclos, cabeceras corruptas,
+// lectura tolerante, límites de SVG/entradas que pueden ser una bomba) y por tanto siguen contando como señal.
+const NOT_A_LIMITATION_IDS = new Set(['sms.sender_identity_status','dns.tls_scope','file.nested_archive_duplicate',
+  'file.artifact_duplicate_or_cycle','file.iso_anomalies','file.pe_rich_header_corrupt','file.gzip_tolerant_read',
+  'file.svg_structure_limit','file.archive_entry_limit']);
+function isLimitationFinding(f){
+  if(!f) return false;
+  if(f.role === 'limitation') return true;
+  if(f.role === 'signal') return false;
+  if(f.sev !== 'low' && f.sev !== 'ok') return false;   // una limitación con gravedad media/alta es, además, una señal
+  if(NOT_A_LIMITATION_IDS.has(f.id)) return false;
+  const st = f.evidence && f.evidence.state;
+  return !!st && LIMITING_STATES.has(st);
+}
+const EVIDENCE_BASIS_LABEL = { local_heuristic:'Heurística local', reputation:'Reputación', external_observation:'Observación externa' };
+// reputation = opinión/listado de un tercero (DNSBL, historial urlscan); external_observation = dato medido en la red
+// en este análisis (DNS, RDAP, CT, TLS, STUN, claves DKIM/registros SPF-DMARC); el resto es heurística local sobre lo pegado/subido.
+const EXTERNAL_OBSERVATION_ID_RE = /^(?:dns|ct|webrtc)\.|^ip\.rdap_|^email\.(?:spf_(?:published|missing)|dmarc_(?:published|missing|alignment)|dkim_(?:valid|invalid|expired|unverifiable|timestamp_future))/;
+function findingBasis(f){
+  if(f && EVIDENCE_BASIS_LABEL[f.basis]) return f.basis;
+  const id = (f && f.id) || '';
+  if(/^reputation\./.test(id)) return 'reputation';
+  if(EXTERNAL_OBSERVATION_ID_RE.test(id)) return 'external_observation';
+  return 'local_heuristic';
+}
+
+function collapseCorrelatedFindings(findings){
+  const severityRank = { high:3, med:2, low:1 };
+  const groups = new Map();
+  findings.forEach((f, i)=>{
+    if(f.sev==='ok') return;
+    if(isLimitationFinding(f)) return; // v210: «no se pudo comprobar X» es cobertura, no riesgo (ver assessFindings)
+    const key = f.evidenceGroup || ('__independiente__'+i); // sin evidenceGroup = su propio grupo, sin cambios de comportamiento
+    if(!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(f);
+  });
+  const representative = [];
+  for(const members of groups.values()){
+    members.sort((a,b)=>(severityRank[b.sev]||0)-(severityRank[a.sev]||0));
+    representative.push(members[0]); // solo la voz más fuerte de cada hecho subyacente
+  }
+  return representative;
+}
+function computeScore(findings){
+  const seen = {};
+  let score = 0;
+  collapseCorrelatedFindings(findings).forEach(f=>{
+    const n = seen[f.sev] || 0;
+    score += SEVERITY_WEIGHT[f.sev] * Math.pow(SEVERITY_DECAY, n);
+    seen[f.sev] = n + 1;
+  });
+  return Math.min(100, Math.round(score));
+}
+
+/* ---------------- Clasificación en 3 dimensiones (Amenaza / Autenticidad / Privacidad) ----------------
+   Propuesta de un experto en la auditoría UX/UI: separar "riesgo de amenaza" de "exposición de
+   privacidad" y de "autenticidad/procedencia", en vez de sumarlo todo a un único score. Esta función
+   clasifica cada hallazgo SIN tocar todavía computeScore/renderVerdict/el historial — es la base para
+   decidir esa parte por separado, no la implementación final de los 3 veredictos.
+
+   'threat'        = malware, phishing, ejecución de código, suplantación activa, manipulación.
+   'authenticity'  = identidad del dominio/editor, firma, procedencia, autenticación del correo.
+   'privacy'       = trackers, analítica, permisos, telemetría, EXIF — SIN ser necesariamente malicioso.
+   null            = decidido dejar sin clasificar (conversación con el usuario, sin criterio
+                     determinante claro): reputación de una app en tienda (sin actualizaciones
+                     recientes / pocas valoraciones). Homógrafos/imitación de marca SÍ se decidió:
+                     'threat' (es la intención de engaño lo relevante, no la identidad en sí). Mientras
+                     quede null, se trata como 'threat' por defecto (comportamiento actual, sin cambios)
+                     en cualquier futuro cálculo por dimensión. */
+const DIM_PENDING_PATTERNS = [
+  /sin actualizaciones desde hace/i, /muy pocas valoraciones/i,
+];
+const DIM_PRIVACY_PATTERNS = [
+  /rastreador/i, /metadatos exif con datos de ubicación gps/i, /tarjeta de contacto/i,
+  /permiso\(s\) de privacidad/i, /permiso\(s\) sensible\(s\)/i, /permisos de muy alto impacto/i,
+  /permiso\(s\) peligroso\(s\)/i, /permisos incoherentes con la categoría/i,
+  /sdk de publicidad/i, /firebase \(google\)/i, /sdk social/i, // LIB_CAT_LABEL, sub-módulo "Conexiones de red"
+];
+const DIM_AUTHENTICITY_PATTERNS = [
+  /spf|dkim|dmarc|authentication-results/i, /rdap|whois|registrador|nameservers|servidores de nombres/i,
+  /registros a:|registros dns|nxdomain|no aparece registrado/i, /asn \/ organización/i,
+  /meta-inf|firma\)|certificado de firma|certificado de depuración|certificado caducado|apk signing block/i,
+  /firma digital \(authenticode\)|declara una firma digital/i,
+  /info\.plist|bundle id|perfil de aprovisionamiento|distribución empresarial|build de desarrollo|framework\(s\) embebido/i,
+  /editor\/desarrollador no especificado/i, /return-path|responder a.*apunta/i,
+];
+const DIM_THREAT_OVERRIDE_PATTERNS = [
+  /combinación sms \+ contactos/i,               // se separa del resto de "permisos": patrón de spyware, no privacidad
+  /empaquetador\/protector|instrumentación\/hooking/i, // toca el mismo binario firmado, pero es evasión activa
+  // Homógrafos / imitación de marca — decidido con el usuario: 'threat', no 'authenticity'
+  // (lo relevante es la intención de engaño, no la identidad del dominio/editor en sí).
+  /dominio internacionalizado \(punycode\)/i, /mezcla de alfabetos/i, /sin homógrafos/i,
+  /imita a la marca/i, /imitación del dominio/i, /nombre de marca .* dentro de un dominio ajeno/i,
+  /no imita ninguna marca/i, /el nombre mostrado imita/i, /el dominio del remitente imita/i,
+  /remitente muy parecido a la marca/i, /nombre de marca conocida fuera de canal oficial/i,
+  /marca .* en un correo gratuito genérico/i,
+];
+function classifyDimension(title, moduleDefault){
+  for(const re of DIM_PENDING_PATTERNS) if(re.test(title)) return null;
+  for(const re of DIM_THREAT_OVERRIDE_PATTERNS) if(re.test(title)) return 'threat';
+  for(const re of DIM_PRIVACY_PATTERNS) if(re.test(title)) return 'privacy';
+  for(const re of DIM_AUTHENTICITY_PATTERNS) if(re.test(title)) return 'authenticity';
+  return moduleDefault;
+}
+// Valor por defecto por módulo cuando el título no coincide con ningún patrón explícito de arriba.
+const DIM_MODULE_DEFAULT = {
+  url:'threat', ip:'privacy', email:'threat', app:'threat', sms:'threat', telefono:'threat',
+  imagen:'threat', documento:'threat', qr:'threat', ejecutable:'threat', comprimido:'threat',
+};
+
+// Privacidad usa pesos y decaimiento propios: la fórmula de Amenaza (34/16/6, decae x0,6) está
+// calibrada para que un solo 'high' domine el resultado. Los hallazgos de Privacidad son casi
+// siempre 'low' A PROPÓSITO (varios trackers distintos, ninguno "grave" por separado) — con la
+// fórmula de Amenaza, 5 trackers seguirían pareciendo "poco importante". Aquí, en cambio, cada
+// hallazgo adicional pesa más y decae más despacio, porque lo relevante es la ACUMULACIÓN de
+// piezas de datos que salen hacia terceros, no la gravedad de una sola.
+const PRIVACY_SEVERITY_WEIGHT = { high:30, med:20, low:12, ok:0 };
+const PRIVACY_SEVERITY_DECAY = 0.75;
+function computePrivacyScore(findings){
+  const seen = {}; let score = 0;
+  collapseCorrelatedFindings(findings).forEach(f=>{
+    const n = seen[f.sev] || 0;
+    score += PRIVACY_SEVERITY_WEIGHT[f.sev] * Math.pow(PRIVACY_SEVERITY_DECAY, n);
+    seen[f.sev] = n + 1;
+  });
+  return Math.min(100, Math.round(score));
+}
+
+/* ======================================================================================
+   v222 — Risk & Coverage Engine II (VIGIA_ROADMAP_v214.md)
+   1) Registro de reglas versionado: la dimensión de cada hallazgo sale de su dim explícito o de su ID (exacto o espacio de
+      nombres), NO del texto traducido del título. classifyDimension() por título queda solo como reserva para hallazgos sin ID.
+   2) Veredictos separados: Amenaza, Autenticidad y Privacidad se valoran por separado. El titular (anillo) = Amenaza +
+      Autenticidad; la Privacidad nunca suma al titular de «peligro» (permisos y rastreadores no son malware). Excepción
+      deliberada: los módulos de red (IP/WebRTC), cuya finalidad ES la exposición de privacidad, conservan su cálculo.
+   3) Registro de comprobaciones por módulo con seis estados y cobertura local separada de la externa.
+   Las puntuaciones ordenan señales; no son probabilidades.
+   ====================================================================================== */
+const RISK_RULES_VERSION = '2026.12.14-v222';
+// Dimensión por defecto de cada espacio de nombres de ID (prefijo antes del primer punto). Es la dimensión que ya tenían estos
+// hallazgos por el valor por defecto de su módulo; ahora depende del ID y no del módulo ni del texto.
+const RULE_DIM_BY_NAMESPACE = Object.freeze({
+  ip:'privacy', webrtc:'privacy',
+  url:'threat', dns:'threat', ct:'threat', reputation:'threat', external:'threat', email:'threat', apk:'threat', ipa:'threat',
+  manifest:'threat', dex:'threat', netconn:'threat', sms:'threat', phone:'threat', file:'threat', script:'threat', ooxml:'threat',
+  image:'threat', qr:'threat', correlation:'threat', action_chain:'threat', unicode:'threat', ocr:'threat'
+});
+// Excepciones por ID exacto (antes se decidían por el texto del título).
+const RULE_DIM_BY_ID = Object.freeze({
+  'netconn.known_tracker':'privacy', 'qr.vcard_contact':'privacy', 'ipa.plist_partial':'authenticity', 'file.pe_no_signature':'authenticity'
+});
+// Devuelve la dimensión de un hallazgo y de dónde sale: explicit | registry_id | registry_namespace | legacy_title | module_default.
+function resolveFindingDimension(f, moduleDefault){
+  if(f && f.dim !== undefined) return { dim: f.dim || 'threat', source: 'explicit' };
+  const id = f && typeof f.id === 'string' ? f.id : '';
+  if(id){
+    if(Object.prototype.hasOwnProperty.call(RULE_DIM_BY_ID, id)) return { dim: RULE_DIM_BY_ID[id], source: 'registry_id' };
+    const ns = id.split('.')[0];
+    if(Object.prototype.hasOwnProperty.call(RULE_DIM_BY_NAMESPACE, ns)) return { dim: RULE_DIM_BY_NAMESPACE[ns], source: 'registry_namespace' };
+  }
+  if(f && f.title){
+    const d = classifyDimension(f.title, moduleDefault);
+    return { dim: d || 'threat', source: d === moduleDefault ? 'module_default' : 'legacy_title' };
+  }
+  return { dim: moduleDefault || 'threat', source: 'module_default' };
+}
+// Módulos cuyo titular SÍ incluye la privacidad (su propósito es la exposición de red).
+const HEADLINE_INCLUDES_PRIVACY = new Set(['ip']);
+// Reparte los hallazgos de un análisis en las 3 dimensiones y calcula su puntuación. Cada dimensión solo «aplica» (se muestra)
+// si el análisis tiene al menos un hallazgo clasificado ahí — aunque sea 'ok'.
+function computeDimensionScores(findings, moduleType){
+  const moduleDefault = DIM_MODULE_DEFAULT[moduleType] || 'threat';
+  const buckets = { threat:[], authenticity:[], privacy:[] };
+  const sources = { explicit:0, registry_id:0, registry_namespace:0, legacy_title:0, module_default:0 };
+  const fallbackIds = [];
+  findings.forEach(f=>{
+    const r = resolveFindingDimension(f, moduleDefault);
+    sources[r.source]++;
+    if(r.source === 'legacy_title' || r.source === 'module_default') fallbackIds.push((f && f.id) || null);
+    (buckets[r.dim] || buckets.threat).push(f);
+  });
+  const headlineList = buckets.threat.concat(buckets.authenticity, HEADLINE_INCLUDES_PRIVACY.has(moduleType) ? buckets.privacy : []);
+  return {
+    threatScore: computeScore(buckets.threat),
+    authenticityScore: computeScore(buckets.authenticity),
+    privacyScore: computePrivacyScore(buckets.privacy),
+    headlineScore: computeScore(headlineList),
+    hasThreat: buckets.threat.length > 0,
+    hasAuthenticity: buckets.authenticity.length > 0,
+    hasPrivacy: buckets.privacy.length > 0,
+    classification: { rulesVersion: RISK_RULES_VERSION, sources, fallbackIds }
+  };
+}
+function computeHeadlineScore(findings, moduleType){
+  const list = Array.isArray(findings) ? findings.filter(Boolean) : [];
+  return computeDimensionScores(list, ASSESS_MODULE_ALIAS[moduleType] || moduleType).headlineScore;
+}
+const DIMENSION_LEVELS = Object.freeze({
+  threat:       ['Sin señales de amenaza', 'Señales leves', 'Conviene revisarlo', 'Señales de peligro'],
+  authenticity: ['Sin señales de identidad dudosa', 'Dudas leves sobre la identidad', 'La identidad conviene verificarla', 'La identidad no cuadra'],
+  privacy:      ['Sin exposición destacada', 'Exposición limitada', 'Exposición notable', 'Exposición alta']
+});
+function dimensionLevel(score){ return score <= 0 ? 0 : (score < 15 ? 1 : (score < 35 ? 2 : 3)); }
+function dimensionVerdict(dim, score, applies){
+  if(!applies) return { dim, applies:false, score:0, level:null, label:'No aplica a este análisis' };
+  const lv = dimensionLevel(score);
+  return { dim, applies:true, score, level:['none','low','medium','high'][lv], label:DIMENSION_LEVELS[dim][lv] };
+}
+
+/* ---- Registro de comprobaciones por módulo (v222) ----
+   Seis estados: completada, parcial, no solicitada, no aplicable, fallida, no soportada.
+   · baseline = comprobación local que el módulo ejecuta siempre al analizar (declarada en este catálogo, no deducida de que no haya hallazgos).
+   · optin    = comprobación que requiere permiso/red: sin evidencia → «no solicitada» (nunca «completada»).
+   · «parcial/fallida/no soportada» solo salen de hallazgos de limitación reales con su estado. Una comprobación con hallazgos
+     no limitantes cuenta como completada.
+   La cobertura LOCAL (lo que Vigía mira en el dispositivo) y la EXTERNA (consultas opcionales a terceros) se informan por separado. */
+const COVERAGE_STATES = Object.freeze(['completed','partial','not_requested','not_applicable','failed','unsupported']);
+const COVERAGE_STATE_LABEL = Object.freeze({ completed:'Completada', partial:'Parcial', not_requested:'No solicitada', not_applicable:'No aplicable', failed:'Fallida', unsupported:'No soportada' });
+const COVERAGE_CATALOG = Object.freeze({
+  url: [
+    { id:'url.local', label:'Estructura, dominio y marca de la URL', scope:'local', mode:'baseline', ids:/^(?:url|unicode|action_chain|correlation)\./ },
+    { id:'url.dns', label:'Resolución DNS', scope:'external', mode:'optin', ids:/^dns\.(?!tls_)/ },
+    { id:'url.tls', label:'Certificado TLS y transparencia (CT)', scope:'external', mode:'optin', ids:/^(?:dns\.tls_|ct\.)/ },
+    { id:'url.rdap', label:'RDAP / WHOIS', scope:'external', mode:'optin', ids:/^ip\.rdap_/ },
+    { id:'url.reputation', label:'Reputación de terceros', scope:'external', mode:'optin', ids:/^(?:reputation|external)\./ }
+  ],
+  ip: [
+    { id:'ip.local', label:'Formato y tipo de dirección', scope:'local', mode:'baseline', ids:/^ip\.(?!rdap_)/ },
+    { id:'ip.webrtc', label:'Candidatos WebRTC del navegador', scope:'local', mode:'baseline', ids:/^webrtc\./, appliesRe:/^webrtc\./ },
+    { id:'ip.rdap', label:'RDAP / WHOIS', scope:'external', mode:'optin', ids:/^ip\.rdap_/ },
+    { id:'ip.reputation', label:'Reputación de terceros', scope:'external', mode:'optin', ids:/^(?:reputation|external)\./ }
+  ],
+  email: [
+    { id:'email.local', label:'Cabeceras, remitente y texto del correo', scope:'local', mode:'baseline', ids:/^(?:email\.(?!(?:spf|dkim|dmarc))|unicode\.|ocr\.|correlation\.)/ },
+    { id:'email.links', label:'Enlaces y adjuntos', scope:'local', mode:'baseline', ids:/^(?:url|file|script|ooxml)\./, appliesRe:/^(?:url|file|script|ooxml)\./ },
+    { id:'email.auth', label:'SPF / DKIM / DMARC (consulta DNS)', scope:'external', mode:'optin', ids:/^email\.(?:spf|dkim|dmarc)/ },
+    { id:'email.reputation', label:'Reputación de terceros', scope:'external', mode:'optin', ids:/^(?:reputation|external|dns)\./ }
+  ],
+  app: [
+    { id:'app.local', label:'Manifiesto, permisos, firma y código', scope:'local', mode:'baseline', ids:/^(?:apk|ipa|manifest|dex|netconn|file|app)\./ },
+    { id:'app.reputation', label:'Reputación y tienda (consulta opcional)', scope:'external', mode:'optin', ids:/^(?:reputation|external|dns|ip)\./ }
+  ],
+  sms: [
+    { id:'sms.local', label:'Texto, remitente, enlaces y números', scope:'local', mode:'baseline', ids:/^(?:sms|phone|url|unicode|action_chain)\./ },
+    { id:'sms.reputation', label:'Reputación de dominios (consulta opcional)', scope:'external', mode:'optin', ids:/^(?:reputation|external|dns)\./ }
+  ],
+  telefono: [
+    { id:'tel.local', label:'Formato, prefijo y numeración', scope:'local', mode:'baseline', ids:/^(?:phone|sms)\./ },
+    { id:'tel.reputation', label:'Reportes comunitarios (consulta manual)', scope:'external', mode:'optin', ids:/^(?:reputation|external)\./ }
+  ],
+  documento: [
+    { id:'file.local', label:'Estructura y contenido del archivo', scope:'local', mode:'baseline', ids:/^(?:file|script|ooxml|image|qr|url|unicode|ocr|action_chain|correlation)\./ },
+    { id:'file.hash', label:'Archivo conocido por hash (consulta opcional)', scope:'external', mode:'optin', ids:/^(?:reputation|external)\./ }
+  ]
+});
+const COVERAGE_GENERIC = [{ id:'generic.local', label:'Análisis local', scope:'local', mode:'baseline', ids:/./ }];
+function buildCoverageRegistry(list, moduleKey){
+  const cat = COVERAGE_CATALOG[moduleKey] || COVERAGE_GENERIC;
+  const claimed = new Set();
+  const checks = cat.map(c=>{
+    const matched = list.filter(f => f && typeof f.id === 'string' && c.ids.test(f.id));
+    matched.forEach(f => claimed.add(f));
+    const lims = matched.filter(isLimitationFinding);
+    let state, basis, note = null;
+    if(c.appliesRe && !list.some(f => f && typeof f.id === 'string' && c.appliesRe.test(f.id))){ state = 'not_applicable'; basis = 'sin elementos de este tipo'; }
+    else if(lims.length){
+      const sts = lims.map(f => f.evidence && f.evidence.state);
+      state = sts.indexOf('error') >= 0 ? 'failed' : (sts.every(x => x === 'unsupported') ? 'unsupported' : 'partial');
+      basis = 'limitación declarada'; note = lims[0].title || null;
+    } else if(matched.length){ state = 'completed'; basis = 'con resultados'; }
+    else if(c.mode === 'optin'){ state = 'not_requested'; basis = 'opcional, no consultada'; }
+    else { state = 'completed'; basis = 'declarada por el módulo'; }
+    return { id:c.id, label:c.label, scope:c.scope, mode:c.mode, state, basis, findings:matched.length, note };
+  });
+  const orphan = list.filter(f => isLimitationFinding(f) && !claimed.has(f));
+  if(orphan.length) checks.push({ id:'other_limitations', label:'Otras comprobaciones', scope:'local', mode:'baseline', state:'partial', basis:'limitación declarada', findings:orphan.length, note:orphan[0].title || null });
+  const worst = (arr) => arr.some(c => c.state === 'failed' || c.state === 'unsupported' || c.state === 'partial');
+  const local = checks.filter(c => c.scope === 'local'), ext = checks.filter(c => c.scope === 'external');
+  return {
+    checks,
+    local: !list.length ? 'unavailable' : (worst(local) ? 'partial' : 'complete'),
+    external: worst(ext) ? 'partial' : (ext.some(c => c.state === 'completed') ? 'complete' : 'not_requested')
+  };
+}
+
+/* v210 — valoración completa de un análisis: riesgo, cobertura, evidencia y limitaciones por separado. */
+const ASSESS_MODULE_ALIAS = { apps:'app', 'email-remitente':'email', netlog:'app', webrtc:'ip', archivos:'documento' };
+function assessFindings(findings, moduleType){
+  const list = Array.isArray(findings) ? findings.filter(Boolean) : [];
+  const moduleKey = ASSESS_MODULE_ALIAS[moduleType] || moduleType;
+  const limitations = list.filter(isLimitationFinding);
+  const signals = list.filter(f => f.sev !== 'ok' && !isLimitationFinding(f));
+  const dims = computeDimensionScores(list, moduleKey);
+  const combined = computeScore(list);   // suma de todas las dimensiones: solo informativa/compatibilidad; NO es el titular
+  const headline = dims.headlineScore;   // Amenaza + Autenticidad (+ Privacidad solo en módulos de red)
+  const basis = { local_heuristic:0, reputation:0, external_observation:0 };
+  list.forEach(f => { if(!isLimitationFinding(f)) basis[findingBasis(f)]++; });
+  const registry = buildCoverageRegistry(list, moduleKey);
+  // La cobertura global sigue la regla de v210/v221 (hay limitaciones declaradas ⇒ parcial); el registro la desglosa en comprobaciones.
+  const coverageState = !list.length ? 'unavailable' : (limitations.length ? 'partial' : 'complete');
+  // Indeterminado: sin señales Y sin cobertura completa (o sin ningún dato). «Sin señales» exige haber podido mirar todo.
+  const status = signals.length ? 'signals' : ((!list.length || limitations.length) ? 'indeterminate' : 'no_signals');
+  const verdicts = {
+    threat: dimensionVerdict('threat', dims.threatScore, dims.hasThreat),
+    authenticity: dimensionVerdict('authenticity', dims.authenticityScore, dims.hasAuthenticity),
+    privacy: dimensionVerdict('privacy', dims.privacyScore, dims.hasPrivacy)
+  };
+  // Solo privacidad: el titular no sube, pero tampoco se declara «sin señales» (hay exposición que revisar).
+  const privacyConcern = status === 'signals' && headline === 0 && dims.privacyScore >= 15 && !HEADLINE_INCLUDES_PRIVACY.has(moduleKey);
+  let driver = null;
+  if(headline > 0) driver = (dims.threatScore === 0 && dims.authenticityScore > 0) ? 'authenticity' : 'threat';
+  else if(dims.privacyScore > 0) driver = 'privacy';
+  return {
+    status, combined, headline, dims, driver, verdicts, privacyConcern,
+    rulesVersion: RISK_RULES_VERSION, classification: dims.classification,
+    coverage: {
+      state: coverageState, local: registry.local, external: registry.external, checks: registry.checks,
+      limitations: limitations.map(f => ({ id:f.id || null, title:f.title || '', state:(f.evidence && f.evidence.state) || null }))
+    },
+    evidence: { signals: signals.length, checks_ok: list.filter(f => f.sev === 'ok' && !isLimitationFinding(f)).length, basis }
+  };
+}
+const INDETERMINATE_ACTIONS = [
+  'Que no hayamos encontrado señales no significa que sea seguro: una parte del análisis no se pudo completar.',
+  'Compruébalo por otro medio de confianza (la web o el teléfono oficiales que ya conoces) antes de continuar.',
+  'Si tienes dudas, no abras, instales ni respondas todavía.'
+];
+const PRIVACY_ACTIONS = [
+  'Estos avisos son de permisos y privacidad: por sí solos no demuestran que sea dañino, pero no los des por buenos sin mirarlos.',
+  'Revisa qué datos pide o comparte (permisos, rastreadores, ubicación) y decide si te compensa.',
+  'Si algo no encaja con lo que se supone que hace, desactiva ese permiso o no lo uses.'
+];
+function renderAssessmentPanel(findings, moduleType){
+  const list = Array.isArray(findings) ? findings.filter(Boolean) : [];
+  if(!list.length) return '';
+  const a = assessFindings(list, moduleType);
+  const rows = ['threat','authenticity','privacy'].filter(k => a.verdicts[k].applies)
+    .map(k => ({threat:'Amenaza', authenticity:'Autenticidad', privacy:'Privacidad'}[k]) + ' <b>' + a.dims[k + 'Score'] + '</b>/100 · ' + escapeHtml(a.verdicts[k].label));
+  const n = a.coverage.limitations.length;
+  const covLocal = a.coverage.local === 'complete' ? 'completadas las comprobaciones locales que Vigía declara' : (a.coverage.local === 'partial' ? ('parcial · ' + n + ' limitación' + (n === 1 ? '' : 'es')) : 'sin datos');
+  const covExt = { complete:'con resultados de consultas opcionales', partial:'consultas opcionales incompletas', not_requested:'no solicitada (las consultas externas son opcionales)' }[a.coverage.external];
+  const ev = Object.keys(EVIDENCE_BASIS_LABEL).map(k => EVIDENCE_BASIS_LABEL[k] + ' <b>' + a.evidence.basis[k] + '</b>').join(' · ');
+  const statusTxt = a.status === 'indeterminate' ? 'No concluyente (sin señales, pero sin cobertura completa)'
+    : (a.status === 'no_signals' ? 'Sin señales en lo que se ha comprobado' : (a.evidence.signals + ' señal' + (a.evidence.signals === 1 ? '' : 'es')));
+  const lims = a.coverage.limitations.slice(0, 8).map(l => '<li>' + escapeHtml(l.title) + '</li>').join('');
+  const checks = a.coverage.checks.map(c => '<li><b>' + escapeHtml(COVERAGE_STATE_LABEL[c.state]) + '</b> · ' + (c.scope === 'external' ? 'externa' : 'local') + ' · '
+    + escapeHtml(c.label) + ' <span class="hint">(' + escapeHtml(c.basis) + ')</span></li>').join('');
+  const cl = a.classification, fb = cl.fallbackIds.length;
+  return '<div class="assess-panel only-avanzado">'
+    + '<h3>Cómo se ha valorado</h3>'
+    + '<div class="assess-row"><span>Veredictos</span><span>' + (rows.join(' · ') || 'sin señales de riesgo') + '</span></div>'
+    + '<div class="assess-row"><span>Titular</span><span>Amenaza + Autenticidad' + (HEADLINE_INCLUDES_PRIVACY.has(ASSESS_MODULE_ALIAS[moduleType] || moduleType) ? ' + Privacidad (módulo de red)' : '; la Privacidad se valora aparte y no suma al titular') + ' · <b>' + a.headline + '</b>/100</span></div>'
+    + '<div class="assess-row"><span>Resultado</span><span>' + statusTxt + '</span></div>'
+    + '<div class="assess-row"><span>Cobertura local</span><span>' + covLocal + '</span></div>'
+    + '<div class="assess-row"><span>Cobertura externa</span><span>' + covExt + '</span></div>'
+    + '<div class="assess-row"><span>Origen de la evidencia</span><span>' + ev + '</span></div>'
+    + '<div class="assess-lim"><b>Registro de comprobaciones</b><ul>' + checks + '</ul></div>'
+    + (lims ? '<div class="assess-lim"><b>Qué no se pudo comprobar</b> (no suma riesgo):<ul>' + lims + '</ul></div>' : '')
+    + '<p class="hint assess-note">Reglas v' + escapeHtml(a.rulesVersion) + ' · ' + (cl.sources.explicit + cl.sources.registry_id + cl.sources.registry_namespace) + ' de ' + list.length + ' hallazgos clasificados por regla explícita'
+    + (fb ? ' y ' + fb + ' por reserva (módulo/título)' : '') + '. Las puntuaciones ordenan señales; no son una probabilidad de que algo sea fraudulento ni de que sea seguro. Cobertura «declarada por el módulo» significa que el módulo ejecuta esa comprobación siempre, no que se haya verificado todo lo posible.</p>'
+    + '</div>';
+}
+
+function renderDimBar(name, score, fill){
+  return `<div class="dim-bar">
+    <div class="dim-bar-head"><span>${name}</span><span style="color:${fill};font-weight:600;">${score}/100</span></div>
+    <div class="dim-bar-track"><div class="dim-bar-fill" style="width:${score}%;background:${fill};"></div></div>
+  </div>`;
+}
+// Piloto: barras de Autenticidad/Privacidad para acompañar al anillo de Amenaza. Cada una solo
+// aparece si esa dimensión tiene datos en ESTE análisis concreto (decisión ya hablada).
+// Punto 44 del experto: "Autenticidad 34/100" puede confundir más que ayudar en modo Sencillo —
+// estas barras (el bloque entero, ambas si las hay) solo se muestran en modo Técnico, vía
+// only-avanzado (misma clase CSS que ya oculta el resto del contenido técnico, sin re-render).
+function renderDimensionBars(dims){
+  const rows = [];
+  if(dims.hasAuthenticity) rows.push(renderDimBar('Autenticidad', dims.authenticityScore, scoreLabel(dims.authenticityScore).fill));
+  if(dims.hasPrivacy) rows.push(renderDimBar('Privacidad', dims.privacyScore, scoreLabel(dims.privacyScore).fill));
+  if(!rows.length) return '';
+  return `<div class="dim-bars mt only-avanzado">${rows.join('')}</div>`;
+}
+/* ---------------- Modo Sencillo / Técnico de resultados (nombres internos siguen siendo basico/avanzado) ---------------- */
+// Global, persistido, con acceso rápido desde cada resultado. Por defecto "sencillo"
+// (público objetivo no técnico); nunca se recalcula ni se vuelve a guardar en el
+// historial al cambiar de modo — es puramente una capa de visibilidad CSS
+// (.only-basico / .only-avanzado) sobre contenido ya renderizado, así que alternar
+// modo es instantáneo y no duplica entradas de historial ni relanza análisis.
+function getResultMode(){
+  try{ return localStorage.getItem('vigia_result_mode') === 'avanzado' ? 'avanzado' : 'basico'; }catch(e){ return 'basico'; }
+}
+function setResultMode(mode){
+  try{ localStorage.setItem('vigia_result_mode', mode); }catch(e){}
+  document.body.classList.toggle('mode-avanzado', mode === 'avanzado');
+  document.querySelectorAll('.mode-switch-btn[data-mode]').forEach(b=>b.classList.toggle('active', b.dataset.mode===mode));
+}
+function toggleResultMode(){
+  setResultMode(getResultMode()==='avanzado' ? 'basico' : 'avanzado');
+}
+
+// Apariencia (Claro/Oscuro): Claro es el tema accesible nuevo y ahora el predeterminado;
+// Oscuro es el aspecto original de Vigía, disponible como opción secundaria. Mismo patrón
+// que getResultMode/setResultMode (localStorage + clase en <body> + botones .mode-switch-btn),
+// pero con su propia clave y su propio atributo data-theme para no interferir con el toggle
+// de nivel de detalle, que comparte la misma clase de botón.
+function getColorTheme(){
+  try{ return localStorage.getItem('vigia_color_theme') === 'oscuro' ? 'oscuro' : 'claro'; }catch(e){ return 'claro'; }
+}
+function setColorTheme(theme){
+  try{ localStorage.setItem('vigia_color_theme', theme); }catch(e){}
+  document.body.classList.toggle('theme-dark', theme === 'oscuro');
+  document.querySelectorAll('.mode-switch-btn[data-theme]').forEach(b=>b.classList.toggle('active', b.dataset.theme===theme));
+  const toggleBtn = document.getElementById('theme-toggle-btn');
+  if(toggleBtn){
+    toggleBtn.innerHTML = `<svg aria-hidden="true"><use href="#${theme === 'oscuro' ? 'icon-moon' : 'icon-sun'}"></use></svg>`;
+    toggleBtn.title = theme === 'oscuro' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro';
+    toggleBtn.setAttribute('aria-label', toggleBtn.title);
+  }
+  const themeMeta = document.getElementById('theme-color-meta');
+  if(themeMeta) themeMeta.setAttribute('content', theme === 'oscuro' ? '#0A0F1A' : '#F8F7F2');
+  const colorSchemeMeta = document.getElementById('color-scheme-meta');
+  if(colorSchemeMeta) colorSchemeMeta.setAttribute('content', theme === 'oscuro' ? 'dark' : 'light');
+  const appleStatusBarMeta = document.getElementById('apple-status-bar-meta');
+  if(appleStatusBarMeta) appleStatusBarMeta.setAttribute('content', theme === 'oscuro' ? 'black-translucent' : 'default');
+}
+function toggleColorTheme(){
+  setColorTheme(getColorTheme()==='oscuro' ? 'claro' : 'oscuro');
+}
+document.getElementById('theme-toggle-btn').addEventListener('click', toggleColorTheme);
+document.querySelectorAll('.mode-switch-btn[data-theme]').forEach(btn=>{
+  btn.addEventListener('click', ()=>setColorTheme(btn.dataset.theme));
+});
+
+// Tamaño de texto (Ajustes → Apariencia): Normal/Grande/Muy grande. Mismo patrón que
+// getColorTheme/setColorTheme (localStorage + clase en <body> + botones .mode-switch-btn),
+// pero con su propia clave y su propio atributo data-textsize. La clase en <body> solo
+// cambia --fs-scale (ver :root); las 126 declaraciones font-size del CSS ya están escritas
+// como calc(Npx * var(--fs-scale)), así que toda la app escala a la vez sin tocar cada sitio.
+function getTextSize(){
+  const v = (()=>{ try{ return localStorage.getItem('vigia_text_size'); }catch(e){ return null; } })();
+  return (v === 'grande' || v === 'xgrande') ? v : 'normal';
+}
+function setTextSize(size){
+  try{ localStorage.setItem('vigia_text_size', size); }catch(e){}
+  document.body.classList.toggle('text-large', size === 'grande');
+  document.body.classList.toggle('text-xlarge', size === 'xgrande');
+  document.querySelectorAll('.mode-switch-btn[data-textsize]').forEach(b=>b.classList.toggle('active', b.dataset.textsize===size));
+}
+document.querySelectorAll('.mode-switch-btn[data-textsize]').forEach(btn=>{
+  btn.addEventListener('click', ()=>setTextSize(btn.dataset.textsize));
+});
+
+// "Qué hacer" por nivel de riesgo y módulo — texto genérico y corto, revisado a mano
+// para los 5 módulos (a diferencia de la lista de señales simplificadas, que de
+// momento solo está reescrita módulo a módulo empezando por URLs; ver ACTION_CHECKLISTS
+// más abajo vs. el campo "basic" de cada finding).
+//
+// v174 (cierre del pendiente de v173, punto 13 del prompt del experto — "aplicar la misma
+// arquitectura conceptual al resto de módulos"): los niveles "bajo"/"ninguno" de los 5
+// módulos originales abrían literalmente con "No se han detectado señales...", repitiendo
+// el propio resultado que el veredicto ya acaba de decir — justo la regla general que el
+// punto 6 del documento prohíbe ("no repetir el mismo mensaje en Resultado y Qué hacer
+// ahora"), y que en v173 solo se había corregido para Teléfono. Reescritos con el mismo
+// patrón ya validado ahí ("Puedes X con normalidad, pero..."). De paso, "bajo" en `url`
+// decía "confirma el remitente" — una frase de correo/SMS copiada por error a un enlace,
+// que no tiene remitente; corregido a "confirma que viene de quien dice venir".
+// v176 (prompt "Normalización definitiva de resultados", punto 1: "'Puedes abrir el enlace
+// con normalidad' es demasiado categórico. Debe sustituirse por una recomendación proporcional
+// al nivel de evidencia" — y punto 10, ejemplo verde textual exacto): "ninguno" de `url`
+// reescrito con el texto literal del documento.
+// v177 (punto 4.3 del documento "Correcciones UX/UI": "Evitar frases abstractas como
+// 'Verifica el origen' si se puede decir exactamente cómo hacerlo"): los niveles "medio" de
+// url/email/apps/sms/telefono/email-remitente decían literalmente "Verifica el origen/al
+// remitente/el editor por [otro canal/vía]" sin decir CÓMO — la misma abstracción que ya se
+// había identificado como problema en v173 (ver comentario de brandUrlActions más abajo) pero
+// solo se había resuelto para los casos con marca detectada, no para el fallback genérico de
+// "medio". Reescritos con la acción concreta (llamar al número oficial, escribir aparte,
+// mirar la ficha de la tienda...), mismo criterio que ya usan brandUrlActions/brandEmailActions.
+const ACTION_CHECKLISTS = {
+  url: {
+    critico: ['No abras el enlace.', 'No introduzcas contraseñas.', 'No introduzcas datos bancarios.'],
+    alto:    ['Evita abrir el enlace hasta confirmarlo por otra vía.', 'No introduzcas contraseñas ni datos bancarios en ese enlace.'],
+    medio:   ['Antes de abrirlo, confírmalo por otra vía: llama o escribe aparte a quien dice habértelo enviado.', 'No introduzcas datos personales ni de pago sin haber confirmado antes el origen.'],
+    bajo:    ['Puedes abrir el enlace, pero confirma primero que viene de quien dice venir.'],
+    ninguno: ['No hemos encontrado señales relevantes. Puedes continuar, pero comprueba siempre el origen antes de introducir datos personales.'],
+  },
+  email: {
+    critico: ['No hagas clic en ningún enlace de este correo.', 'No descargues ni abras los archivos adjuntos.', 'No respondas ni facilites ningún dato.'],
+    alto:    ['Evita hacer clic en los enlaces o abrir adjuntos hasta confirmarlo.', 'No facilites contraseñas ni datos bancarios.'],
+    medio:   ['Antes de actuar, confirma este correo por otra vía: llama o escribe aparte a la persona o empresa que dice haberlo enviado.', 'No introduzcas datos personales desde los enlaces del mensaje.'],
+    bajo:    ['Puedes abrir el correo con normalidad, pero revisa el remitente con calma antes de confiar del todo.'],
+    ninguno: ['Puedes abrir el correo con normalidad. Aun así, desconfía si te pide algo urgente o inusual.'],
+  },
+  apps: {
+    critico: ['No instales ni sigas usando esta aplicación.', 'Si ya la tienes instalada, desinstálala.', 'Revisa qué permisos le has concedido y revócalos.'],
+    alto:    ['Evita instalarla hasta confirmar la identidad real del editor.', 'Si ya la usas, revisa y limita los permisos concedidos.'],
+    medio:   ['Antes de confiar en ella, comprueba en su ficha de la tienda quién es el editor real y qué permisos pide.', 'Concede solo los permisos imprescindibles para lo que la app necesita hacer.'],
+    bajo:    ['Puedes seguir usándola con normalidad, pero revisa los permisos que pide antes de confiar del todo.'],
+    ninguno: ['Puedes instalarla o seguir usándola con normalidad. Aun así, concede solo los permisos que realmente necesite.'],
+  },
+  sms: {
+    critico: ['No respondas a este mensaje ni llames al número.', 'No hagas clic en ningún enlace que incluya.', 'No facilites ningún dato ni código de verificación.'],
+    alto:    ['Evita responder o hacer clic en el enlace hasta confirmarlo.', 'No facilites códigos de verificación ni datos bancarios.'],
+    medio:   ['Antes de actuar, confirma este mensaje llamando al número oficial de la entidad, no al que aparece en el mensaje.', 'No introduzcas datos personales a partir de este mensaje.'],
+    bajo:    ['Puedes seguir con normalidad, pero confirma el origen antes de confiar del todo.'],
+    ninguno: ['Puedes seguir con normalidad. Aun así, nunca compartas un código de verificación con nadie.'],
+  },
+  // v177 (punto 3.3 del documento "Correcciones UX/UI"): el modo "solo remitente" de Correo
+  // reutilizaba ACTION_CHECKLISTS.email ("no hagas clic en ningún enlace de este correo",
+  // "no descargues ni abras los archivos adjuntos") pese a que ese modo nunca analiza enlaces
+  // ni adjuntos — solo una dirección de correo aislada. Texto exacto del documento en el nivel
+  // "ninguno"/instrucción de "no responder" en vez de "no abrir enlaces".
+  'email-remitente': {
+    critico: ['No respondas ni sigas las instrucciones de este remitente hasta comprobar que es legítimo.', 'No facilites contraseñas ni datos bancarios.'],
+    alto:    ['Evita responder hasta confirmar la identidad de este remitente por otra vía.', 'No facilites contraseñas ni datos bancarios.'],
+    medio:   ['Antes de responder, confirma este remitente llamando o escribiendo aparte a la entidad que dice ser — no respondas a este mismo correo.'],
+    bajo:    ['Puedes seguir con normalidad, pero confirma este remitente antes de confiar del todo.'],
+    ninguno: ['No hemos encontrado señales relevantes en esta dirección. Aun así, desconfía si te pide algo urgente o inusual.'],
+  },
+  archivos: {
+    critico: ['No abras ni ejecutes este archivo.', 'Si ya lo has abierto, desconecta el dispositivo de la red y analízalo con un antivirus.', 'No lo reenvíes a nadie más.'],
+    alto:    ['Evita abrir el archivo hasta analizarlo con un antivirus actualizado.', 'No lo ejecutes ni actives macros si es un documento ofimático.'],
+    medio:   ['Analízalo con un antivirus antes de abrirlo con normalidad.', 'Si es un documento, no actives macros ni contenido "editable" sin verificar antes su origen.'],
+    bajo:    ['Puedes abrirlo con normalidad, pero conviene analizarlo con un antivirus antes de confiar del todo.'],
+    ninguno: ['Puedes abrirlo con normalidad. Aun así, confirma que viene de una fuente que reconoces.'],
+  },
+  // v177 (punto 3.1 del documento "Correcciones UX/UI"): el módulo de IP reutilizaba
+  // ACTION_CHECKLISTS.url ("Puedes abrir el enlace con normalidad...", "No abras el enlace")
+  // pese a que una IP no es un enlace y no se abre. Tono del documento: nunca "abrir
+  // enlace", hablar de "de dónde procede esta IP" / "confiar en ella".
+  ip: {
+    critico: ['No continúes con la conexión o servicio hasta comprobar de dónde procede esta IP.', 'No introduzcas contraseñas ni datos bancarios en nada relacionado con ella.'],
+    alto:    ['No continúes con la conexión o servicio hasta comprobar de dónde procede esta IP.'],
+    medio:   ['Comprueba de dónde procede esta IP antes de confiar en ella.'],
+    bajo:    ['No hemos encontrado señales preocupantes en esta IP, pero comprueba de dónde procede si vas a confiar en ella.'],
+    ninguno: ['No hemos encontrado señales preocupantes en esta IP. Esto no confirma por sí solo quién la utiliza ni que sea segura.'],
+  },
+  // v177 (punto 3.2): "Conexiones de red"/Netlog reutilizaba ACTION_CHECKLISTS.apps
+  // ("Puedes instalarla o seguir usándola...", "No instales..."), pese a que aquí no se
+  // instala nada — se analiza un registro de conexiones ya existente. Habla de conexiones y
+  // de qué aplicación las genera, no de instalar.
+  netlog: {
+    critico: ['Desconfía de la aplicación que genera estas conexiones y revisa sus permisos de red.', 'Si reconoces cuál es, considera desinstalarla o limitar sus permisos de red.'],
+    alto:    ['Revisa qué aplicación está realizando estas conexiones antes de confiar en ella.'],
+    medio:   ['Revisa qué aplicación está realizando estas conexiones antes de confiar en ella.'],
+    bajo:    ['No hemos detectado patrones de conexión especialmente preocupantes, pero revisa qué aplicación las genera si te resulta desconocida.'],
+    ninguno: ['No hemos detectado patrones de conexión especialmente preocupantes. Esto no confirma por sí solo que la aplicación sea segura.'],
+  },
+  // v179 (punto 5 del documento "Correcciones UX/UI" — fila "DNS/WebRTC": "explicar qué se
+  // comprueba en términos cotidianos"): el test de fuga WebRTC también reutilizaba
+  // ACTION_CHECKLISTS.url ("No abras el enlace", "Puedes abrir el enlace con normalidad")
+  // pese a no analizar ningún enlace — comprueba si una videollamada revela tu IP real. El
+  // finding más grave que produce hoy es 'low' (IP local sin ofuscar), pero se rellenan los
+  // 5 niveles por si algún finding futuro llega a 'high'/'med'.
+  webrtc: {
+    critico: ['Si usas una VPN, esto indica que tu tráfico está saliendo fuera del túnel — revisa la configuración de tu VPN o de tu navegador.'],
+    alto:    ['Si usas una VPN, esto indica que tu tráfico está saliendo fuera del túnel — revisa la configuración de tu VPN o de tu navegador.'],
+    medio:   ['Revisa la configuración de privacidad de WebRTC de tu navegador si te preocupa exponer tu IP real.'],
+    bajo:    ['No hemos detectado una fuga grave, pero revisa la configuración de tu VPN si la usas y te preocupa el tema.'],
+    ninguno: ['No hemos detectado que tu videollamada revele tu IP real en este navegador. Esto no cubre otras formas de fuga, como las DNS — usa la herramienta especializada de abajo para eso.'],
+  },
+  // v173 (prompt del experto, punto 5.3): módulo de Teléfonos con voz propia, separado de
+  // SMS — antes reutilizaba ACTION_CHECKLISTS.sms ("código de verificación", "el enlace que
+  // incluya") con frases pensadas para un mensaje de texto, no para una llamada/número. El
+  // caso "ninguno" usa textualmente el ejemplo verde del experto ("Puedes seguir con
+  // normalidad, pero mantén la precaución.") en vez de repetir el resultado ("no se han
+  // detectado señales...", prohibido explícitamente en el punto 5.3/6). Tope de 3 líneas.
+  telefono: {
+    critico: ['No respondas ni sigas esta llamada o mensaje.', 'No compartas códigos de verificación, contraseñas ni datos bancarios.', 'Si ya los diste, avisa a tu banco y cambia esas contraseñas ahora mismo.'],
+    alto:    ['Evita responder o devolver la llamada hasta confirmarlo por otra vía.', 'No compartas códigos de verificación, contraseñas ni datos bancarios.'],
+    medio:   ['Antes de responder o hacer caso a lo que te pide, llama tú mismo al número oficial de la entidad — no al que te ha llamado o escrito.', 'No compartas códigos de verificación ni datos bancarios mientras no lo confirmes.'],
+    bajo:    ['Puedes seguir con normalidad, pero mantén la precaución.', 'No compartas códigos de verificación ni datos bancarios si te los piden de forma inesperada.'],
+    ninguno: ['Puedes seguir con normalidad, pero mantén la precaución.', 'No compartas códigos de verificación, contraseñas ni datos bancarios si te los piden de forma inesperada.', 'Si la llamada o el mensaje pide actuar con urgencia, comprueba la identidad por otro canal.'],
+  },
+};
+function scoreTier(score){
+  if(score >= 60) return 'critico';
+  if(score >= 35) return 'alto';
+  if(score >= 15) return 'medio';
+  if(score > 0)   return 'bajo';
+  return 'ninguno';
+}
+// v173 (prompt del experto, "Pulido Modo Sencillo", punto 3 — "el cambio más importante"):
+// "Qué hacer ahora" no debe limitarse a decir CÓMO comprobar algo ("Verifica el origen del
+// enlace") cuando Vigía ya sabe QUÉ es lo más seguro que puede hacer el usuario — "verifica"
+// presupone que la persona sabe cómo hacerlo, y el público objetivo de Vigía (mayores, poca
+// experiencia digital) es precisamente quien no lo sabe. El experto da el ejemplo textual
+// exacto para el caso de un enlace que imita a una marca (PayPal); esa es la familia de
+// hallazgos donde Vigía SÍ puede ofrecer una alternativa concreta ("hazlo desde su app
+// oficial o escribe tú mismo su dirección") sin inventar nada que el análisis no respalde.
+// FINDING_ACTION_OVERRIDES es deliberadamente pequeño: solo cubre los ids de la familia de
+// suplantación de marca en URL/Correo/SMS (donde "la marca real X" es un dato concreto que
+// el propio hallazgo ya trae en evidence.brand) — no se ha inventado una acción concreta para
+// el resto de los ~300 hallazgos del motor sin un ejemplo de referencia del experto; esos
+// siguen usando el checklist genérico por nivel de ACTION_CHECKLISTS, tal y como estaba.
+function brandUrlActions(brand){
+  return [
+    {icon:'🔴', text:'No abras este enlace.'},
+    {icon:'👉', text:`Si necesitas entrar en ${brand}, hazlo desde su aplicación oficial o escribe tú mismo su dirección.`},
+    {icon:'❌', text:'No introduzcas datos personales ni de pago.'},
+  ];
+}
+function brandEmailActions(brand, moduleType){
+  // v177 (prompt "Correcciones UX/UI, accesibilidad y coherencia", punto 3.3): en el modo
+  // "solo remitente" no se ha analizado ningún enlace ni adjunto — solo una dirección — así
+  // que "no hagas clic en los enlaces... ni abras sus adjuntos" es una instrucción sobre algo
+  // que no existe en ese análisis. moduleType permite que el mismo hallazgo de marca dé una
+  // acción distinta según el contexto real, sin duplicar la tabla de overrides por hallazgo.
+  if(moduleType === 'email-remitente'){
+    return [
+      {icon:'🔴', text:'No respondas ni sigas las instrucciones de este remitente hasta comprobar que es legítimo.'},
+      {icon:'👉', text:`Si necesitas entrar en el servicio, utiliza su aplicación oficial o escribe tú mismo su dirección.`},
+      {icon:'❌', text:'No facilites ningún dato personal ni de pago.'},
+    ];
+  }
+  return [
+    {icon:'🔴', text:'No hagas clic en los enlaces de este correo ni abras sus adjuntos.'},
+    {icon:'👉', text:`Si necesitas contactar con ${brand}, hazlo desde su aplicación oficial o escribiendo tú mismo su dirección.`},
+    {icon:'❌', text:'No respondas ni facilites ningún dato.'},
+  ];
+}
+function brandSmsActions(brand){
+  return [
+    {icon:'🔴', text:'No respondas a este mensaje ni llames al número que aparece.'},
+    {icon:'👉', text:`Si necesitas contactar con ${brand}, hazlo desde su aplicación oficial o escribiendo tú mismo su dirección.`},
+    {icon:'❌', text:'No compartas códigos de verificación ni datos bancarios.'},
+  ];
+}
+const FINDING_ACTION_OVERRIDES = {
+  'url.brand_in_foreign_domain':  f => brandUrlActions(brandName(f.evidence.brand)),
+  'url.typosquat_brand':          f => brandUrlActions(brandName(f.evidence.brand)),
+  'url.confusable_skeleton_brand':f => brandUrlActions(brandName(f.evidence.brand)),
+  'email.display_name_spoof':               (f, mt) => brandEmailActions(brandName(f.evidence.brand), mt),
+  'email.sender_domain_typosquat':          (f, mt) => brandEmailActions(brandName(f.evidence.brand), mt),
+  'email.sender_domain_confusable_skeleton':(f, mt) => brandEmailActions(brandName(f.evidence.brand), mt),
+  'email.brand_in_foreign_sender_domain':   (f, mt) => brandEmailActions(brandName(f.evidence.brand), mt),
+  'email.brand_in_free_provider':           (f, mt) => brandEmailActions(brandName(f.evidence.brand), mt),
+  'sms.sender_brand_lookalike':      f => brandSmsActions(brandName(f.evidence.brand)),
+  'sms.sender_confusable_skeleton':  f => brandSmsActions(brandName(f.evidence.brand)),
+};
+function renderActionChecklist(score, moduleType, findings){
+  const rank = {high:0, med:1, low:2};
+  const concerning = (findings||[]).filter(f=>f.sev!=='ok' && !isLimitationFinding(f)).slice().sort((a,b)=>(rank[a.sev]??3)-(rank[b.sev]??3));
+  const overrideHit = concerning.find(f=>FINDING_ACTION_OVERRIDES[f.id]);
+  // v177 (punto 4.1 del documento "Correcciones UX/UI": "NO uses un check verde como
+  // cabecera de 'Qué hacer ahora' en un resultado naranja/rojo: el check debe significar una
+  // acción recomendada, no la gravedad del resultado"): desde v175 la cabecera usaba ✅ de
+  // forma incondicional en los 6 niveles, incluidos alto/crítico — justo la confusión que
+  // describe el documento (un check verde encabezando una lista que empieza con "No abras
+  // este enlace"). El check solo tiene sentido como marca de ACCIÓN POSITIVA en cada línea
+  // (donde ya se usa correctamente, ver más abajo); la cabecera pasa a ser texto neutro sin
+  // emoji de severidad.
+  const heading = 'Qué hacer ahora';
+  let items;
+  const _asm = (findings && findings.length) ? assessFindings(findings, moduleType) : null;
+  if(_asm && _asm.status === 'indeterminate'){
+    // v210: sin señales pero sin cobertura completa → nunca «no hace falta ninguna acción».
+    items = INDETERMINATE_ACTIONS.map(t => ({icon:'👉', text:t}));
+  } else if(_asm && _asm.privacyConcern){
+    items = PRIVACY_ACTIONS.map((t, i) => ({icon: i === 0 ? '•' : '👉', text:t}));   // v222: solo privacidad
+  } else if(overrideHit){
+    // Acción concreta generada a partir de un hallazgo real (ver comentario arriba): el icono
+    // va explícito en los datos, no inferido por regex — así no puede haber contradicción
+    // entre icono y mensaje (punto 4 del documento).
+    items = FINDING_ACTION_OVERRIDES[overrideHit.id](overrideHit, moduleType);
+  } else {
+    const list = (ACTION_CHECKLISTS[moduleType] || ACTION_CHECKLISTS.url)[scoreTier(score)];
+    // Iconos con significado real (punto 5 del rediseño UX, cuarta depuración): ❌ en una
+    // prohibición secundaria ("No..."/"Evita..."), 👉 en una acción recomendada positiva
+    // (antes ✅ — cambiado en v183 a petición del usuario: un check da a entender que "todo
+    // está bien/verificado", cuando en realidad es una sugerencia de qué hacer, no una
+    // confirmación de que algo es correcto), y
+    // 🔴 específicamente en la PRIMERA línea cuando es la advertencia principal (el "todavía
+    // no" que abre el checklist en niveles alto/crítico) — distinto de ❌ porque no es "nunca
+    // hagas esto", es "espera, antes de nada". En bajo/ninguno ninguna frase es una orden
+    // tajante, así que mantienen el punto neutro.
+    items = list.map((a,i)=>{
+      let icon = '•';
+      if(score >= 15){
+        const isProhibition = /^(No |Evita )/i.test(a);
+        icon = (i === 0 && isProhibition) ? '🔴' : (isProhibition ? '❌' : '👉');
+      }
+      return {icon, text:a};
+    });
+  }
+  return `<div class="action-checklist only-basico">
+    <h3 style="font-family:var(--sans);font-size:calc(12.5px * var(--fs-scale));color:var(--text-dim);text-transform:uppercase;letter-spacing:.06em;margin:0 0 8px;">${heading}</h3>
+    <ul class="action-list">${items.map(it=>`<li>${it.icon} ${escapeHtml(it.text)}</li>`).join('')}</ul>
+  </div>`;
+}
+// Lista de señales en lenguaje llano (Modo Sencillo): usa el texto "basic" que cada
+// finding pueda traer ya reescrito a mano; si un módulo todavía no lo tiene curado,
+// cae en el título técnico existente (ya revisado en sesiones anteriores) en vez de
+// inventar una simplificación nueva sin verificar. El botón "Explícamelo..." añade un
+// tercer nivel opcional (campo "eli5", con analogías) para quien necesita algo más
+// que lenguaje llano — de momento solo curado a mano para el módulo de URLs; el resto
+// cae en "basic" y, en último caso, en el título técnico.
+//
+// Segunda depuración UX (Word del experto, sobre v168): antes existían TRES bloques
+// distintos repitiendo la misma evidencia con palabras distintas — "En pocas palabras"
+// (con el texto TÉCNICO "desc", filtrando sin querer a ambos modos porque no estaba
+// marcado only-basico), "Motivo principal" dentro del checklist de acciones, y esta
+// misma lista otra vez en "¿Qué hemos encontrado?". El experto pidió una única sección
+// "¿Por qué?", con "una información → un lugar principal" (punto 14), y que se adapte
+// al número de señales en vez de mostrar siempre el mismo bloque grande (punto 10):
+// 1 señal → solo su explicación; 2-3 → esa explicación + los títulos breves del resto
+// (sin repetir su texto completo); 4+ → esa explicación + el resto oculto tras un
+// desplegable "Ver N señales más", para no entregar una lista larga a quien no la pide.
+// v173 (prompt del experto, puntos 5.4 y 6): el caso "sin señales" de "¿Por qué?" usaba la
+// misma frase de relleno en TODOS los módulos, incluyendo textualmente "ninguna herramienta
+// automática sustituye el sentido común" — el punto 5.4 la prohíbe de forma explícita, y el
+// punto 6 pide "una idea por frase" en vez de un disclaimer genérico. Ahora cada módulo puede
+// tener su propia explicación de 1-3 frases sobre QUÉ se comprobó y cuál es su límite (de
+// momento solo Teléfonos la tiene curada a mano, que es el módulo que pedía el experto; el
+// resto cae en un texto por defecto ya sin la frase prohibida, en vez de inventar 4 textos
+// más sin un ejemplo de referencia).
+// v176 (prompt "Normalización definitiva de resultados", punto 10 — ejemplo verde textual
+// exacto para URL: "Las comprobaciones realizadas no han encontrado patrones de riesgo
+// relevantes. Esto no garantiza que el enlace sea seguro."): añadida entrada `url` siguiendo
+// el mismo criterio ya usado con `telefono` en v173 — solo se escribe copy bespoke donde el
+// documento da un ejemplo textual explícito, no para los 4 módulos restantes sin ejemplo.
+const WHY_OK_TEXT = {
+  telefono: 'Hemos revisado el formato del número: prefijos de tarificación especial, patrones de "llamada perdida" y dígitos repetidos. No hemos encontrado nada de eso aquí. Esto no confirma quién es el titular real ni que el número que ves en pantalla sea el que realmente llamó.',
+  url: 'Las comprobaciones realizadas no han encontrado patrones de riesgo relevantes en la dirección ni en su reputación conocida. Esto no garantiza que el enlace sea seguro.',
+  // v179 (sección 5, fila "DNS/WebRTC"): el texto por defecto habla de "desconfiar si algo
+  // te pide prisa o datos personales", pensado para phishing — no encaja con un test de fuga
+  // de IP. Explica en su lugar el límite real de ESTA comprobación concreta (solo WebRTC, no
+  // DNS), igual que ya hace `disclaimer` en el propio resultado.
+  webrtc: 'La comprobación solo cubre fugas de IP a través de WebRTC en este navegador — no mide qué servidores DNS usa tu sistema. Para eso, usa la herramienta de test de fugas DNS completo de más abajo.',
+};
+const WHY_OK_TEXT_DEFAULT = 'No hemos detectado ningún patrón de riesgo en las comprobaciones realizadas. Aun así, eso no es una garantía: desconfía si algo te pide prisa, datos personales o dinero de forma inesperada.';
+function renderWhySection(findings, moduleType){
+  const rank = {high:0, med:1, low:2};
+  const concerning = findings.filter(f=>f.sev!=='ok' && !isLimitationFinding(f)).slice().sort((a,b)=>(rank[a.sev]??3)-(rank[b.sev]??3));
+  const limitations = findings.filter(isLimitationFinding);
+  const limNote = limitations.length
+    ? `<p class="hint why-limits">No se pudo comprobar: ${limitations.slice(0,3).map(f=>escapeHtml(f.title)).join('; ')}${limitations.length>3?` y ${limitations.length-3} más`:''}.</p>` : '';
+  if(concerning.length === 0 && limitations.length){
+    return `<div class="why-box only-basico sev-low">
+      <h3 class="why-heading">¿Por qué?</h3>
+      <p>No hemos encontrado señales de riesgo, pero una parte del análisis no se pudo completar, así que no podemos darlo por bueno.</p>
+      ${limNote}
+    </div>`;
+  }
+  if(concerning.length === 0){
+    return `<div class="why-box only-basico sev-ok">
+      <h3 class="why-heading">¿Por qué?</h3>
+      <p>${WHY_OK_TEXT[moduleType] || WHY_OK_TEXT_DEFAULT}</p>
+    </div>`;
+  }
+  const top = concerning[0];
+  const rest = concerning.slice(1);
+  const topText = escapeHtml(top.basic || top.title);
+  const eli5Items = concerning.map(f=>`<li>${escapeHtml(f.eli5 || f.basic || f.title)}</li>`).join('');
+
+  let restHtml = '';
+  if(rest.length === 1 || rest.length === 2){
+    // 2-3 señales en total: se nombran las adicionales por su título breve, sin repetir
+    // su explicación completa (esa ya se cuenta, con más detalle, en Modo Técnico).
+    restHtml = `<ul class="why-extra-list">${rest.map(f=>`<li>${escapeHtml(f.title)}</li>`).join('')}</ul>`;
+  } else if(rest.length >= 3){
+    restHtml = `<details class="why-more-details">
+      <summary>Ver ${rest.length} señal${rest.length===1?'':'es'} más encontrada${rest.length===1?'':'s'}</summary>
+      <ul class="why-extra-list">${rest.map(f=>`<li>${escapeHtml(f.title)}</li>`).join('')}</ul>
+    </details>`;
+  }
+
+  return `<div class="why-box only-basico sev-${top.sev}">
+    <h3 class="why-heading">¿Por qué?</h3>
+    <p>${topText}</p>
+    ${restHtml}
+    ${limNote}
+    <details class="eli5-details">
+      <summary class="eli5-summary"><svg aria-hidden="true" style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;vertical-align:-2px;margin-right:4px;"><use href="#icon-lightbulb"></use></svg>Explícamelo de forma sencilla</summary>
+      <ul class="eli5-list">${eli5Items}</ul>
+    </details>
+  </div>`;
+}
+
+setResultMode(getResultMode()); // aplica la clase mode-avanzado en <body> según lo guardado (o sencillo por defecto)
+setColorTheme(getColorTheme()); // aplica la clase theme-dark en <body> según lo guardado (o claro/accesible por defecto)
+setTextSize(getTextSize()); // aplica la clase text-large/text-xlarge en <body> según lo guardado (o normal por defecto)
+
+function scoreLabel(score){
+  if(score >= 60) return {label:'Riesgo crítico', color:'var(--danger)', fill:'var(--danger-fill)'};
+  if(score >= 35) return {label:'Riesgo alto', color:'var(--risk-high)', fill:'var(--risk-high-fill)'};
+  if(score >= 15) return {label:'Riesgo medio', color:'var(--warn)', fill:'var(--warn-fill)'};
+  if(score > 0)   return {label:'Riesgo bajo', color:'var(--signal)', fill:'var(--signal-fill)'};
+  return {label:'Sin señales relevantes', color:'var(--safe)', fill:'var(--safe-fill)'};
+}
+
+/* Copys en lenguaje directo por nivel (punto 42 del experto): "AMENAZA: ALTO (45/100)" resultaba
+   demasiado técnico/abstracto para el público mayor objetivo de la app. En su lugar: la misma
+   palabra "Riesgo" que ya se usa en el resto de la app (filtros del historial, etc. — antes el
+   veredicto era la única excepción con "Amenaza"), un rango de puntos en vez del score exacto
+   (el score exacto se sigue viendo dentro del propio anillo), una frase humana de una línea, y
+   un bloque "Qué hacer ahora" con la acción recomendada. */
+const VERDICT_COPY = {
+  'Riesgo crítico':        { range:'60-100 puntos', sentence:'Hemos encontrado señales muy fuertes de que esto es un intento de estafa, fraude o infección.', action:'No continúes. No hagas clic, no lo abras, no respondas ni introduzcas ningún dato. Si ya lo hiciste, cambia esa contraseña ya mismo y avisa a tu banco si llegaste a dar datos de una tarjeta.' },
+  'Riesgo alto':           { range:'35-59 puntos',  sentence:'Hemos encontrado señales que hacen recomendable no continuar hasta verificarlo.', action:'No continúes todavía. Verifica por otro medio de confianza (llama al número oficial, o escribe tú mismo la dirección web) antes de hacer nada más.' },
+  'Riesgo medio':          { range:'15-34 puntos',  sentence:'Hemos encontrado algunas señales que conviene revisar antes de continuar.', action:'Revisa los detalles de abajo antes de decidir. Si algo no te encaja, no continúes y consulta con alguien de confianza.' },
+  'Riesgo bajo':           { range:'1-14 puntos',   sentence:'No hemos encontrado señales importantes, pero conviene ir con cuidado.', action:'No hay señales importantes en este análisis, pero eso no es una garantía. Si algo te generó dudas, no hace falta continuar — confía en tu instinto.' },
+  'Sin señales relevantes':{ range:'0 puntos',      sentence:'No hemos encontrado ninguna señal de alarma en este análisis.', action:'No hace falta ninguna acción especial. Ante cualquier duda futura, puedes volver a comprobarlo aquí.' }
+};
+
+/* Cuarta depuración UX (Word del experto, sobre v170, punto 2): la frase del veredicto debe
+   concretar la acción en juego en vez de un genérico "antes de continuar" — distinto según se
+   esté analizando un enlace, un mensaje, un correo o un archivo. Solo se toca la frase de
+   "Riesgo medio" (🟠), que es el único ejemplo textual que da el propio documento; el resto de
+   niveles ya tenían una redacción suficientemente concreta ("no continúes", "es un intento de
+   estafa") y no se han tocado para no inventar variantes sin un ejemplo de referencia. */
+const VERDICT_MODULE_PHRASE = {
+  url: 'de abrir el enlace',
+  email: 'de responder o seguir sus instrucciones',
+  sms: 'de responder o seguir sus instrucciones',
+  archivos: 'de abrirlo',
+  apps: 'de instalarla o seguir usándola',
+  telefono: 'de responder o hacer caso a esta llamada o mensaje',
+};
+function verdictMediumSentence(moduleType){
+  const phrase = VERDICT_MODULE_PHRASE[moduleType] || VERDICT_MODULE_PHRASE.url;
+  return `Hemos encontrado algunas señales que conviene revisar antes ${phrase}.`;
+}
+
+/* v173 (prompt del experto, punto 5.1): cabecera verde de Teléfonos con voz propia. El
+   experto da el texto exacto para este caso ("No hemos detectado señales de riesgo" /
+   "No hemos encontrado indicios preocupantes en este número." + la aclaración de que eso
+   no confirma que el número sea seguro ni quién lo utiliza) — solo se sobrescribe ESE nivel
+   para Teléfonos, igual que verdictMediumSentence ya hacía solo con "Riesgo medio": no se
+   inventan textos para el resto de niveles/módulos sin un ejemplo de referencia del experto.
+   MODULE_VERDICT_OVERRIDES es la tabla genérica que permite esto por módulo; renderVerdict
+   cae en el copy genérico existente (VERDICT_COPY) si no hay entrada para ese módulo+nivel. */
+const MODULE_VERDICT_OVERRIDES = {
+  telefono: {
+    'Sin señales relevantes': {
+      headline: 'No hemos detectado señales de riesgo',
+      sentence: 'No hemos encontrado indicios preocupantes en este número.',
+      note: 'Esto no confirma que el número sea seguro ni quién lo utiliza.',
+    },
+  },
+};
+
+/* Titular en 3 niveles (punto 4 del rediseño UX del experto): el "Riesgo alto/medio/bajo/crítico"
+   de VERDICT_COPY es preciso pero son 5 palabras técnicas distintas — demasiado grano para el
+   titular que debe leerse en 5-10 segundos. Se agrupan en 3 lecturas humanas (🟢/🟠/🔴), sin
+   perder la precisión de las 5: el label técnico completo sigue visible como subtítulo en Modo
+   Técnico (ver renderVerdict). El corte en score>0 y score>=35 reutiliza los mismos umbrales que
+   ya existían en scoreLabel/scoreTier — no son nuevos ni cambian el cálculo de riesgo, solo cómo
+   se agrupan 5 etiquetas ya existentes en 3 para el titular. */
+// v175 (prompt "Normalización final de resultados", punto 3: "el color del contenedor,
+// título e icono debe ser coherente con el estado. No mezclar un estado rojo con una
+// presentación predominantemente naranja"): bug real confirmado antes de tocar nada —
+// "Riesgo bajo" (1-14 puntos) mostraba emoji 🟠 y texto "Conviene revisarlo" (semántica
+// naranja) pero el TEXTO del titular y el contenedor entero se pintaban con --signal, que
+// es verde/teal (#0B5C46 claro / #46E0C6 oscuro), no naranja. "Riesgo alto" tenía el mismo
+// problema en menor grado (🔴 "peligro" con --risk-high, un naranja oscuro, no rojo). Causa:
+// el contenedor y el titular usaban el color de 5 niveles (scoreLabel, para el detalle
+// técnico) en vez del color de 3 niveles que decide el propio emoji/texto (simpleVerdict-
+// Headline). Ahora simpleVerdictHeadline también decide su propio color/fill — reutilizando
+// las mismas variables CSS ya existentes (--safe/--warn/--danger), sin inventar paleta nueva
+// — y son ESOS los que pinta el contenedor y el titular (visibles en Sencillo). El anillo,
+// el punto de la etiqueta técnica y "Riesgo X · rango de puntos" (todo only-avanzado) siguen
+// usando el color de 5 niveles sin cambios: ahí sí aporta un matiz real para el usuario
+// experto, y no compite visualmente con nada en Sencillo al estar oculto para ese modo.
+function simpleVerdictHeadline(score){
+  if(score >= 35) return {icon:'icon-x-circle', text:'Hay señales de peligro', color:'var(--danger)', fill:'var(--danger-fill)'};
+  if(score > 0)   return {icon:'icon-alert-circle', text:'Conviene revisarlo', color:'var(--warn)', fill:'var(--warn-fill)'};
+  return {icon:'icon-check-circle', text:'No vemos señales preocupantes', color:'var(--safe)', fill:'var(--safe-fill)'};
+}
+
+function renderVerdict(scoreIn, extraDesc, moduleType, findings){
+  // v222: con hallazgos, el titular es Amenaza + Autenticidad (la Privacidad se valora aparte); sin ellos se usa la puntuación recibida.
+  const asm = Array.isArray(findings) ? assessFindings(findings, moduleType) : null;
+  const score = asm ? asm.headline : scoreIn;
+  const {label,color,fill} = scoreLabel(score);
+  const copy = VERDICT_COPY[label];
+  const override = (MODULE_VERDICT_OVERRIDES[moduleType] || {})[label];
+  // v210: estado indeterminado (sin señales pero sin cobertura completa) y dimensión que origina la puntuación.
+  const indet = !!asm && asm.status === 'indeterminate';
+  let sentence = override?.sentence || (label === 'Riesgo medio' ? verdictMediumSentence(moduleType) : copy.sentence);
+  let simple = simpleVerdictHeadline(score);
+  let headlineText = override?.headline || simple.text;
+  let actionText = copy.action;
+  let scoreLabelText = label + ' · ' + copy.range;
+  let labelColor = color;
+  if(indet){
+    const noData = !findings.length;
+    simple = { icon:'icon-alert-circle', text:'No es concluyente', color:'var(--text-dim)', fill:'var(--line)' };
+    headlineText = simple.text;
+    sentence = noData ? 'No hay datos suficientes para valorar esto.'
+      : 'No hemos encontrado señales de riesgo, pero no hemos podido revisar todo, así que no podemos darlo por bueno.';
+    actionText = INDETERMINATE_ACTIONS[0] + ' ' + INDETERMINATE_ACTIONS[1];
+    scoreLabelText = 'No concluyente · cobertura ' + (noData ? 'sin datos' : 'parcial');
+    labelColor = 'var(--text-dim)';
+  } else if(asm && asm.privacyConcern){
+    labelColor = 'var(--warn)';
+    // v222: solo hay exposición de privacidad (permisos, rastreadores…): se avisa, pero no se presenta como amenaza.
+    simple = { icon:'icon-alert-circle', text:'Conviene revisarlo', color:'var(--warn)', fill:'var(--warn-fill)' };
+    headlineText = simple.text;
+    sentence = 'Lo que aparece son permisos o aspectos de privacidad que conviene revisar. No indican por sí solos que sea dañino, pero comprueba que tienen sentido para lo que hace.';
+    actionText = PRIVACY_ACTIONS.join(' ');
+    scoreLabelText = 'Sin señales de amenaza · Privacidad ' + asm.dims.privacyScore + '/100 (' + asm.verdicts.privacy.label.toLowerCase() + ')';
+  }
+  const privLine = (asm && !indet && !asm.privacyConcern && asm.verdicts.privacy.applies && asm.dims.privacyScore >= 15 && !HEADLINE_INCLUDES_PRIVACY.has(ASSESS_MODULE_ALIAS[moduleType] || moduleType))
+    ? `<div class="desc" style="margin-top:4px;font-size:calc(12.5px * var(--fs-scale));color:var(--text-dim);">Privacidad: ${escapeHtml(asm.verdicts.privacy.label.toLowerCase())}. Esto no indica por sí solo que sea dañino.</div>` : '';
+  const partialNote = (asm && !indet && asm.coverage.state === 'partial')
+    ? `<div class="desc" style="margin-top:4px;font-size:calc(12.5px * var(--fs-scale));color:var(--text-dim);">Parte del análisis no se pudo completar (${asm.coverage.limitations.length}); lo que no se comprobó está indicado más abajo.</div>` : '';
+  const r = 27, c = 2*Math.PI*r;
+  const offset = c - (score/100)*c;
+  // Cuarta depuración UX (Word del experto, sobre v170, punto 1): en la v170 el círculo de
+  // puntuación seguía visible en Sencillo (aunque sin el número), y el experto lo describe como
+  // "parece un indicador de progreso/riesgo incompleto" — pide eliminarlo del todo en Sencillo,
+  // no solo ocultar la cifra. Ahora el anillo entero (SVG + número) es only-avanzado: en
+  // Sencillo el veredicto es solo el titular humano + su frase, sin ningún elemento gráfico de
+  // puntuación compitiendo por atención. La lógica y el valor de "score" NO se tocan — sigue
+  // calculándose igual y sigue disponible íntegro al cambiar a Modo Técnico.
+  // Petición del usuario (v183): en "Sin señales relevantes" (0 puntos) el contenedor se
+  // quedaba sin color (fondo/borde neutros, var(--panel)/var(--line)) mientras que el resto
+  // de niveles sí tienen un tinte verde/ámbar/rojo — "no hay color como si pasa en los demás
+  // avisos". Aplicado el mismo tinte de color-mix también en 0 puntos, usando simple.fill
+  // (ya devuelve --safe-fill para este caso desde v175) en vez de condicionar solo a score>0.
+  return `
+  <div class="verdict" style="border-color:${simple.fill};background:color-mix(in srgb, ${simple.fill} 10%, var(--panel));">
+    <div class="ring only-avanzado" aria-hidden="true">
+      <svg viewBox="0 0 64 64">
+        <circle class="bg" cx="32" cy="32" r="${r}"></circle>
+        <circle class="fg" cx="32" cy="32" r="${r}" stroke="${fill}"
+          stroke-dasharray="${c}" stroke-dashoffset="${c}" data-final-offset="${offset}" data-anim-pending="1"></circle>
+        <circle class="outline" cx="32" cy="32" r="${r+4}"></circle>
+      </svg>
+      <div class="score">${score}</div>
+    </div>
+    <div>
+      <div class="verdict-headline" style="color:${simple.color};">
+        <span class="verdict-headline-emoji" aria-hidden="true"><svg aria-hidden="true"><use href="#${simple.icon}"></use></svg></span>${headlineText}
+      </div>
+      <div class="desc">${sentence}</div>
+      ${partialNote}
+      ${privLine}
+      ${override?.note && !indet ? `<div class="desc" style="margin-top:4px;font-size:calc(12.5px * var(--fs-scale));color:var(--text-dim);">${override.note}</div>` : ''}
+      ${extraDesc ? `<div class="desc only-avanzado" style="margin-top:6px;">${extraDesc}</div>` : ''}
+      <div class="verdict-score-line only-avanzado">
+        <span class="verdict-score-secondary">Puntuación técnica: <b>${score}</b>/100 <span class="verdict-score-note">(ordena señales; no es una probabilidad)</span></span>
+        <span class="label" style="color:${labelColor};"><span class="verdict-dot" style="background:${labelColor};"></span>${scoreLabelText}</span>
+      </div>
+      <div class="verdict-action only-avanzado">
+        <b>Qué hacer ahora</b>
+        <p>${actionText}</p>
+      </div>
+      ${(!indet && score >= 35) ? '<div class="verdict-incident"><button type="button" class="btn ghost ir-open-from-result">¿Ya has hecho clic o dado datos? Qué hacer →</button></div>' : ''}
+    </div>
+  </div>`;
+}
+
+/* "Contenido analizado" (punto 6, segunda depuración UX del experto): el texto crudo que se
+   analiza (una URL, un correo, un archivo...) vivía sin etiquetar y, en el módulo de URLs,
+   ANTES del veredicto — separado del resultado que describe. Ahora se coloca justo debajo,
+   con una etiqueta clara de qué es, reutilizable por cualquier módulo. Extendida en v172 a
+   los 11 sitios de resultado restantes (correo x2, apps x2, SMS, teléfono, y los 5 submódulos
+   de archivos) que aún carecían de ella — antes solo estaba en URLs. */
+function renderAnalyzedSubject(label, value){
+  return `<div class="analyzed-subject">
+    <div class="analyzed-subject-label">${escapeHtml(label)}</div>
+    <div class="analyzed-subject-value">${escapeHtml(value)}</div>
+  </div>`;
+}
+
+/* El anillo de veredicto se inserta siempre "vacío" (offset = circunferencia completa) y
+   marcado con data-anim-pending; este observador detecta su llegada al DOM —venga del
+   módulo que venga, sin tener que enganchar esta lógica a cada uno de los puntos donde se
+   inserta un veredicto— y dispara la transición ya definida en CSS (.ring .fg{transition:
+   stroke-dashoffset...}) hacia el valor real, para que el anillo se "dibuje" en vez de
+   aparecer ya completo de golpe. También hace scroll hasta el resultado y junta el botón
+   de exportar con "Ver detalles técnicos" (ver más abajo) — mismo mecanismo genérico para
+   los tres, enganchado una sola vez en vez de en cada plantilla de módulo. */
+const ringRevealObserver = new MutationObserver(mutations=>{
+  for(const m of mutations){
+    m.addedNodes.forEach(node=>{
+      if(node.nodeType !== 1) return;
+      const pending = [];
+      if(node.matches && node.matches('.ring .fg[data-anim-pending="1"]')) pending.push(node);
+      if(node.querySelectorAll) pending.push(...node.querySelectorAll('.ring .fg[data-anim-pending="1"]'));
+      pending.forEach(circle=>{
+        circle.removeAttribute('data-anim-pending');
+        const finalOffset = circle.getAttribute('data-final-offset');
+        circle.getBoundingClientRect(); // fuerza al navegador a registrar el estado "vacío" antes de animar
+        requestAnimationFrame(()=>{ circle.style.strokeDashoffset = finalOffset; });
+      });
+
+      // Mismo observador, mismo motivo: en los 16 botones "Analizar" repartidos por los 5
+      // módulos, el resultado se renderizaba pero nadie bajaba el scroll hasta él — solo el
+      // asistente de Inicio lo hacía. El usuario tenía que buscarlo a mano con el dedo, y de
+      // paso se perdía la animación del anillo de arriba por llegar tarde a verla. En vez de
+      // tocar los 16 sitios uno a uno, se engancha aquí: cualquier ".verdict" que aparezca,
+      // venga del módulo que venga, hace scroll suave hasta el contenedor de resultados que
+      // lo envuelve.
+      const verdicts = [];
+      if(node.matches && node.matches('.verdict')) verdicts.push(node);
+      if(node.querySelectorAll) verdicts.push(...node.querySelectorAll('.verdict'));
+      verdicts.forEach(v=>{
+        const container = v.closest('[id$="-results"]');
+        if(container) requestAnimationFrame(()=>{
+          const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+          container.scrollIntoView({behavior: reduceMotion ? 'auto' : 'smooth', block:'start'});
+        });
+
+        // Petición del usuario: en el resultado, "Exportar a PDF" quedaba solo, empujado al
+        // final de la tarjeta por el reordenamiento de arriba, mientras "Ver detalles
+        // técnicos" vivía varias secciones más abajo dentro de .result-block — dos acciones
+        // secundarias del mismo resultado, en dos sitios distintos de la tarjeta. Mismo
+        // enganche genérico: se juntan en una sola fila en cuanto ambas existen, sin tocar
+        // las ~18 plantillas de cada módulo.
+        const card = v.closest('.card');
+        const exportRow = card?.querySelector(':scope > .row:has(.export-pdf-btn)');
+        const toggleBtn = card?.querySelector('.result-mode-quick-toggle');
+        if(exportRow && toggleBtn && toggleBtn.parentElement !== exportRow){
+          exportRow.style.justifyContent = 'space-between';
+          exportRow.style.alignItems = 'center';
+          exportRow.style.flexWrap = 'wrap';
+          toggleBtn.classList.remove('mt');
+          exportRow.appendChild(toggleBtn);
+        }
+      });
+    });
+  }
+});
+ringRevealObserver.observe(document.body, {childList:true, subtree:true});
+
+/* Vínculo automático a definiciones del Glosario dentro de cada resultado técnico (punto
+   pendiente del experto sobre "¿Qué significa?", retomado tras la reorganización de la FAQ,
+   v114). En vez de tocar a mano cada uno de los ~30 sitios del código donde se genera un título
+   técnico (SPF, RDAP, EXIF, shell reversa...), se reconoce el término por el propio texto del
+   título ya existente contra una lista curada a mano (no una búsqueda genérica de palabras
+   sueltas, para evitar falsos positivos como "vbaProject.bin" colando el término bancario "BIN").
+   Cada patrón se comprobó contra los títulos reales del código antes de añadirse. Solo actúa en
+   Modo Avanzado (donde SÍ aparecen las siglas técnicas); Modo Sencillo ya resuelve esto por su
+   cuenta con el texto llano de "basic"/"eli5", así que aquí no se toca nada de eso. */
+const GLOSSARY_TERM_PATTERNS = [
+  [/\bDMARC\b/i, 'DMARC'],
+  [/\bSPF\b/i, 'SPF (Sender Policy Framework)'],
+  [/\bDKIM\b/i, 'DKIM (DomainKeys Identified Mail)'],
+  [/\bRDAP\b|\bWHOIS\b/i, 'WHOIS / RDAP'],
+  [/\bASN\b/i, 'ASN (Sistema Autónomo)'],
+  [/punycode/i, 'Punycode'],
+  [/hom[oó]graf/i, 'Homógrafos (ataque de)'],
+  [/\bTLD\b/i, 'TLD (extensión de dominio)'],
+  [/entrop[ií]a/i, 'Entropía (de un archivo)'],
+  [/huella (estructural|digital)|fingerprint/i, 'Huella digital (fingerprint) de un sitio o archivo'],
+  [/rastreador|tracker/i, 'Rastreador (tracker)'],
+  [/plantilla remota/i, 'Inyección de plantilla remota'],
+  [/\bmacro/i, 'Macro'],
+  [/shell reversa/i, 'Shell reversa'],
+  [/\bXXE\b/i, 'XXE (entidad externa XML)'],
+  [/zip slip/i, 'Zip Slip / salida de directorio'],
+  [/\bEXIF\b/i, 'Metadatos EXIF'],
+  [/webrtc/i, 'WebRTC'],
+  [/certificado de depuraci[oó]n|\bdebug\b/i, 'Certificado de depuración (debug)'],
+  [/perfil de aprovisionamiento/i, 'Perfil de aprovisionamiento (iOS)'],
+  [/firma digital|authenticode/i, 'Firma digital'],
+  [/smishing/i, 'Smishing'],
+  [/empaquetador|protector comercial|\bpacker\b/i, 'Packer / protector de apps'],
+  [/prefijo internacional de riesgo|wangiri/i, 'Wangiri ("llamada perdida")'],
+];
+function findGlossaryTerm(title){
+  const hit = GLOSSARY_TERM_PATTERNS.find(([re])=>re.test(title));
+  return hit ? hit[1] : null;
+}
+/* Una única viñeta plegable: icono + título compacto, con el detalle técnico
+   oculto hasta que se pulsa (para no saturar la vista de un vistazo). */
+/* Petición del usuario: los símbolos de texto (✓/✗/⚠) por hallazgo pasan a los mismos SVG
+   ya usados en "Cómo calculamos el riesgo" (icon-check-circle/icon-x-circle/icon-alert-
+   circle), coloreados igual por gravedad vía las clases .sev-* de más arriba — mismo criterio
+   visual en los dos sitios de la app que muestran esta escala. */
+const FINDING_ICON_SYMBOL = { ok:'icon-check-circle', low:'icon-alert-circle', med:'icon-alert-circle', high:'icon-x-circle' };
+function renderFinding(f){
+  const icon = `<svg aria-hidden="true"><use href="#${FINDING_ICON_SYMBOL[f.sev] || 'icon-alert-circle'}"></use></svg>`;
+  const term = findGlossaryTerm(f.title);
+  const g = term && typeof GLOSARIO !== 'undefined' ? GLOSARIO.find(x=>x.t===term) : null;
+  const glossaryHint = g ? `<div class="f-glossary-hint"><span class="f-glossary-hint-label">${g.i} ¿Qué significa "${escapeHtml(term.replace(/\s*[/(].*$/,'').trim())}"?</span>${escapeHtml(g.d)}</div>` : '';
+  return `<details class="finding-bullet sev-${f.sev}">
+    <summary><span class="f-icon">${icon}</span><span class="f-title-text">${escapeHtml(f.title)}</span>${isLimitationFinding(f) ? '<span class="f-basis f-limit" title="Limitación de cobertura: no suma a la puntuación de riesgo">Limitación</span>' : ''}<span class="f-basis" title="Origen de la evidencia">${EVIDENCE_BASIS_LABEL[findingBasis(f)]}</span></summary>
+    <div class="f-desc">${escapeHtml(f.desc)}</div>
+    ${glossaryHint}
+  </details>`;
+}
+
+/* Cuadro didáctico "En pocas palabras": explica en prosa llana el hallazgo
+   más grave (o, si todo está limpio, un cierre tranquilizador breve). */
+/* Agrupa los hallazgos en tres bloques (✓ comprobado bien, ⚠ advertencias,
+   ✗ crítico) y añade debajo la explicación didáctica del más relevante.
+   Al vivir aquí, todos los módulos de Vigía heredan este formato enriquecido
+   sin tener que tocar cada motor de análisis por separado. */
+function renderFindings(findings, moduleType){
+  const good = findings.filter(f=>f.sev==='ok');
+  const warn = findings.filter(f=>f.sev==='low' || f.sev==='med');
+  const bad  = findings.filter(f=>f.sev==='high');
+  const bullets = [...good, ...warn, ...bad].map(renderFinding).join('');
+  const score = computeHeadlineScore(findings, moduleType);   // v222: titular sin privacidad
+  // Segunda depuración UX (Word del experto, sobre v168): nueva jerarquía definitiva del
+  // Modo Sencillo (punto 2) — 1. Veredicto y 2. Contenido analizado viven FUERA de esta
+  // función, justo antes de llamarla; a partir de aquí: 3. Qué hacer ahora, 4. ¿Por qué?
+  // (fusiona lo que antes eran tres bloques distintos con la misma evidencia repetida —
+  // "En pocas palabras" + "Motivo principal" + "¿Qué hemos encontrado?" — en una única
+  // sección, ver renderWhySection), 5. Explícamelo (ya integrado dentro de "¿Por qué?"),
+  // 6. Detalles técnicos.
+  return `<div class="result-summary-box only-basico">
+      ${renderActionChecklist(score, moduleType, findings)}
+      ${renderWhySection(findings, moduleType)}
+    </div>`
+    + `<h3 class="only-avanzado">Hallazgos (${findings.length})</h3>`
+    + `<div class="factors-list only-avanzado">${bullets}</div>`
+    + renderAssessmentPanel(findings, moduleType)
+    + `<button type="button" class="btn ghost result-mode-quick-toggle mt">
+         <span class="only-basico"><svg aria-hidden="true" style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;vertical-align:-2px;margin-right:5px;"><use href="#icon-search"></use></svg>Ver detalles técnicos →</span>
+         <span class="only-avanzado"><span class="mode-dot" style="background:var(--safe-fill);"></span>Volver a resultado sencillo</span>
+       </button>`;
+}
+
+/* ---------------- Historial local ---------------- */
+function isPrivateMode(){
+  try{ return localStorage.getItem('vigia_private_mode') === '1'; }catch(e){ return false; }
+}
+/* v204-07: enmascara secuencias de 4 a 8 dígitos (longitud habitual de un código OTP/verificación) antes
+   de persistir texto en el historial. No toca el resultado del análisis en curso, solo lo guardado. */
+function redactSecretsForHistory(text){
+  return String(text == null ? '' : text).replace(/\b\d{4,8}\b/g, m => '•'.repeat(m.length));
+}
+function saveHistory(kind, subject, score, extra){ // v209: asunto saneado (sin tokens/tarjetas/IBAN), retención y máximo configurables
+  // El aviso de instalación se basa en "¿ha completado ya un análisis?", no en si
+  // se guarda o no en el historial — por eso se cuenta aquí, antes de mirar el modo privado.
+  try{ maybeShowInstallBanner(); }catch(e){}
+  if(isPrivateMode()) return null;
+  if(typeof privSessionBlocked === 'function' && privSessionBlocked()) return null;   // v216: no repoblar tras borrar la sesión
+  try{
+    const hist = JSON.parse(localStorage.getItem('vigia_history')||'[]');
+    const entry = {kind, subject: sanitizeHistorySubject(kind, subject).slice(0,120), score, ts: Date.now()};
+    if(extra && extra.hash) entry.hash = extra.hash;
+    // "tags" son señales ligeras (dominio, marca imitada, editor sospechoso, trackers...)
+    // extraídas de los propios hallazgos ya generados por cada motor — no se guarda el
+    // informe completo, solo lo mínimo para que el Centro de Inteligencia pueda agregar
+    // patrones entre TODOS los módulos, no solo URLs. Ver deriveTags* más abajo.
+    if(extra && extra.tags && Object.keys(extra.tags).length) entry.tags = extra.tags;
+    hist.unshift(entry);
+    // Se retienen más entradas que antes (300 en vez de 40) para que el Centro
+    // de Inteligencia del Dashboard tenga una muestra representativa donde
+    // detectar patrones repetidos; la lista visible de "Últimos análisis" sigue
+    // mostrando solo las más recientes.
+    localStorage.setItem('vigia_history', JSON.stringify(pruneHistoryList(hist)));
+    renderHistory();
+    return entry.ts;
+  }catch(e){ /* localStorage no disponible: se ignora silenciosamente */ return null; }
+}
+/* Añade (o completa) tags de una entrada de historial ya guardada, identificada por su
+   timestamp — usado cuando una señal solo está disponible después de guardar el análisis
+   inicial (p. ej. la verificación de SPF/DKIM/DMARC de correo, que ocurre bajo demanda tras
+   pulsar un botón aparte, no en el momento de analizar el correo). */
+function augmentHistoryEntry(ts, tags){
+  if(!ts || isPrivateMode() || !tags || !Object.keys(tags).length) return;
+  try{
+    const hist = JSON.parse(localStorage.getItem('vigia_history')||'[]');
+    const entry = hist.find(h=>h.ts===ts);
+    if(!entry) return;
+    entry.tags = Object.assign({}, entry.tags, tags);
+    localStorage.setItem('vigia_history', JSON.stringify(hist));
+  }catch(e){}
+}
+
+/* ---- Extracción de señales ligeras a partir de los findings[] ya calculados por cada motor,
+   reutilizando los mismos textos que ya se muestran en pantalla (mismo espíritu que ya usaba
+   el Centro de Inteligencia solo para URLs, ahora generalizado a los 8 módulos). ---- */
+const BRAND_TITLE_PATTERNS = [
+  /^Posible imitación del dominio de "([^"]+)"/,
+  /^Nombre de marca "([^"]+)" dentro de un dominio ajeno/,
+  /imita a la marca "([^"]+)"/,
+  /imita a "([^"]+)"/,
+  /muy parecido a la marca "([^"]+)", pero no idéntico/,
+  /marca "([^"]+)" en un correo/,
+];
+function extractBrandTag(findings){
+  // Punto 15 - Fase 3 (v121): antes solo miraba el TEXTO del título con regex — el mismo
+  // antipatrón que el resto de la migración de findings estructurados quería eliminar. Ahora
+  // prefiere evidence.brand (dato estructurado, presente en todo hallazgo de marca/dominio desde
+  // Fase 2), y el regex sobre título queda solo como red de seguridad por si algún finding futuro
+  // no lo rellenara.
+  for(const f of findings||[]){
+    if(f.sev==='ok') continue;
+    if(f.evidence && f.evidence.brand) return f.evidence.brand;
+  }
+  for(const f of findings||[]){
+    if(f.sev==='ok') continue;
+    for(const re of BRAND_TITLE_PATTERNS){
+      const m = f.title.match(re);
+      if(m) return m[1];
+    }
+  }
+  return null;
+}
+// Suplantación de EDITOR/DESARROLLADOR/FIRMANTE (no del identificador de paquete ni de un
+// dominio): solo lo que produce checkNameImpersonation()/checkBrandDeveloperMismatch().
+function extractEditorTag(findings, declaredEditor){
+  const suspicious = (findings||[]).some(f =>
+    (/^(El editor|El firmante)/.test(f.title) && /imita a la marca "/.test(f.title)) ||
+    /el editor declarado no la menciona/i.test(f.title)
+  );
+  if(!suspicious) return {};
+  return { editorSuspicious: true, editor: (declaredEditor||'').slice(0,60) || undefined };
+}
+// Nombres de librerías/SDKs de publicidad o rastreo (APK/IPA), o categorías de rastreador
+// (registro de conexiones importado) — ambas fuentes alimentan el mismo widget.
+function extractTrackerTags(findings){
+  const trackers = [];
+  (findings||[]).forEach(f=>{
+    if(/^SDK de publicidad:/.test(f.title) || /^Rastreador \/ analítica \/ atribución:/.test(f.title)){
+      (f.desc||'').split(',').map(s=>s.trim()).filter(Boolean).forEach(n=>trackers.push(n));
+    }
+    const m = f.title.match(/^Rastreador conocido: (.+)$/);
+    if(m) trackers.push(m[1]);
+  });
+  return trackers.length ? [...new Set(trackers)].slice(0,15) : [];
+}
+function renderHistory(){
+  const el = document.getElementById('history-list');
+  if(!el) return;
+  let hist = [];
+  try{ hist = JSON.parse(localStorage.getItem('vigia_history')||'[]'); }catch(e){}
+  const countEl = document.getElementById('history-count');
+  if(!hist.length){
+    el.innerHTML = '<p class="hint">Todavía no hay análisis guardados.' + (isPrivateMode() ? ' El historial está desactivado: puedes activarlo en Ajustes → «No guardar historial» (desmárcalo). Si lo activas, se guarda un resumen de cada análisis durante el tiempo y hasta el máximo que elijas.' : '') + '</p>';
+    if(countEl) countEl.textContent = '';
+    return;
+  }
+  const kindLabel = {url:'URL', email:'Correo', app:'App', sms:'SMS/Tel', archivo:'Archivo'};
+  const fTipo = document.getElementById('history-filter-tipo');
+  const fNivel = document.getElementById('history-filter-nivel');
+  const fFecha = document.getElementById('history-filter-fecha');
+  const tipoVal = fTipo ? fTipo.value : '';
+  const nivelVal = fNivel ? fNivel.value : '';
+  const fechaVal = fFecha ? fFecha.value : '';
+  const now = Date.now();
+  const DAY = 24*60*60*1000;
+  const filtered = hist.filter(h=>{
+    if(tipoVal && h.kind !== tipoVal) return false;
+    if(nivelVal && scoreTier(h.score) !== nivelVal) return false;
+    if(fechaVal === 'hoy' && !isToday(h.ts)) return false;
+    if(fechaVal === '7d' && (now - h.ts) > 7*DAY) return false;
+    if(fechaVal === '30d' && (now - h.ts) > 30*DAY) return false;
+    return true;
+  });
+  if(countEl){
+    countEl.textContent = (tipoVal||nivelVal||fechaVal)
+      ? `Mostrando ${filtered.length} de ${hist.length} análisis`
+      : `${hist.length} análisis guardados`;
+  }
+  if(!filtered.length){
+    el.innerHTML = '<p class="hint">Ningún análisis coincide con estos filtros.</p>';
+    return;
+  }
+  el.innerHTML = filtered.map(h=>{
+    const {label,color} = scoreLabel(h.score);
+    const d = new Date(h.ts);
+    return `<div class="history-item">
+      <div><b>${kindLabel[h.kind]||h.kind}</b>: ${escapeHtml(h.subject)}
+        <div class="h-meta">${d.toLocaleString('es-ES')}</div>
+      </div>
+      <div style="color:${color};font-family:var(--sans);font-size:calc(12px * var(--fs-scale));white-space:nowrap;">${label} (${h.score})</div>
+    </div>`;
+  }).join('');
+}
+document.addEventListener('DOMContentLoaded', renderHistory);
+['history-filter-tipo','history-filter-nivel','history-filter-fecha'].forEach(id=>{
+  const sel = document.getElementById(id);
+  if(sel) sel.addEventListener('change', renderHistory);
+});
+document.getElementById('history-clear-btn').addEventListener('click', ()=>{
+  localStorage.removeItem('vigia_history');
+  renderHistory();
+  renderDashboard();
+});
+const privateModeToggle = document.getElementById('private-mode-toggle');
+function updatePrivateModeChip(){
+  const chip = document.getElementById('private-mode-chip');
+  if(chip) chip.style.display = isPrivateMode() ? 'flex' : 'none';
+}
+// Petición del usuario: el chip de "Modo privado" no llevaba a Ajustes al pulsarlo. La clase
+// .dash-goto-tab ya lo engancha de forma genérica (línea ~2430) y no se ha encontrado ningún
+// motivo real en el código para que falle — pero se añade aquí un listener explícito y
+// directo como refuerzo, por si algo del entorno real (navegador/lector de pantalla) impide
+// que el genérico llegue a dispararse en este botón concreto.
+const privateModeChipEl = document.getElementById('private-mode-chip');
+if(privateModeChipEl) privateModeChipEl.addEventListener('click', ()=> activateTab('ajustes'));
+if(privateModeToggle){
+  privateModeToggle.checked = isPrivateMode();
+  privateModeToggle.addEventListener('change', ()=>{
+    try{ localStorage.setItem('vigia_private_mode', privateModeToggle.checked ? '1' : '0'); }catch(e){}
+    updatePrivateModeChip();
+  });
+}
+
+/* Fase 3 del punto 15 (correlación entre módulos, v120): correlación por hash SHA-256, opt-in y
+   desactivada por defecto — el usuario decidió empezar solo por esta señal (máxima confianza
+   posible: bytes idénticos, no una heurística de parecido) y mostrarla tanto de forma pasiva
+   (Historial → Resumen) como activa (aviso dentro del propio informe nuevo). */
+function crossModuleCorrelationEnabled(){
+  try{ return localStorage.getItem('vigia_cross_correlation') === '1'; }catch(e){ return false; }
+}
+const crossCorrelationToggle = document.getElementById('cross-correlation-toggle');
+if(crossCorrelationToggle){
+  crossCorrelationToggle.checked = crossModuleCorrelationEnabled();
+  crossCorrelationToggle.addEventListener('change', ()=>{
+    try{ localStorage.setItem('vigia_cross_correlation', crossCorrelationToggle.checked ? '1' : '0'); }catch(e){}
+  });
+}
+/* Si el hash de este archivo ya aparece en el historial (de cualquier módulo: app, imagen,
+   documento, ejecutable o comprimido), añade un aviso al PRINCIPIO de los propios findings de
+   este análisis. No hace ninguna llamada externa: compara únicamente contra localStorage. */
+/* Correlación histórica por DOMINIO y MARCA (punto 15, Fase 3, v124) — mismo patrón exacto que
+   checkHashCorrelation: opt-in (mismo ajuste, "Avisarme si..."), solo compara contra el propio
+   historial local, nunca sale del dispositivo. Se considera coincidencia solo cuando el dominio/
+   marca aparece en un análisis de un MÓDULO DISTINTO (kind !== el actual): el mismo dominio
+   repetido dos veces dentro de URLs, por ejemplo, ya lo cubre el widget "Dominios repetidos"
+   existente, y no es el caso novedoso que esta fase quiere resolver. */
+function checkDomainBrandCorrelation(domain, brand, currentKind, findings){
+  if(!crossModuleCorrelationEnabled()) return;
+  try{
+    const hist = JSON.parse(localStorage.getItem('vigia_history')||'[]');
+    if(domain){
+      const prior = hist.find(h => h.kind !== currentKind && h.tags && h.tags.domain === domain);
+      if(prior){
+        const when = new Date(prior.ts).toLocaleDateString('es-ES', {day:'numeric', month:'short', year:'numeric'});
+        // Corrección (documento del experto "Auditoría de correcciones v193", punto 2): esto era
+        // 'high' — pero que un MISMO dominio aparezca en dos módulos de tu propio historial local
+        // no demuestra nada por sí solo; es exactamente lo que pasaría si visitas paypal.com y
+        // luego recibes un correo legítimo de paypal.com — ambos analizados alguna vez con Vigía.
+        // Pasa a 'low', informativa: registra el patrón (relevante si además el dominio YA tenía
+        // otras señales de riesgo) sin escalar la severidad del análisis por sí sola. La
+        // correlación por SHA-256 (checkHashCorrelation, más abajo) es distinta y se queda en
+        // 'high' a propósito: ahí la coincidencia es bytes idénticos, no solo "mismo dominio".
+        // v204-15: antes el evidenceGroup era 'correlation:'+prior.ts — un timestamp de una entrada
+        // PREVIA del historial, que puede colisionar entre sí (dos entradas distintas guardadas en el
+        // mismo milisegundo) y no tiene relación alguna con QUÉ se está correlacionando. Ahora el grupo
+        // se deriva de la propia evidencia (el dominio), siempre igual para el mismo dominio sin
+        // importar qué entrada del historial lo disparó ni cuándo: estable, sin colisión con el grupo
+        // de marca (prefijo distinto) y sin depender de ningún reloj.
+        findings.unshift({sev:'low', dim:'authenticity', id:'correlation.domain_seen_before', confidence:CORRELATION_CONFIDENCE.EXACT_DOMAIN_MATCH,
+          evidenceGroup:'correlation:domain:'+domain,
+          evidence:{domain, priorKind:prior.kind, priorSubject:prior.subject, priorTs:prior.ts},
+          title:`Este dominio ya apareció en otro análisis (${when})`,
+          basic:`"${domain}" ya lo viste antes en un análisis de ${(MODULE_LABELS[prior.kind]||{}).label||prior.kind}: "${prior.subject}". Esto no es, por sí solo, una señal de riesgo — puede ser perfectamente el mismo dominio legítimo apareciendo por dos canales distintos.`,
+          eli5:'Es la misma dirección apareciendo dos veces por caminos distintos — como reconocer el mismo número de teléfono llamándote primero por SMS y luego intentando pasar por un correo. A veces es sospechoso, y a veces es solo la misma empresa de siempre contactándote por otro medio.',
+          desc:`Coincidencia exacta de dominio con una entrada de tu historial (${when}, módulo "${prior.kind}"): "${prior.subject}". Es un dato informativo, no una prueba de riesgo: solo indica repetición, no indica si el dominio es o no legítimo — para eso hacen falta las señales propias de ese análisis. Se compara únicamente contra tu propio historial guardado en este dispositivo — nunca sale de aquí. Puedes desactivar este aviso en Ajustes → Privacidad.`});
+      }
+    }
+    if(brand){
+      const prior = hist.find(h => h.kind !== currentKind && h.tags && h.tags.brand === brand);
+      if(prior){
+        const when = new Date(prior.ts).toLocaleDateString('es-ES', {day:'numeric', month:'short', year:'numeric'});
+        // v204-15: mismo motivo que arriba — estable por marca, no por timestamp.
+        findings.unshift({sev:'med', dim:'threat', id:'correlation.brand_seen_before', confidence:CORRELATION_CONFIDENCE.BRAND_IMPERSONATION_LOW,
+          evidenceGroup:'correlation:brand:'+brand,
+          evidence:{brand, priorKind:prior.kind, priorSubject:prior.subject, priorTs:prior.ts},
+          title:`La marca "${brand}" ya apareció en otro análisis (${when})`,
+          basic:`Ya viste algo relacionado con "${brand}" antes, en un análisis de ${(MODULE_LABELS[prior.kind]||{}).label||prior.kind}: "${prior.subject}".`,
+          eli5:'Es como recibir el mismo intento de estafa por dos vías distintas: primero un enlace, luego un correo — no es casualidad, es la misma campaña probando varias puertas.',
+          desc:`Coincidencia de marca con una entrada de tu historial (${when}, módulo "${prior.kind}"): "${prior.subject}". Ver la misma marca aparecer en distintos canales (un enlace, un correo, una app) es un patrón típico de campañas de phishing coordinadas, no una prueba definitiva por sí sola. Se compara únicamente contra tu propio historial local. Puedes desactivar este aviso en Ajustes → Privacidad.`});
+      }
+    }
+  }catch(e){ /* localStorage no disponible: se ignora silenciosamente, igual que saveHistory */ }
+}
+function checkHashCorrelation(hash, findings){
+  if(!hash || !crossModuleCorrelationEnabled()) return;
+  try{
+    const hist = JSON.parse(localStorage.getItem('vigia_history')||'[]');
+    const prior = hist.find(h=>h.hash === hash);
+    if(!prior) return;
+    const when = new Date(prior.ts).toLocaleDateString('es-ES', {day:'numeric', month:'short', year:'numeric'});
+    const viaOtroModulo = prior.kind !== 'archivo';
+    findings.unshift({sev:'high', dim:'authenticity', id:'correlation.hash_seen_before', confidence:1,
+      evidence:{priorKind:prior.kind, priorSubject:prior.subject, priorTs:prior.ts},
+      title:`Ya analizaste este mismo archivo antes (${when})`,
+      basic:`Este archivo, byte a byte idéntico, ya pasó por Vigía antes${viaOtroModulo?` como ${((MODULE_LABELS[prior.kind]||{}).label||prior.kind).toLowerCase()}`:''}: "${prior.subject}".`,
+      eli5:'Aunque ahora te haya llegado con otro nombre o por otra vía, por dentro es exactamente el mismo archivo que ya viste — como reconocer a la misma persona aunque lleve puesta otra ropa.',
+      desc:`Coincidencia por hash SHA-256 con una entrada de tu historial (${when}, guardada como "${prior.kind}"): "${prior.subject}". Es la comparación de mayor confianza posible porque son los mismos bytes exactos, no un simple parecido. Se compara únicamente contra tu propio historial guardado en este dispositivo — nunca sale de aquí. Puedes desactivar este aviso en Ajustes → Privacidad.`});
+  }catch(e){ /* localStorage no disponible: se ignora silenciosamente, igual que saveHistory */ }
+}
+updatePrivateModeChip();
+
+/* ---------------- Dashboard ---------------- */
+const DASH_KIND_META = {
+  url:      { label:'URLs analizadas', icon:'icon-link' },
+  email:    { label:'Correos',         icon:'icon-mail' },
+  sms:      { label:'SMS',             icon:'icon-chat' },
+  app:      { label:'Apps',            icon:'icon-phone' },
+  archivo:  { label:'Archivos',        icon:'icon-folder' },
+};
+const DASH_THREAT_THRESHOLD = 35; // a partir de "Riesgo alto" (ver scoreLabel)
+
+function getHistory(){
+  try{ return JSON.parse(localStorage.getItem('vigia_history')||'[]'); }catch(e){ return []; }
+}
+function isToday(ts){
+  const d = new Date(ts), now = new Date();
+  return d.getFullYear()===now.getFullYear() && d.getMonth()===now.getMonth() && d.getDate()===now.getDate();
+}
+
+function renderDashboard(){
+  const countsEl = document.getElementById('dash-today-counts');
+  const threatsEl = document.getElementById('dash-threats-card');
+  const riskEl = document.getElementById('dash-risk-card');
+  const recentEl = document.getElementById('dash-recent-list');
+  if(!countsEl) return; // el panel aun no esta en el DOM (no deberia pasar, pero por seguridad)
+
+  const hist = getHistory();
+  const today = hist.filter(h => isToday(h.ts));
+
+  // Primera visita real (sin NINGÚN historial, no solo "sin actividad hoy" — eso último es
+  // normal en un usuario habitual y no debe disparar este mensaje): en vez de 3 tarjetas con
+  // ceros y guiones repetidos ("Hoy" a 0, "0 amenazas", "— nivel de riesgo"), un único mensaje
+  // de bienvenida con acción clara. Sugerencia de un experto UX consultado por el usuario.
+  const emptyStateEl = document.getElementById('dash-empty-state');
+  const todayBlockEl = document.getElementById('dash-today-block');
+  const statsBlockEl = document.getElementById('dash-stats-block');
+  const isFirstVisit = hist.length === 0;
+  emptyStateEl.style.display = isFirstVisit ? '' : 'none';
+  todayBlockEl.style.display = isFirstVisit ? 'none' : '';
+  statsBlockEl.style.display = isFirstVisit ? 'none' : '';
+  if(isFirstVisit){
+    recentEl.innerHTML = '';
+    renderIntelCenter(hist);
+    return;
+  }
+
+  // Contadores "Hoy" por tipo
+  countsEl.innerHTML = Object.entries(DASH_KIND_META).map(([kind, meta])=>{
+    const n = today.filter(h => h.kind === kind).length;
+    return `<div class="stat-row"><span><svg aria-hidden="true" style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;vertical-align:-2px;margin-right:6px;color:var(--text-dim);"><use href="#${meta.icon}"></use></svg>${escapeHtml(meta.label)}</span><span class="stat-value">${n}</span></div>`;
+  }).join('');
+
+  // Amenazas detectadas hoy (riesgo alto o crítico)
+  const threats = today.filter(h => h.score >= DASH_THREAT_THRESHOLD).length;
+  const threatColor = threats > 0 ? 'var(--danger-fill)' : 'var(--safe-fill)';
+  threatsEl.innerHTML = `
+    <div style="font-family:var(--sans);font-size:calc(34px * var(--fs-scale));font-weight:700;color:${threatColor};line-height:1;">${threats}</div>
+    <div class="hint mt" style="margin-top:6px;">Amenazas detectadas hoy</div>`;
+
+  // Nivel medio de riesgo hoy
+  const avgRisk = today.length ? Math.round(today.reduce((s,h)=>s+h.score,0) / today.length) : 0;
+  const {fill: riskColor} = scoreLabel(avgRisk);
+  riskEl.innerHTML = `
+    <div style="font-family:var(--sans);font-size:calc(34px * var(--fs-scale));font-weight:700;color:${today.length?riskColor:'var(--text-dim)'};line-height:1;">${today.length ? avgRisk+'%' : '—'}</div>
+    <div class="hint mt" style="margin-top:6px;">Nivel medio de riesgo${today.length?' hoy':' (sin análisis hoy)'}</div>`;
+
+  // Últimos análisis (los más recientes de todo el historial, no solo de hoy).
+  // El caso "sin historial" ya no llega aquí: isFirstVisit hace return antes.
+  const kindLabel = {url:'URL', email:'Correo', app:'App', sms:'SMS/Tel', archivo:'Archivo'};
+  recentEl.innerHTML = hist.slice(0,8).map(h=>{
+    const {label,color} = scoreLabel(h.score);
+    const d = new Date(h.ts);
+    return `<div class="history-item">
+      <div><b>${kindLabel[h.kind]||h.kind}</b>: ${escapeHtml(h.subject)}
+        <div class="h-meta">${d.toLocaleString('es-ES')}</div>
+      </div>
+      <div style="color:${color};font-family:var(--sans);font-size:calc(12px * var(--fs-scale));white-space:nowrap;">${label} (${h.score})</div>
+    </div>`;
+  }).join('');
+
+  // "Accesos rápidos" vivía aquí antes de que existiera la pestaña "Analizar" dedicada a
+  // exactamente eso; se retiró de Mis análisis por redundante (dos caminos al mismo sitio
+  // dentro de una barra de 5 pestañas es ruido, no ayuda). El hueco que dejó el CTA en el
+  // primer uso (sin historial) ya lo cubre la propia pestaña "Inicio", que es la de entrada
+  // por defecto y no depende de que el usuario llegue primero a Mis análisis.
+
+  renderIntelCenter(hist);
+}
+
+/* ---------------- Patrones detectados (antes "Centro de Inteligencia" — mini-SIEM sobre el historial local, renombrado en la auditoría UX a un nombre que describe lo que hace, no el concepto técnico que lo inspira) ---------------- */
+
+// Los 5 módulos de análisis usan exactamente estos 5 valores de "kind" en el historial
+// (confirmado en cada saveHistory() de la app) — mapeo directo, sin heurística añadida.
+const MODULE_LABELS = {
+  url:     { label: 'URLs, dominios e IPs', icon: 'icon-link' },
+  email:   { label: 'Correo electrónico',    icon: 'icon-mail' },
+  app:     { label: 'Apps móviles',          icon: 'icon-phone' },
+  sms:     { label: 'SMS y teléfono',        icon: 'icon-chat' },
+  archivo: { label: 'Archivos',              icon: 'icon-folder' },
+};
+
+// Punto 15 (Fase 2, Historial, v119): ids cuyo título interpola SOLO una medida numérica que
+// varía en cada análisis (nunca una marca, un TLD u otro dato categórico que sí interesa ver
+// desglosado) — se cuentan por este id estable en vez de por el texto exacto del título, para
+// que "el mismo patrón" se reconozca como tal aunque el número concreto no coincida.
+const PATTERN_ID_DISPLAY_LABEL = {
+  'url.high_entropy_domain': 'Entropía elevada en el nombre de dominio',
+};
+
+function computeIntel(hist){
+  const domainCounts = {};
+  const ipCounts = {};
+  const brandCounts = {};
+  const patternCounts = {};
+  const hashCounts = {};
+  const moduleCounts = {};
+  const riskCounts = { crítico:0, alto:0, medio:0, bajo:0, ninguno:0 };
+  const emailDomainCounts = {};
+  const emailAuthFailCounts = {};
+  const editorCounts = {};
+  const trackerCounts = {};
+  const smsSenderCounts = {};
+  const phoneNumberCounts = {};
+  let typosquatTotal = 0, premiumTotal = 0, wangiriTotal = 0;
+
+  hist.forEach(h=>{
+    if(h.hash) hashCounts[h.hash] = (hashCounts[h.hash]||0) + 1;
+    if(h.kind && MODULE_LABELS[h.kind]) moduleCounts[h.kind] = (moduleCounts[h.kind]||0) + 1;
+
+    if(typeof h.score === 'number'){
+      const s = h.score;
+      if(s >= 60) riskCounts.crítico++;
+      else if(s >= 35) riskCounts.alto++;
+      else if(s >= 15) riskCounts.medio++;
+      else if(s > 0)   riskCounts.bajo++;
+      else riskCounts.ninguno++;
+    }
+
+    const t = h.tags || {};
+    if(t.brand){ brandCounts[t.brand] = (brandCounts[t.brand]||0) + 1; typosquatTotal++; }
+    if(t.premium) premiumTotal++;
+    if(t.wangiri) wangiriTotal++;
+
+    if(h.kind === 'email'){
+      if(t.domain) emailDomainCounts[t.domain] = (emailDomainCounts[t.domain]||0) + 1;
+      (t.authFail||[]).forEach(m=>{ emailAuthFailCounts[m] = (emailAuthFailCounts[m]||0) + 1; });
+    }
+    if(h.kind === 'app'){
+      if(t.editorSuspicious){
+        const key = t.editor || '(editor no identificado)';
+        editorCounts[key] = (editorCounts[key]||0) + 1;
+      }
+      (t.trackers||[]).forEach(tr=>{ trackerCounts[tr] = (trackerCounts[tr]||0) + 1; });
+    }
+    if(h.kind === 'sms'){
+      if(t.sender) smsSenderCounts[t.sender] = (smsSenderCounts[t.sender]||0) + 1;
+      if(h.subject && h.subject.startsWith('tel: ')) phoneNumberCounts[h.subject.slice(5)] = (phoneNumberCounts[h.subject.slice(5)]||0) + 1;
+    }
+
+    if(h.kind !== 'url' || !h.subject) return;
+    const subject = h.subject.trim();
+    const looksLikeIp = /^(\d{1,3}\.){3}\d{1,3}$/.test(subject) || (subject.includes(':') && /^[0-9a-fA-F:]+$/.test(subject) && subject.split(':').length >= 3);
+    if(looksLikeIp){ ipCounts[subject] = (ipCounts[subject]||0) + 1; return; }
+    if(t.domain) domainCounts[t.domain] = (domainCounts[t.domain]||0) + 1;
+
+    // Los patrones/hallazgos concretos (incluidos TLD sospechosos, que antes tenían su propio
+    // widget redundante) se recalculan bajo demanda solo para URLs, reutilizando el motor —
+    // es barato y evita duplicar el guardado de cada finding en el historial.
+    let res;
+    try{ res = analyzeSingleUrl(subject); }catch(e){ return; }
+    if(!res || res.error) return;
+    (res.findings||[]).forEach(f=>{
+      if(f.sev === 'ok') return;
+      // Punto 15 (Fase 2, Historial, v119): antes se contaba por f.title, el texto ya
+      // interpolado con datos concretos de cada análisis (p. ej. la entropía exacta de un
+      // dominio). Para la mayoría de hallazgos eso es justo lo que interesa desglosar (una marca
+      // suplantada, un TLD concreto), así que title sigue siendo la clave por defecto. Pero para
+      // los pocos hallazgos cuyo título lleva SOLO una medida numérica que varía en cada
+      // aparición (la entropía), contar por título fragmentaba el recuento: dos dominios con
+      // entropía 3.87 y 3.91 nunca se agregaban como "el mismo patrón repetido", aunque
+      // técnicamente lo sean. Para esos, se cuenta por el id estable del hallazgo en su lugar.
+      const key = PATTERN_ID_DISPLAY_LABEL[f.id] || f.title;
+      patternCounts[key] = (patternCounts[key]||0) + 1;
+    });
+  });
+
+  const topN = (obj, n) => Object.entries(obj).sort((a,b)=>b[1]-a[1]).slice(0,n);
+
+  // Fase 3 del punto 15 (correlación entre módulos, v120): a diferencia de "Archivos repetidos"
+  // (que solo cuenta si un hash se repite, sin más), esto identifica específicamente los casos en
+  // que el MISMO archivo (mismo hash) aparece bajo más de un módulo distinto — el caso de mayor
+  // valor real: un archivo que llegó una vez como app y otra vez como documento/ejecutable, por
+  // ejemplo. Se calcula siempre (es barato), pero solo se muestra si el ajuste opt-in está activo.
+  const hashGroups = {};
+  hist.forEach(h=>{ if(h.hash){ (hashGroups[h.hash] ||= []).push(h); } });
+  const crossModuleMatches = Object.values(hashGroups)
+    .filter(group => new Set(group.map(g=>g.kind)).size >= 2)
+    .map(group => {
+      const [a, b] = group.slice(0,2);
+      const labelOf = g => `"${g.subject}" (${(MODULE_LABELS[g.kind]||{label:g.kind}).label})`;
+      return [`${labelOf(a)} = ${labelOf(b)}`, group.length];
+    })
+    .sort((a,b)=>b[1]-a[1]);
+
+  // Igual que arriba pero para DOMINIO y MARCA (punto 15, Fase 3, v124): mismo dominio o misma
+  // marca apareciendo en análisis de módulos distintos entre sí (una URL y un correo, un correo y
+  // una app...). Un dominio/marca repetido dentro del MISMO módulo ya lo cubren los widgets
+  // "Dominios repetidos"/"Marcas mencionadas" existentes.
+  function crossModuleGroupsFor(tagName){
+    const groups = {};
+    hist.forEach(h=>{ const v = h.tags && h.tags[tagName]; if(v){ (groups[v] ||= []).push(h); } });
+    return Object.entries(groups)
+      .filter(([,group]) => new Set(group.map(g=>g.kind)).size >= 2)
+      .map(([value,group]) => {
+        const [a, b] = group.slice(0,2);
+        const labelOf = g => `"${g.subject}" (${(MODULE_LABELS[g.kind]||{label:g.kind}).label})`;
+        return [`${labelOf(a)} = ${labelOf(b)}`, group.length];
+      })
+      .sort((a,b)=>b[1]-a[1]);
+  }
+  const crossModuleDomainMatches = crossModuleGroupsFor('domain');
+  const crossModuleBrandMatches = crossModuleGroupsFor('brand');
+
+  return {
+    domains: topN(domainCounts, 5),
+    patterns: topN(patternCounts, 5),
+    brands: topN(brandCounts, 5),
+    ips: topN(ipCounts, 5).filter(([,c])=>c>=2),
+    hashes: topN(hashCounts, 5).filter(([,c])=>c>=2),
+    crossModuleMatches: crossModuleMatches.slice(0,5),
+    crossModuleDomainMatches: crossModuleDomainMatches.slice(0,5),
+    crossModuleBrandMatches: crossModuleBrandMatches.slice(0,5),
+    activity: topN(moduleCounts, 5),
+    risk: riskCounts,
+    emailDomains: topN(emailDomainCounts, 5).filter(([,c])=>c>=2),
+    emailAuthFails: topN(emailAuthFailCounts, 5),
+    editors: topN(editorCounts, 5),
+    trackers: topN(trackerCounts, 8),
+    smsSenders: topN(smsSenderCounts, 5).filter(([,c])=>c>=2),
+    phoneNumbers: topN(phoneNumberCounts, 5).filter(([,c])=>c>=2),
+    typosquatTotal, premiumTotal, wangiriTotal,
+  };
+}
+
+function renderIntelWidget(title, icon, items, opts){
+  opts = opts || {};
+  const iconHead = `<span class="iw-icon">${icon}</span>`;
+  if(!items.length){
+    return `<div class="card" style="margin:0;padding:14px 16px;">
+      <div class="hint" style="font-family:var(--sans);font-size:calc(11px * var(--fs-scale));color:var(--text-dim);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px;">${iconHead}${escapeHtml(title)}</div>
+      <p class="hint" style="font-size:calc(11.5px * var(--fs-scale));margin:0;">${opts.emptyText || 'Sin datos suficientes todavía.'}</p>
+    </div>`;
+  }
+  const rows = items.map(([label,count,iconId])=>{
+    const shown = opts.truncate && label.length > opts.truncate ? label.slice(0, opts.truncate)+'…' : label;
+    const iconHtml = iconId ? `<svg aria-hidden="true" style="width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;vertical-align:-2px;margin-right:5px;flex:none;"><use href="#${iconId}"></use></svg>` : '';
+    return `<div class="stat-row" style="padding:6px 0;font-size:calc(12px * var(--fs-scale));" title="${escapeHtml(label)}"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:78%;display:flex;align-items:center;">${iconHtml}${escapeHtml(shown)}</span><span class="stat-value" style="font-size:calc(13px * var(--fs-scale));">${count}</span></div>`;
+  }).join('');
+  return `<div class="card" style="margin:0;padding:14px 16px;">
+    <div class="hint" style="font-family:var(--sans);font-size:calc(11px * var(--fs-scale));color:var(--text-dim);text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px;">${iconHead}${escapeHtml(title)}</div>
+    ${rows}
+  </div>`;
+}
+
+function renderIntelCenter(hist){
+  const el = document.getElementById('dash-intel-grid');
+  if(!el) return;
+
+  // En el primer uso (sin historial todavía) no tiene sentido pintar 13 tarjetas repitiendo,
+  // cada una con su propia frase, que "todavía no hay datos": es contenido secundario y una
+  // pared de vacío no ayuda a nadie. Un único mensaje explica lo mismo en un vistazo — el
+  // punto de entrada real para el primer análisis es la pestaña "Inicio", no este panel.
+  if(!hist.length){
+    el.innerHTML = `<div class="card" style="text-align:center;padding:22px 16px;">
+      <p class="hint" style="margin:0;">Aquí verás patrones repetidos entre tus análisis —dominios, IPs, remitentes, trackers...— en cuanto guardes el primero. De momento no hay nada que agregar.</p>
+    </div>`;
+    return;
+  }
+
+  const intel = computeIntel(hist);
+  const totalAnalyses = hist.length;
+
+  const activityItems = intel.activity.map(([kind,c])=>[MODULE_LABELS[kind].label, c, MODULE_LABELS[kind].icon]);
+  const riskOrder = [['crítico','Riesgo crítico'],['alto','Riesgo alto'],['medio','Riesgo medio'],['bajo','Riesgo bajo'],['ninguno','Sin señales']];
+  const riskItems = riskOrder.filter(([k])=>intel.risk[k]>0).map(([k,label])=>{
+    const pct = totalAnalyses ? Math.round(intel.risk[k]/totalAnalyses*100) : 0;
+    return [label, `${intel.risk[k]} (${pct}%)`];
+  });
+
+  el.innerHTML = [
+    renderIntelWidget('Actividad por módulo', '<svg aria-hidden="true"><use href="#icon-chart"></use></svg>', activityItems, {truncate:30, emptyText:'Aún no hay análisis registrados.'}),
+    renderIntelWidget('Distribución de riesgo global', '<svg aria-hidden="true"><use href="#icon-target"></use></svg>', riskItems, {truncate:30, emptyText:'Aún no hay análisis registrados.'}),
+    renderIntelWidget('Dominios más analizados', '<svg aria-hidden="true"><use href="#icon-globe"></use></svg>', intel.domains, {truncate:26}),
+    renderIntelWidget('Marcas más imitadas (webs que copian a otra)', '<svg aria-hidden="true"><use href="#icon-mask"></use></svg>', intel.brands, {emptyText:'Sin coincidencias todavía.', truncate:26}),
+    renderIntelWidget('Patrones repetidos (URLs)', '<svg aria-hidden="true"><use href="#icon-repeat"></use></svg>', intel.patterns, {truncate:34, emptyText:'Aún no hay suficientes análisis de URL para detectar patrones repetidos.'}),
+    renderIntelWidget('IPs repetidas', '<svg aria-hidden="true"><use href="#icon-pin"></use></svg>', intel.ips, {emptyText:'Ninguna IP analizada más de una vez todavía.'}),
+    renderIntelWidget('Archivos repetidos', '<svg aria-hidden="true"><use href="#icon-folder"></use></svg>', intel.hashes.map(([h,c])=>[h.slice(0,14)+'…', c]), {emptyText:'Sin archivos repetidos todavía. Vigía compara una huella digital única de lo que analices en el módulo Archivos.'}),
+    renderIntelWidget('Mismo archivo visto en más de un módulo', '<svg aria-hidden="true"><use href="#icon-repeat"></use></svg>', crossModuleCorrelationEnabled() ? intel.crossModuleMatches : [], {truncate:40, emptyText: crossModuleCorrelationEnabled() ? 'Sin coincidencias todavía: ningún archivo exacto se ha repetido entre dos módulos distintos (p. ej. una app y un documento).' : 'Desactivado. Actívalo en Ajustes → Privacidad ("Avisarme si un archivo ya lo analicé antes") para comparar el hash de tus archivos entre módulos — la comparación ocurre siempre en tu propio dispositivo.'}),
+    renderIntelWidget('Mismo dominio en más de un módulo', '<svg aria-hidden="true"><use href="#icon-repeat"></use></svg>', crossModuleCorrelationEnabled() ? intel.crossModuleDomainMatches : [], {truncate:40, emptyText: crossModuleCorrelationEnabled() ? 'Sin coincidencias todavía: ningún dominio se ha repetido entre dos módulos distintos (p. ej. una URL y un correo).' : 'Desactivado. Actívalo en Ajustes → Privacidad para comparar dominios entre módulos.'}),
+    renderIntelWidget('Misma marca en más de un módulo', '<svg aria-hidden="true"><use href="#icon-repeat"></use></svg>', crossModuleCorrelationEnabled() ? intel.crossModuleBrandMatches : [], {truncate:40, emptyText: crossModuleCorrelationEnabled() ? 'Sin coincidencias todavía: ninguna marca suplantada se ha repetido entre dos módulos distintos (p. ej. un enlace y un SMS).' : 'Desactivado. Actívalo en Ajustes → Privacidad para comparar marcas entre módulos.'}),
+    renderIntelWidget('Correo: dominios de remitente repetidos', '<svg aria-hidden="true"><use href="#icon-mail"></use></svg>', intel.emailDomains, {truncate:26, emptyText:'Ningún dominio de remitente repetido todavía.'}),
+    renderIntelWidget('Correo: verificaciones de autenticidad fallidas', '<svg aria-hidden="true"><use href="#icon-lock"></use></svg>', intel.emailAuthFails, {emptyText:'Sin verificaciones de autenticación con fallos todavía. Usa "Verificar autenticidad del remitente" dentro de un análisis de correo para que este dato se recoja.'}),
+    renderIntelWidget('Apps: editores/desarrolladores sospechosos', '<svg aria-hidden="true"><use href="#icon-search"></use></svg>', intel.editors, {truncate:26, emptyText:'Sin editores marcados como sospechosos todavía.'}),
+    renderIntelWidget('Apps: rastreadores/publicidad más comunes', '<svg aria-hidden="true"><use href="#icon-signal"></use></svg>', intel.trackers, {truncate:26, emptyText:'Analiza el archivo de una app o un registro de conexiones para poblar este dato.'}),
+    renderIntelWidget('SMS: remitentes con nombre repetidos', '<svg aria-hidden="true"><use href="#icon-chat"></use></svg>', intel.smsSenders, {truncate:26, emptyText:'Ningún remitente de SMS repetido todavía.'}),
+    renderIntelWidget('Teléfono: números repetidos', '<svg aria-hidden="true"><use href="#icon-phone-call"></use></svg>', intel.phoneNumbers, {truncate:26, emptyText:'Ningún número de teléfono analizado más de una vez todavía.'}),
+  ].join('');
+}
+document.addEventListener('DOMContentLoaded', renderDashboard);
+
+/* Franja de pulso: se recolorea temporalmente al terminar un análisis, según el nivel de riesgo del
+   resultado (mismos colores que los 5 niveles de "Niveles de riesgo" en Guía), y vuelve sola a su
+   color neutro pasados unos segundos. Sin score (listados, búsquedas sin veredicto…) solo hace el
+   destello neutro de siempre. */
+function pulseSignal(score){
+  const el = document.getElementById('pulse-lead');
+  if(!el) return;
+  const color = (typeof score === 'number') ? scoreLabel(score).fill : 'var(--signal-fill)';
+  clearTimeout(pulseSignal._resetTimer);
+  el.style.transition = 'none';
+  el.getBoundingClientRect();
+  el.style.transition = 'stroke .2s, filter .2s';
+  el.style.stroke = color;
+  el.style.filter = `drop-shadow(0 0 12px ${color})`;
+  pulseSignal._resetTimer = setTimeout(()=>{
+    el.style.transition = 'stroke 1.4s, filter 1.4s';
+    el.style.stroke = '';
+    el.style.filter = '';
+  }, 2600);
+}
+
+/* =========================================================================
+   Exportación a PDF — compartida por los 4 módulos.
+   jsPDF se carga bajo demanda (v213: copia autohospedada en vendor/, CDN solo como respaldo), solo
+   la primera vez que alguien pulsa "Exportar a PDF". Todo el resto del PDF
+   se genera y descarga localmente en el navegador.
+   ========================================================================= */
+
+let jsPDFLoaded = false;
+async function ensureJsPDF(){
+  if(jsPDFLoaded || (window.jspdf && window.jspdf.jsPDF)){ jsPDFLoaded = true; return; }
+  await vigiaEnsureVendor('jspdf'); // v213: copia local (vendor/) primero; el CDN solo como respaldo y con consentimiento (v209)
+  jsPDFLoaded = true;
+}
+
+// Registro en memoria de los datos estructurados de cada análisis mostrado en pantalla,
+// para poder generar el PDF sin tener que "raspar" el HTML ya renderizado.
+const reportStore = {};
+function registerReport(uid, report){
+  if(typeof privSessionBlocked === 'function' && privSessionBlocked()) return;   // v216: sesión borrada, respuesta tardía
+  reportStore[uid] = Object.assign({ ts: Date.now() }, report);
+}
+function exportButtonHtml(uid){
+  return `<button class="btn ghost export-pdf-btn" data-uid="${uid}" data-anon="1" title="Oculta correos, teléfonos, IP, rutas y parámetros de direcciones, tarjetas, IBAN, documentos y tokens detectados; no garantiza el anonimato">PDF con datos enmascarados (recomendado)</button> <button class="btn ghost export-pdf-btn" data-uid="${uid}"><svg aria-hidden="true" style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;vertical-align:-2px;margin-right:5px;"><use href="#icon-download"></use></svg>Exportar a PDF</button> <button class="btn ghost export-json-btn" data-uid="${uid}" data-anon="1" title="JSON con hallazgos, evaluación e indicadores (dominios y huellas) sin evidencias ni datos personales detectados; no garantiza el anonimato">JSON con datos enmascarados (recomendado)</button> <button class="btn ghost export-json-btn" data-uid="${uid}" title="JSON con hallazgos, evidencias e indicadores observados (IOC). Se genera en este dispositivo; las URL y los secretos detectados van enmascarados">Exportar JSON (IOC)</button>`;
+}
+
+/* Hash SHA-256 compartido por los 4 analizadores de archivos (imágenes, documentos,
+   ejecutables/scripts, comprimidos) — usado tanto en pantalla como en el
+   apartado "Patrones detectados" del Dashboard para detectar archivos repetidos. */
+async function computeFileHash(file){
+  try{
+    const buf = await file.arrayBuffer();
+    return await sha256Hex(new Uint8Array(buf));
+  }catch(e){ return null; }
+}
+/* v218 — Componente común de «Comprobaciones por hash» para los 5 puntos donde se muestra el hash (imágenes, documentos, ejecutables,
+   comprimidos, APK/IPA). Sin consultas automáticas: pide permiso, muestra qué se envía y solo envía el hash del archivo completo. */
+function fiRemember(uid, hash){
+  const h = fiNormalizeHash(hash);
+  if(!uid || !h || typeof reportStore === 'undefined' || !reportStore[uid] || privSessionBlocked()) return false;
+  cePrune(); fiStore[uid] = h; return true;
+}
+function renderFileIntelligence(uid){
+  const ad = CE_ADAPTERS.circl_hashlookup;
+  return `<div class="ce-file mt" data-ce-uid="${escapeHtml(uid)}" data-ce-kind="file">
+    <p class="hint"><b>Comprobación complementaria (opcional): ¿es un archivo conocido?</b> Vigía puede preguntar a CIRCL, un servicio público de Luxemburgo, si la huella de este archivo figura en sus listas de archivos conocidos. Solo se enviaría la huella (el hash), no el archivo ni su nombre. «Conocido» no significa seguro, y «desconocido» no significa peligroso.</p>
+    <p class="hint"><b>Aviso:</b> una huella puede identificar un archivo concreto. Si el archivo es privado o confidencial, mejor no la consultes.</p>
+    <div class="only-basico"><div class="row mt"><button type="button" class="btn ghost ce-run-btn" data-ce="circl_hashlookup">Comprobar si es un archivo conocido</button></div></div>
+    <div class="only-avanzado"><div class="ce-row"><div><b>${escapeHtml(ad.label)}</b><div class="hint">${escapeHtml(ad.providerName)} · Se envía: ${escapeHtml(ad.minimalData)}</div></div><button type="button" class="btn ghost ce-run-btn" data-ce="circl_hashlookup">Consultar</button></div></div>
+    <div class="ce-out mt" aria-live="polite"></div>
+  </div>`;
+}
+function renderHashBlock(hash, uid, opts){
+  if(!hash){
+    return `<div class="result-block"><h3>Huella digital del archivo <span class="only-avanzado">(hash SHA-256)</span></h3><p class="hint">No se pudo calcular en este navegador (requiere un contexto seguro: https:// o localhost, algunos navegadores lo bloquean si el archivo se abre en local con file://).</p></div>`;
+  }
+  const enc = encodeURIComponent(hash);
+  const intel = (uid && typeof fiRemember === 'function' && typeof renderFileIntelligence === 'function' && fiRemember(uid, hash)) ? renderFileIntelligence(uid) : '';   // v218
+  return `<div class="result-block"><h3>Huella digital del archivo <span class="only-avanzado">(hash SHA-256)</span></h3>
+    <div class="hint" style="font-family:var(--mono);word-break:break-all;background:var(--input-bg);padding:8px;border-radius:6px;">${escapeHtml(hash)}</div>
+    <div class="manual-links mt">${privNavLink('virustotal', 'https://www.virustotal.com/gui/file/' + enc, 'Buscar este hash en VirusTotal ↗')}${privNavLink('bazaar', 'https://bazaar.abuse.ch/sample/' + enc + '/', 'Buscar en MalwareBazaar ↗', { cls:'only-avanzado' })}${privNavLink('circl_hashlookup', FI_CIRCL_BASE + enc, 'CIRCL hashlookup (JSON, en el navegador) ↗', { cls:'only-avanzado' })}</div>
+    <p class="hint only-avanzado">Accesos manuales: no se sube ni se descarga ninguna muestra; solo viaja el hash, y únicamente cuando pulsas el enlace y lo confirmas. La API de MalwareBazaar exige una clave, por eso Vigía no la consulta por ti.</p>${opts && opts.note ? '<p class="hint">' + opts.note + '</p>' : ''}${intel}
+  </div>`;
+}
+
+function pdfSeverityMeta(sev){
+  return {
+    high: { label:'ALTO', color:[240,90,96] },
+    med:  { label:'MEDIO', color:[224,169,59] },
+    low:  { label:'BAJO', color:[63,140,132] },
+    ok:   { label:'OK', color:[40,180,130] },
+  }[sev] || { label:(sev||'').toUpperCase(), color:[100,108,124] };
+}
+function pdfScoreMeta(score){
+  if(score >= 60) return { label:'RIESGO CRÍTICO', color:[240,90,96] };
+  if(score >= 35) return { label:'RIESGO ALTO', color:[240,90,96] };
+  if(score >= 15) return { label:'RIESGO MEDIO', color:[224,169,59] };
+  if(score > 0)   return { label:'RIESGO BAJO', color:[61,201,151] };
+  return { label:'SIN SEÑALES RELEVANTES', color:[61,201,151] };
+}
+
+// La fuente estándar que usa jsPDF (Helvetica, codificación WinAnsi) no incluye
+// emoticonos ni flechas Unicode (→) — al intentar dibujarlos no falla limpiamente,
+// corrompe el resto de esa línea de texto (así se detectó: capturas de pantalla del
+// usuario mostrando texto con espacios sueltos entre letras y símbolos ilegibles en
+// el bloque "Qué haría Vigía"). En pantalla no pasa nada, el navegador sí los soporta;
+// esta función solo se aplica al texto que va DENTRO del PDF.
+function pdfSafeText(str){
+  if(!str) return str;
+  return String(str)
+    .replace(/\u2192/g, '->')
+    .replace(/\u2194/g, '<->')
+    .replace(/[\u2190-\u2BFF\u{1F000}-\u{1FFFF}\uFE0F\u200D\u20E3]/gu, '')
+    .replace(/[ \t]{0,100}\n[ \t]{0,100}/g, '\n')
+    .replace(/[ \t]{2,}/g, ' ')
+    .trim();
+}
+
+function writeReportSection(doc, ctx, report, marginX, contentW, pageH){
+  function drawHeader(continued){
+    doc.setFont('helvetica','bold'); doc.setFontSize(15); doc.setTextColor(15,20,30);
+    doc.text('VIGÍA', marginX, ctx.y);
+    doc.setFont('helvetica','normal'); doc.setFontSize(9); doc.setTextColor(120,130,148);
+    doc.text(continued ? 'Informe de análisis de amenazas (continuación)' : 'Informe de análisis de amenazas', marginX + 24, ctx.y);
+    ctx.y += 7;
+    doc.setDrawColor(210,218,232); doc.setLineWidth(0.3);
+    doc.line(marginX, ctx.y, marginX + contentW, ctx.y);
+    ctx.y += 9;
+  }
+  function ensureSpace(need){
+    if(ctx.y + need > pageH - 20){
+      doc.addPage();
+      ctx.y = 20;
+      drawHeader(true);
+    }
+  }
+  if(ctx.freshPage){ drawHeader(false); ctx.freshPage = false; }
+
+  doc.setFont('helvetica','bold'); doc.setFontSize(12.5); doc.setTextColor(15,20,30);
+  const titleLines = doc.splitTextToSize(pdfSafeText(report.title), contentW);
+  ensureSpace(titleLines.length*6+2);
+  doc.text(titleLines, marginX, ctx.y); ctx.y += titleLines.length*6 + 3;
+
+  doc.setFont('helvetica','normal'); doc.setFontSize(9.5); doc.setTextColor(110,120,140);
+  doc.text('Fecha del análisis: ' + new Date(report.ts).toLocaleString('es-ES'), marginX, ctx.y); ctx.y += 5.5;
+  if(report.subject){
+    const subjLines = doc.splitTextToSize(pdfSafeText('Objeto analizado: ' + report.subject), contentW);
+    ensureSpace(subjLines.length*5+2);
+    doc.text(subjLines, marginX, ctx.y); ctx.y += subjLines.length*5 + 5;
+  } else { ctx.y += 2; }
+
+  let sm = pdfScoreMeta(report.score);
+  let smText = `${sm.label} (${report.score}/100)`;
+  let asmPdf = null; try{ asmPdf = assessFindings(report.findings, report.kind); }catch(_){ asmPdf = null; }
+  if(asmPdf && asmPdf.status === 'indeterminate'){ sm = { label:'NO CONCLUYENTE', color:[110,120,140] }; smText = `NO CONCLUYENTE (${report.score}/100, cobertura parcial)`; }
+  ensureSpace(16);
+  doc.setFillColor(sm.color[0], sm.color[1], sm.color[2]);
+  doc.roundedRect(marginX, ctx.y, 96, 11, 2, 2, 'F');
+  doc.setTextColor(255,255,255); doc.setFont('helvetica','bold'); doc.setFontSize(10);
+  doc.text(smText, marginX + 4, ctx.y + 7.2);
+  doc.setTextColor(15,20,30);
+  ctx.y += 14;
+  doc.setFont('helvetica','normal'); doc.setFontSize(8.5); doc.setTextColor(110,120,140);
+  const asmLines = doc.splitTextToSize(pdfSafeText('La puntuación ordena señales; no es una probabilidad. ' + (asmPdf && asmPdf.coverage.limitations.length ? 'No se pudo comprobar: ' + asmPdf.coverage.limitations.slice(0,6).map(l=>l.title).join('; ') + '.' : '')), contentW);
+  ensureSpace(asmLines.length*4+4);
+  doc.text(asmLines, marginX, ctx.y); ctx.y += asmLines.length*4 + 4;
+  doc.setTextColor(15,20,30);
+
+  doc.setFont('helvetica','bold'); doc.setFontSize(11.5);
+  ensureSpace(8);
+  doc.text(`Hallazgos (${report.findings.length})`, marginX, ctx.y); ctx.y += 7;
+
+  report.findings.forEach(f=>{
+    const sevMeta = pdfSeverityMeta(f.sev);
+    doc.setFont('helvetica','bold'); doc.setFontSize(9.5);
+    const titleLines2 = doc.splitTextToSize(pdfSafeText(f.title), contentW - 20);
+    ensureSpace(titleLines2.length*5 + 2);
+    doc.setTextColor(sevMeta.color[0], sevMeta.color[1], sevMeta.color[2]);
+    doc.text(`[${sevMeta.label}]`, marginX, ctx.y);
+    doc.setTextColor(15,20,30);
+    doc.text(titleLines2, marginX + 20, ctx.y);
+    ctx.y += titleLines2.length*5 + 1;
+
+    doc.setFont('helvetica','normal'); doc.setFontSize(9); doc.setTextColor(100,110,128);
+    const descLines = doc.splitTextToSize(pdfSafeText(f.desc), contentW - 4);
+    ensureSpace(descLines.length*4.6 + 5);
+    doc.text(descLines, marginX + 2, ctx.y);
+    ctx.y += descLines.length*4.6 + 6;
+  });
+
+  if(Array.isArray(report.externalEvidence) && report.externalEvidence.length){   // v217: evidencia externa elegida por la persona
+    ensureSpace(16);
+    doc.setFont('helvetica','bold'); doc.setFontSize(11); doc.setTextColor(15,20,30);
+    doc.text('Comprobaciones complementarias (evidencia de terceros)', marginX, ctx.y); ctx.y += 6.5;
+    report.externalEvidence.forEach(ev => {
+      const head = pdfSafeText(String(ev.provider) + ' — ' + (CE_STATUS_TEXT[ev.status] || ev.status) + (ev.indicator ? ' · ' + ev.indicator : ''));
+      const l1 = doc.splitTextToSize(head, contentW - 4);
+      doc.setFont('helvetica','bold'); doc.setFontSize(9.5); ensureSpace(l1.length*5 + 2); doc.setTextColor(15,20,30); doc.text(l1, marginX + 2, ctx.y); ctx.y += l1.length*5 + 1;
+      const info = 'Consultado: ' + (ceFmtDate(ev.queriedAt) || '—') + ' · Observado por el servicio: ' + (ceFmtDate(ev.observedAt) || 'no indicado') + ' · Cobertura: ' + (CE_COVERAGE_TEXT[ev.coverage && ev.coverage.state] || '—') + (ev.reason ? '. ' + ceReasonText(ev.reason) : '');
+      const lim = (ev.coverage && ev.coverage.notes || []).concat(ev.limitations || []).map(t => '• ' + t).join('\n');
+      const l2 = doc.splitTextToSize(pdfSafeText(info + (lim ? '\n' + lim : '')), contentW - 4);
+      doc.setFont('helvetica','normal'); doc.setFontSize(8.5); doc.setTextColor(100,110,128);
+      l2.forEach(line => { ensureSpace(4.4); doc.text(line, marginX + 2, ctx.y); ctx.y += 4.4; });
+      ctx.y += 3;
+    });
+    const nl = doc.splitTextToSize(pdfSafeText(CE_EXPORT_NOTE), contentW);
+    doc.setFont('helvetica','italic'); doc.setFontSize(8); ensureSpace(nl.length*4.2 + 4); doc.text(nl, marginX, ctx.y); ctx.y += nl.length*4.2 + 6;
+  }
+
+  if(report.extraText){
+    ensureSpace(9);
+    doc.setFont('helvetica','bold'); doc.setFontSize(11); doc.setTextColor(15,20,30);
+    doc.text(pdfSafeText(report.extraTitle || 'Información adicional'), marginX, ctx.y); ctx.y += 6.5;
+    doc.setFont('helvetica','normal'); doc.setFontSize(8.5); doc.setTextColor(100,110,128);
+    const extraLines = doc.splitTextToSize(pdfSafeText(report.extraText), contentW);
+    extraLines.forEach(line=>{
+      ensureSpace(4.6);
+      doc.text(line, marginX, ctx.y); ctx.y += 4.6;
+    });
+    ctx.y += 4;
+  }
+
+  ensureSpace(18);
+  doc.setDrawColor(210,218,232); doc.line(marginX, ctx.y, marginX + contentW, ctx.y); ctx.y += 6;
+  doc.setFont('helvetica','italic'); doc.setFontSize(7.8); doc.setTextColor(140,150,165);
+  const disclaimer = 'Informe generado localmente por Vigía a partir de un análisis heurístico automatizado. No sustituye una revisión de seguridad certificada, un análisis forense, ni el veredicto de tu MTD/antivirus/proveedor de correo.' + (report.disclaimer ? ' ' + report.disclaimer : '');
+  const discLines = doc.splitTextToSize(pdfSafeText(disclaimer), contentW);
+  ensureSpace(discLines.length*4.2 + 4);
+  doc.text(discLines, marginX, ctx.y);
+  ctx.y += discLines.length*4.2 + 10;
+  if(report.anonymized){ // v209: nota visible en el propio informe anonimizado
+    const anonLines = doc.splitTextToSize(pdfSafeText(PRIV_ANON_NOTE), contentW);
+    ensureSpace(anonLines.length*4.2 + 4);
+    doc.setFont('helvetica','bold'); doc.setTextColor(120,90,20);
+    doc.text(anonLines, marginX, ctx.y);
+    ctx.y += anonLines.length*4.2 + 10;
+  }
+}
+
+function finalizePdfPages(doc, pageW, pageH, marginX){
+  const totalPages = doc.internal.getNumberOfPages();
+  for(let i=1;i<=totalPages;i++){
+    doc.setPage(i);
+    doc.setFont('helvetica','normal'); doc.setFontSize(8); doc.setTextColor(150,160,175);
+    doc.text(`Página ${i} de ${totalPages}`, pageW - marginX - 26, pageH - 10);
+  }
+}
+function safeFilenamePart(s){
+  return (s||'informe').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+    .replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,40) || 'informe';
+}
+
+async function generatePdfReport(report){
+  await ensureJsPDF();
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ unit:'mm', format:'a4' });
+  const pageW = doc.internal.pageSize.getWidth();
+  const pageH = doc.internal.pageSize.getHeight();
+  const marginX = 18;
+  const contentW = pageW - marginX*2;
+  const ctx = { y: 20, freshPage: true };
+  writeReportSection(doc, ctx, report, marginX, contentW, pageH);
+  finalizePdfPages(doc, pageW, pageH, marginX);
+  doc.save(report.anonymized ? `vigia-${report.kind}-enmascarado.pdf` : `vigia-${report.kind}-${safeFilenamePart(report.subject || report.kind)}.pdf`);
+}
+
+async function generateCombinedPdfReport(kind, reports){
+  await ensureJsPDF();
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ unit:'mm', format:'a4' });
+  const pageW = doc.internal.pageSize.getWidth();
+  const pageH = doc.internal.pageSize.getHeight();
+  const marginX = 18;
+  const contentW = pageW - marginX*2;
+  const ctx = { y: 20, freshPage: true };
+  reports.forEach((report, i)=>{
+    if(i>0){ doc.addPage(); ctx.y = 20; ctx.freshPage = true; }
+    writeReportSection(doc, ctx, report, marginX, contentW, pageH);
+  });
+  finalizePdfPages(doc, pageW, pageH, marginX);
+  doc.save(reports.every(r => r.anonymized) ? `vigia-${kind}-lote-${reports.length}-enmascarado.pdf` : `vigia-${kind}-lote-${reports.length}-analisis.pdf`);
+}
+
+document.addEventListener('click', async (e)=>{
+  const btn = e.target.closest('.export-pdf-btn');
+  if(!btn) return;
+  const stored = reportStore[btn.dataset.uid];
+  if(!stored) return;
+  const report = ceAttachEvidence(btn.dataset.uid, btn.dataset.anon === '1' ? privAnonymizeReport(stored) : stored, btn.dataset.anon === '1'); // v209: exportación anonimizada · v217: + evidencia externa elegida
+  const original = btn.innerHTML;
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> generando PDF…';
+  try{
+    await generatePdfReport(report);
+  }catch(err){
+    if(isPrivacyBlockError(err)) alert(err.message + '.'); else
+    alert('No se pudo generar el PDF: ' + (err.message || 'error desconocido'));
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = original;
+  }
+});
+
+document.addEventListener('click', async (e)=>{
+  const btn = e.target.closest('.export-pdf-all-btn');
+  if(!btn) return;
+  const uids = (btn.dataset.uids||'').split(',').filter(Boolean);
+  let reports = uids.filter(u => reportStore[u]).map(u => ceAttachEvidence(u, btn.dataset.anon === '1' ? privAnonymizeReport(reportStore[u]) : reportStore[u], btn.dataset.anon === '1')); // v209 · v217: + evidencia externa elegida
+  if(!reports.length) return;
+  const original = btn.innerHTML;
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> generando PDF…';
+  try{
+    await generateCombinedPdfReport(btn.dataset.kind || 'lote', reports);
+  }catch(err){
+    if(isPrivacyBlockError(err)) alert(err.message + '.'); else
+    alert('No se pudo generar el PDF: ' + (err.message || 'error desconocido'));
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = original;
+  }
+});

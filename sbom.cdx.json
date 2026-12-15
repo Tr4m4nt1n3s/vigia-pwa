@@ -1,0 +1,168 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "version": 1,
+  "metadata": {
+    "component": {
+      "type": "application",
+      "name": "vigia",
+      "version": "v223"
+    }
+  },
+  "components": [
+    {
+      "type": "library",
+      "name": "jspdf",
+      "version": "4.2.1",
+      "purl": "pkg:npm/jspdf@4.2.1",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "description": "exportar PDF",
+      "hashes": [
+        {
+          "alg": "SHA-384",
+          "content": "aa8bc9c1205b4433cfe5c1230a9f12d143faeb0aef9e369aeb45cc386cd335a9eb4e172b19f5df9d992f818f0dd4a4f7"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "jszip",
+      "version": "3.10.1",
+      "purl": "pkg:npm/jszip@3.10.1",
+      "licenses": [
+        {
+          "expression": "MIT OR GPL-3.0-or-later"
+        }
+      ],
+      "description": "leer APK/IPA/ZIP/Office",
+      "hashes": [
+        {
+          "alg": "SHA-384",
+          "content": "fa66d5d88635664fd7d69fe75a5946c9225250df2e32cfa0500375d0eafde54047d1fa63e867ca80f9a00b911789e5c6"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "jsqr",
+      "version": "1.4.0",
+      "purl": "pkg:npm/jsqr@1.4.0",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "description": "lector de QR en imágenes",
+      "hashes": [
+        {
+          "alg": "SHA-384",
+          "content": "6f961ae01ab7a82cb3dfd9b621287ee03c6300896375e1702bf06c5cbba3f60ba068dc00723fe26b5e5fc4d64bf4d971"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "tesseract.js",
+      "version": "5.0.4",
+      "purl": "pkg:npm/tesseract.js@5.0.4",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "description": "OCR (motor y worker) (opcional, autohospedado en vendor/tesseract/)",
+      "hashes": [
+        {
+          "alg": "SHA-384",
+          "content": "3edc3c1c2600585eaf228a7a5ae1b17d20a20c2233516aa3ac761fc7c55dd12e023016a2700741876cbe51f95eebae00"
+        },
+        {
+          "alg": "SHA-384",
+          "content": "c5d0a9bf7d84acd5b20dc72288a4811f6ac5240a7ecedffc42cc15c14cb94288c9176622f514dece569d14550663e341"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "tesseract.js-core",
+      "version": "5.0.0",
+      "purl": "pkg:npm/tesseract.js-core@5.0.0",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "description": "OCR (núcleo WebAssembly, solo modo LSTM) (opcional, autohospedado en vendor/tesseract/)",
+      "hashes": [
+        {
+          "alg": "SHA-384",
+          "content": "e9a0b1bca875617492936c3bfc500f40779192a57723ebb6d4625830796b1b57a41459738d0f537752e5de895d3cd258"
+        },
+        {
+          "alg": "SHA-384",
+          "content": "8b891f564e8f329701ed4e9b0bee48a0cd9c4a62df51c130a9752e2f2912023fc47d8fcd3f4e8590c2fd4725711506eb"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "@tesseract.js-data/eng",
+      "version": "1.0.0",
+      "purl": "pkg:npm/%40tesseract.js-data/eng@1.0.0",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "description": "OCR (idioma inglés, 4.0.0_best_int) (opcional, autohospedado en vendor/tesseract/)",
+      "hashes": [
+        {
+          "alg": "SHA-384",
+          "content": "248f9fada180a1ce460462258aeab31d19cfd67272aee920e6080d481bff4cef983958fee937ba5d740ec7b89ad74c6a"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "@tesseract.js-data/spa",
+      "version": "1.0.0",
+      "purl": "pkg:npm/%40tesseract.js-data/spa@1.0.0",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "description": "OCR (idioma español, 4.0.0_best_int) (opcional, autohospedado en vendor/tesseract/)",
+      "hashes": [
+        {
+          "alg": "SHA-384",
+          "content": "365e2375327eeeaf75490f00d16229e053517c020cfaa5a88358915492ceab0fc4eb466aa5b1bfc2b02683b61ee298b1"
+        }
+      ]
+    },
+    {
+      "type": "data",
+      "name": "Public Suffix List (sección ICANN, comprimida)",
+      "licenses": [
+        {
+          "expression": "MPL-2.0"
+        }
+      ],
+      "description": "js/analyzers/url.js — regenerar con tools/build_psl.js"
+    },
+    {
+      "type": "data",
+      "name": "Atkinson Hyperlegible Next (fuentes woff2)",
+      "licenses": [
+        {
+          "expression": "OFL-1.1"
+        }
+      ],
+      "description": "fonts/"
+    }
+  ]
+}
