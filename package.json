@@ -9,7 +9,8 @@
     "build": "node tools/build.mjs --write . && node tools/gen-headers.mjs . && node tools/sbom.mjs . --write",
     "ocr:fetch": "node tools/fetch-ocr-assets.mjs .",
     "test": "node tests/run-all.mjs .",
-    "audit:vendor": "node tools/sbom.mjs . --npm"
+    "audit:vendor": "node tools/sbom.mjs . --npm && node tools/audit-vendor.mjs",
+    "package": "node tools/build.mjs --check . && node tools/package-release.mjs ."
   },
   "devDependencies": {
     "playwright": "^1.66.0"

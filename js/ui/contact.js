@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('ui/contact@v224');
+(self.__vigiaParts = self.__vigiaParts || []).push('ui/contact@v225');
 /* =========================================================================
    CONTACTO — formulario opt-in vía Formspree (sin backend propio, mismo
    patrón que el resto de la app: nada sale del navegador salvo que el

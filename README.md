@@ -31,6 +31,21 @@ Todo el análisis ocurre en tu propio navegador. Es un único archivo HTML: no h
 
 ---
 
+## 🧪 Desarrollo y publicación (v225)
+
+```
+npm ci
+npx playwright install chromium   # o CHROME=/ruta/al/navegador
+npm run check                     # coherencia HTML ↔ SW ↔ hashes ↔ cabeceras ↔ SBOM
+npm test                          # unitarias + E2E (acortadores, actualización, offline); necesita el historial git
+npm run audit:vendor              # dependencias distribuidas: hashes, licencias y vulnerabilidades (con red)
+npm run package                   # genera dist/ solo con lo publicable
+```
+
+Tras cambiar **cualquier** archivo publicado: subir la versión si procede, ejecutar `npm run build` y publicar **todo junto, incluido `sw.js`**. Desde v225 el documento se sirve de la copia instalada: un cambio sin `sw.js` nuevo no llega a quien ya usa Vigía. Si el alojamiento modifica los archivos (minificado, inyección de scripts, conversión de fin de línea), los hashes no coincidirán y la actualización se rechazará.
+
+---
+
 ## 🔍 ¿Qué es Vigía?
 
 Vigía es una "estación de análisis" pensada para cualquier persona, sin conocimientos técnicos, que tenga dudas sobre algo sospechoso: un enlace raro por WhatsApp, un correo que parece del banco, una app que pide demasiados permisos, un SMS que promete un paquete que nunca pediste...

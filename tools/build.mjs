@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Vigía v223 — comprobación y generación REPRODUCIBLE (sin dependencias, sin marcas de tiempo).
 //   node tools/build.mjs --check   verifica coherencia HTML ↔ SW ↔ archivos ↔ CSP ↔ versión (falla con código 1 si algo no cuadra)
-//   node tools/build.mjs --write   regenera la lista PRECACHE_REQUIRED de sw.js y build-manifest.json (hashes SHA-384 de js/ y css/)
+//   node tools/build.mjs --write   regenera la lista PRECACHE_REQUIRED de sw.js el bloque INTEGRITY de sw.js y build-manifest.json (SHA-384 de todo lo que sirve el SW)
 // No empaqueta ni minifica: los archivos de js/ y css/ se sirven tal cual (módulos ES nativos y scripts clásicos), así que no hay
 // artefacto «compilado» distinto del código fuente que se revisa.
 import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto'; import { spawnSync } from 'node:child_process';
@@ -54,11 +54,30 @@ const build = (fs.readFileSync(path.join(root, 'js/analyzers/files.js'), 'utf8')
 const cache = (sw.match(/const CACHE_VERSION = 'vigia-shell-([^']+)'/) || [])[1];
 if(!build || build !== cache) bad(`VIGIA_BUILD (${build}) ≠ CACHE_VERSION (${cache})`);
 for(const p of parts){ const t = fs.readFileSync(path.join(root, p.rel), 'utf8'); const tag = (t.match(/\.push\('([a-z/-]+@[^']+)'\)/) || [])[1]; if(!tag || !tag.endsWith('@' + build)) bad(`etiqueta de parte de ${p.rel}: ${tag} (esperada @${build})`); }
-// 6) manifiesto de hashes (determinista)
-const files = [...css, ...parts.map(p => p.rel)];
-const hashes = Object.fromEntries(files.slice().sort().map(f => [f, 'sha384-' + crypto.createHash('sha384').update(fs.readFileSync(path.join(root, f))).digest('base64')]));
-const bm = JSON.stringify({ build, files: hashes }, null, 2) + '\n';
-if(mode === '--write') fs.writeFileSync(path.join(root, 'build-manifest.json'), bm);
-else if(!fs.existsSync(path.join(root, 'build-manifest.json')) || fs.readFileSync(path.join(root, 'build-manifest.json'), 'utf8') !== bm) bad('build-manifest.json ausente o desfasado (ejecuta --write)');
+// 6) integridad de la compilación: un hash por cada archivo que el SW precachea o sirve (bloque INTEGRITY) y build-manifest.json
+const swNow = read('sw.js');
+const listed = [...swNow.slice(swNow.indexOf('const PRECACHE_REQUIRED'), swNow.indexOf('/* ---- Compartir')).matchAll(/rel: '([^']*)'/g)].map(m => m[1]);
+const walk = d => fs.existsSync(path.join(root, d)) ? fs.readdirSync(path.join(root, d), { withFileTypes: true }).flatMap(x => x.isDirectory() ? walk(d + '/' + x.name) : [d + '/' + x.name]) : [];
+const ocr = walk('vendor/tesseract').filter(f => /\.(?:js|gz)$/.test(f));
+const sha = f => 'sha384-' + crypto.createHash('sha384').update(fs.readFileSync(path.join(root, f))).digest('base64');
+const integrity = {};
+for(const rel of [...listed, ...ocr].sort()){
+  const file = rel || 'index.html';
+  if(!fs.existsSync(path.join(root, file))) { bad('el SW precachea un archivo que no existe: ' + file); continue; }
+  integrity[rel] = sha(file);
+}
+const buildId = crypto.createHash('sha256').update(JSON.stringify(integrity)).digest('hex').slice(0, 12);
+const block = `const BUILD_ID = '${buildId}';\nconst INTEGRITY = {\n` + Object.entries(integrity).map(([k, v]) => `  '${k}': '${v}',`).join('\n') + '\n};\n';
+const INTEGRITY_RE = /(BEGIN INTEGRITY[^\n]*\n)([\s\S]*?)(\/\* END INTEGRITY)/;
+const current = (swNow.match(INTEGRITY_RE) || [])[2];
+if(current === undefined) bad('sw.js sin bloque INTEGRITY');
+const bm = JSON.stringify({ build, buildId, files: Object.fromEntries(Object.entries(integrity).map(([k, v]) => [k || 'index.html', v])) }, null, 2) + '\n';
+if(mode === '--write'){
+  fs.writeFileSync(path.join(root, 'sw.js'), swNow.replace(INTEGRITY_RE, (_, a, __, c) => a + block + c));
+  fs.writeFileSync(path.join(root, 'build-manifest.json'), bm);
+} else {
+  if(current !== block) bad('INTEGRITY de sw.js desfasado (ejecuta --write)');
+  if(!fs.existsSync(path.join(root, 'build-manifest.json')) || read('build-manifest.json') !== bm) bad('build-manifest.json ausente o desfasado (ejecuta --write)');
+}
 if(problems.length){ console.error('FALLO:\n - ' + problems.join('\n - ')); process.exit(1); }
 console.log(`OK (${mode}): ${parts.length} scripts (${parts.filter(p => p.module).length} módulo ES), ${css.length} css, build ${build}`);

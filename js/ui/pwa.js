@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('ui/pwa@v224');
+(self.__vigiaParts = self.__vigiaParts || []).push('ui/pwa@v225');
 /* =========================================================================
    PWA — manifest.json y sw.js son archivos reales (ver más abajo), no
    generados por blob: en tiempo de ejecución. Un blob: no es un recurso
@@ -106,14 +106,30 @@ async function vigiaRequestUpdate(){
     alert: busy, buttons: [{ id:'cancel', label: busy ? 'Esperar a que termine' : 'Más tarde', focus:true }, { id:'ok', label: vigiaSwStatus.waiting ? 'Actualizar y recargar' : 'Recargar', primary:true, danger: busy }]
   });
   if(!r || r.act !== 'ok') return;
-  if(vigiaSwStatus.waiting && _vigiaSwReg && _vigiaSwReg.waiting){ vigiaSwStatus.requested = true; _vigiaSwReg.waiting.postMessage({ type:'vigia-skip-waiting' }); }
+  if(vigiaSwStatus.waiting && _vigiaSwReg && _vigiaSwReg.waiting){ vigiaActivateWaiting(_vigiaSwReg.waiting); }
   else location.reload();
+}
+/* v225: el Service Worker en espera pregunta a las demás ventanas antes de activarse. */
+function vigiaActivateWaiting(worker){
+  const ch = new MessageChannel();
+  vigiaSwStatus.requested = true;
+  ch.port1.onmessage = ev => {
+    if(!ev.data || ev.data.ok !== false) return;
+    vigiaSwStatus.requested = false;    // si no, esta ventana se recargaría sola cuando otra active la versión
+    vgDialog({ title:'Hay un análisis en otra ventana', bodyHtml:'<p>No se ha actualizado para no interrumpirlo. Termina ese análisis o cierra la otra ventana y vuelve a intentarlo.</p>',
+      buttons:[{ id:'ok', label:'Entendido', primary:true, focus:true }] });
+  };
+  worker.postMessage({ type:'vigia-skip-waiting' }, [ch.port2]);
 }
 
 (function setupPWA(){
   if(!('serviceWorker' in navigator)){ vigiaSwStatus.state = 'unsupported'; renderSwStatus(); return; }
   if(!window.isSecureContext){ vigiaSwStatus.state = 'insecure'; renderSwStatus(); return; }
   const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('message', ev => {      // v225: otra ventana quiere actualizar
+    if(ev.data && ev.data.type === 'vigia-busy-query' && ev.ports[0]) ev.ports[0].postMessage({ busy: vigiaAnalysisInProgress() });
+  });
+  if(navigator.serviceWorker.startMessages) navigator.serviceWorker.startMessages();
   navigator.serviceWorker.addEventListener('controllerchange', ()=>{
     if(vigiaSwStatus.requested){ location.reload(); return; }       // la persona lo pidió desde esta ventana
     if(hadController){ vigiaSwStatus.updated = true; vigiaSwStatus.waiting = false; vigiaShowUpdateBanner(); }   // lo activó otra ventana: no se recarga sola

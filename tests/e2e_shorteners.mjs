@@ -1,9 +1,9 @@
 import { chromium } from 'playwright';
 import { startServer } from './static-server.mjs';
 import path from 'node:path';
-const srv = await startServer(path.resolve(process.argv[2]||'.'), 8347);
+const srv = await startServer(path.resolve(process.argv[2]||'.'));
 const b = await chromium.launch(process.env.CHROME?{executablePath:process.env.CHROME}:{}); const p = await b.newPage(); const errs=[]; p.on('pageerror',e=>errs.push(e.message));
-await p.goto('http://127.0.0.1:8347/'); await p.waitForFunction(()=>typeof correlateLinkContext==='function');
+await p.goto('http://127.0.0.1:'+srv.address().port+'/'); await p.waitForFunction(()=>typeof correlateLinkContext==='function');
 const r = await p.evaluate(()=>{
   const url = x => { const r=analyzeSingleUrl(x), a=assessFindings(r.findings,'url'); const d=document.createElement('div'); d.innerHTML=renderVerdict(a.headline,'','url',r.findings);
     return { ids:r.findings.map(f=>f.id), score:a.headline, hidden:/destino oculto/.test(d.textContent) }; };

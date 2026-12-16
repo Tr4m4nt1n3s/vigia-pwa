@@ -1,4 +1,15 @@
-/* Service Worker de Vigía — v223 (Modular Architecture).
+/* Service Worker de Vigía — v225 (integridad y actualización).
+
+   Cambios de v225 respecto a v224 (hallazgo A01):
+   - El documento se sirve SIEMPRE de la copia de esta compilación (cache-first). Ya no se descarga HTML nuevo mientras js/ y css/ salen
+     de la caché anterior, ni se sobrescribe la caché activa con lo que haya en la red. Las novedades llegan solo al cambiar sw.js.
+   - Cada archivo se comprueba (SHA-384, bloque INTEGRITY generado por tools/build.mjs) y su tipo MIME antes de guardarlo o servirlo.
+     La versión nueva se descarga entera en una caché propia; si un archivo imprescindible falta o no coincide (rollout a medias),
+     la instalación falla, no queda caché parcial y sigue mandando la versión anterior.
+   - Si hay que recurrir a la red (entrada desalojada de la caché) y el archivo es de otra compilación, no se sirve.
+   - Actualizar se rechaza si OTRA ventana declara un análisis en curso.
+
+   --- Notas de v223 ---
 
    Cambios de v223 respecto a v222:
    - La interfaz ya no es un único .html: el JavaScript y el CSS viven en archivos propios (js/**, css/vigia.css) para poder retirar
@@ -90,12 +101,59 @@
      consulta, peticiones a otros orígenes, ni respuestas con Cache-Control: no-store.
    - Cada ámbito (scope) usa su propia caché; limpiar una no toca las de otras apps del
      mismo origen. */
-const CACHE_VERSION = 'vigia-shell-v224';
+const CACHE_VERSION = 'vigia-shell-v225';
 const CACHE_PREFIX  = 'vigia-shell-';
 
 const SCOPE_URL  = new URL(self.registration.scope);      // p. ej. https://host/vigia-pwa/
 const SCOPE_PATH = SCOPE_URL.pathname;                    // p. ej. /vigia-pwa/
-const CACHE_NAME = CACHE_VERSION + '@' + SCOPE_PATH;      // caché aislada por ámbito
+
+/* BEGIN INTEGRITY (generado por tools/build.mjs --write; no editar a mano). '' es el documento (index.html). */
+const BUILD_ID = '896931880055';
+const INTEGRITY = {
+  '': 'sha384-SOSoZNdoFf+rZ3s71kAPpHiPSLUh+FHupg+2A3y3fHN7kFlNmbYsRO/K2UCizIW8',
+  'css/vigia.css': 'sha384-FHdCBSjo0HdbaBucXMfoYrtVGYxIhfaAHR0S+HyEo/BJPBiZTSL4sUSifwt3VYtx',
+  'fonts/AtkinsonHyperlegibleNext-Bold.woff2': 'sha384-4YtkyjfcbUUO+dCpRDsbCnMpuLCUt9Hdahp2Z4VdSCCejWKCtuN2Ye7Yrh61y4uj',
+  'fonts/AtkinsonHyperlegibleNext-Medium.woff2': 'sha384-7g6VM/qWDSN/I5daEcVS+NCXXZjViNrWgcOdym0+dFd2eFfRz33Zw1Y6WeBXuXia',
+  'fonts/AtkinsonHyperlegibleNext-Regular.woff2': 'sha384-0J8+eAfhx4Z/cBoKjOO8SNmABU9Vk25s4WPqv9etTJq6YVmPo4k+SJpEyfkhtsoM',
+  'fonts/AtkinsonHyperlegibleNext-SemiBold.woff2': 'sha384-iOqv3rZGTTe4kP6yl5hi6Hxz+m7zkl2c4TEZzjjaauzbgWs/ob+HrW2d8Njvtle3',
+  'icons/favicon-16.png': 'sha384-CrdRa/DV4p0gYMrzg+VRyy3jMQyv007boDQk5dE9GxDeDWJO7+CPHRDUMMeCvLKT',
+  'icons/favicon-32.png': 'sha384-P0GsyKzk+NxZ3H7dOT9f/nP4pA78SI+MOqtoK7Tgmc95b8ZBEe+T8tM4fI0+7av3',
+  'icons/favicon.ico': 'sha384-C0UkvWVwY/j5TTn22A0uhC9szYzOFdnDcjtVcKlF5S+ZRDhTbKIpTp3nk+MxlSV4',
+  'icons/favicon.svg': 'sha384-18BTvXYCdVtkGXRpj0U0LysAguAs8sl7xKXeesk8g/lj9Lflq3BTVt5RN6QlrIZm',
+  'icons/icon-192.png': 'sha384-hvDTE+3MCMlNK7W5H7cQEMCKkrwoGCKzEg/2oiR5XfSRzLfVPHUWC4l6E2fiYlpk',
+  'icons/icon-512.png': 'sha384-5/Z8U95BSFH7AeZcxf5l6XSkq0DAIwnI9HFTdNDcrc1L+FeIMJ3vJ9nvvOdb9n8N',
+  'js/analyzers/app.js': 'sha384-/FFjDcCPt/v9drN35WKO5Nd85HBehsM2njeu5lCT+3HZhNsFiyMH33e4hX98XSup',
+  'js/analyzers/email.js': 'sha384-I22vhGJyhMZ99ePemTZA7PWG9w5HeMnO/SaxgmtSGNujSr40Dy0ytdCgAa3lSXZG',
+  'js/analyzers/files.js': 'sha384-K3KXOxPuGKzLmpr7zB4or7xJnyDr4L61n5q0ir+YJ2BtSmpHSnAm9elaMTIGVSkl',
+  'js/analyzers/sms.js': 'sha384-nGW54QnAFP+letVTzLg7b7FrT4noAdHU/20IvgdQ5nX3F9L+zoyALxW6wTbooa+F',
+  'js/analyzers/url.js': 'sha384-WQj4AdxisVre8UGkYW/PHxhBYhsQVgUcyCtpONhX+KcRmncYepPAV9EtDfSktxC0',
+  'js/boot/antiframe.js': 'sha384-sLtOhmBoETlUoH2xaJV9it92QmjwxifXbrWbYH6FUkdZGMJtQz0Itd9Aez6YJ9Bt',
+  'js/core/platform.js': 'sha384-GvCJypSFcqwGdS7HmlFT2auRzYh7ookHj2axD7/wJtMcQDY8XZtmDr9t0y4Tw2pj',
+  'js/core/utils-scoring.js': 'sha384-1G0S669zSCdiHyd/3dcREt2G1QvLqYLIadJrHJSEJ3X08GWfcK1ylAX4gCxwEcOv',
+  'js/modules/export.js': 'sha384-1gGM3UlOhPZED+xWNkKUA12jQB2M6+6EDijVwpaqRUcU+4yamB88cKni/Rt2tXig',
+  'js/privacy/privacy-center.js': 'sha384-DHYHQM4y15IDPfTrpl7CS82X5Ca5NMrKHVsE8Gx2/Zg7Rdk/xOkAGK82l0nU3DUS',
+  'js/ui/contact.js': 'sha384-25G9Hzf4/X74ywRkFk+fYyQFQERwZtRRIKllqAPkpNQRWrXuweJiDwqoJpM/R/UE',
+  'js/ui/guide.js': 'sha384-v+iW4JU5IyPlglKudyrUwG43wbHiwPp/3SQ0GPCH7Dju04ovSjiDy0h+E2AUAEZw',
+  'js/ui/incident-response.js': 'sha384-A0D3fjiDb343Bpof16dGadT7nIF6GF93tLA6fucUTqr7x/K4U9VfKMkuUumY8q33',
+  'js/ui/install-guide.js': 'sha384-4rt2s69Og584HVDZ7WvrcbBoyF7V9PJc1N/j3d/AJXhSIP2w+GRgjuqrofwm+SDO',
+  'js/ui/keyboard.js': 'sha384-LNKUdgvin3buV9TjMSX5TbZNmw2d27qefqLIDYr6FGe9eMPZrRe/pF4Wa1MHNHmh',
+  'js/ui/navigation.js': 'sha384-wngvniNqKLrO8ySO5HfGlSXihZCCkqO+Ygjmn+Dnih8RqcxpQPr3aJ36g6sHUc78',
+  'js/ui/pwa.js': 'sha384-02CX9Rbcm5++MSmxQCtKPpBTra/N4wE5d3uCyOqqtcHRudwtMdxf4dzPUpryuyba',
+  'manifest.json': 'sha384-lSD8eVXrEyfNgXJ50/5wkGGOllHBX0SYbgyHm38oYfvMdTUattG6KdOhAvnLlkT/',
+  'vendor/jsQR.js': 'sha384-b5Ya4Bq3qCyz39m2ISh+4DxjAIljdeFwK/BsXLuj9gugaNwAcj/ia15fxNZL9Nlx',
+  'vendor/jspdf-4.2.1.umd.min.js': 'sha384-qovJwSBbRDPP5cEjCp8S0UP66wrvnjaa60XMOGzTNanrThcrGfXfnZkvgY8N1KT3',
+  'vendor/jszip.min.js': 'sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG',
+  'vendor/tesseract/core/tesseract-core-lstm.wasm.js': 'sha384-i4kfVk6PMpcB7U6bC+5IoM2cSmLfUcEwqXUuLykSAj/EfY/NP06FkML9RyVxFQbr',
+  'vendor/tesseract/core/tesseract-core-simd-lstm.wasm.js': 'sha384-6aCxvKh1YXSSk2w7/FAPQHeRkqV3I+u21GJYMHlrG1ekFFlzjQ9Td1Ll3oldPNJY',
+  'vendor/tesseract/lang/eng.traineddata.gz': 'sha384-JI+fraGAoc5GBGIliuqzHRnP1nJyrukg5ggNSBv/TO+YOVj+6Te6XXQOx7ia10xq',
+  'vendor/tesseract/lang/spa.traineddata.gz': 'sha384-Nl4jdTJ+7q91SQ8A0WIp4FNRfAIM+qWog1iRVJLOqw/E60ZqpbG/wrAmg7Ye4pix',
+  'vendor/tesseract/tesseract.min.js': 'sha384-Ptw8HCYAWF6vIop6WuGxfSCiDCIzUWqjrHYfx8Vd0S4CMBaicAdBh2y+Ufle664A',
+  'vendor/tesseract/worker.min.js': 'sha384-xdCpv32ErNWyDcciiKSBH2rFJAp+zt/8QswVwUy5QojJF2Yi9RTezladFFUGY+NB',
+};
+/* END INTEGRITY */
+
+// Caché aislada por ámbito y por contenido: dos compilaciones distintas nunca comparten caché, ni aunque se olvide subir la versión.
+const CACHE_NAME = CACHE_VERSION + '.' + BUILD_ID + '@' + SCOPE_PATH;
 const SHARE_PATH = SCOPE_PATH + 'share-target';           // debe coincidir con share_target.action del manifest
 
 /* ---- Allowlist de recursos cacheables (rutas relativas al ámbito) ---- */
@@ -158,7 +216,7 @@ const sharePending   = new Map();                 // id -> { title, text, url, t
 const LEGACY_SHARE_PARAMS = ['share_text', 'share_url', 'share_title', 'text', 'url', 'title'];
 const SHARE_RECEIPT_PARAMS = ['vigia_share', 'vigia_share_error'];
 
-const NAV_TIMEOUT_MS = 6000;                      // con copia local disponible, no esperar más a la red
+const BUSY_QUERY_MS = 1500;                       // espera máxima a que otra ventana diga si está analizando
 
 /* ======================================================================= */
 
@@ -194,8 +252,7 @@ function isCacheable(res, kind){
   return false;
 }
 
-/* Escritura en caché que nunca lanza: un error de cuota o de escritura no debe romper la respuesta al usuario.
-   Recibe ya una respuesta CLONADA (la clonación se hace de forma síncrona, antes de que nadie lea el cuerpo). */
+/* Escritura en caché que nunca lanza: un error de cuota o de escritura no debe romper la respuesta al usuario. */
 async function putSafe(key, response){
   try{
     const cache = await caches.open(CACHE_NAME);
@@ -204,38 +261,63 @@ async function putSafe(key, response){
   }catch(_){ return false; }
 }
 
-/* Si el servidor respondió tras una redirección, una respuesta «redirected» no puede servirse luego a una navegación:
-   se copia a una respuesta limpia antes de guardarla. */
-async function cleanResponse(res){
-  if(!res.redirected) return res;
-  const body = await res.blob();
-  return new Response(body, { status: res.status, statusText: res.statusText, headers: res.headers });
+async function sha384(buffer){
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-384', buffer));
+  return 'sha384-' + btoa(String.fromCharCode(...digest));
+}
+
+/* Descarga un archivo de ESTA compilación. Devuelve { response } solo si el estado, el tipo y el hash coinciden; en otro caso
+   { error: 'network' | 'http' | 'mismatch' }. La respuesta se reconstruye (una «redirected» no sirve para una navegación). */
+async function fetchVerified(rel, kind){
+  let res, body;
+  try{
+    res = await fetch(new Request(new URL(rel, SCOPE_URL).href, { cache: 'reload' })); // salta la caché HTTP
+    if(res.status !== 200) return { error: 'http', status: res.status };
+    if(!isCacheable(res, kind)) return { error: 'mismatch', status: res.status };
+    body = await res.arrayBuffer();
+  }catch(_){ return { error: 'network' }; }
+  if(!INTEGRITY[rel] || (await sha384(body)) !== INTEGRITY[rel]) return { error: 'mismatch', status: res.status };
+  return { response: new Response(body, { status: 200, headers: res.headers }) };
+}
+
+function messagePage(title, text){
+  const html = '<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
+    '<title>Vigía</title></head><body style="font-family:system-ui,sans-serif;max-width:34em;margin:12vh auto;padding:0 1.2em;line-height:1.5">' +
+    '<h1 style="font-size:1.3em">' + title + '</h1><p>' + text + '</p></body></html>';
+  return new Response(html, { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
 }
 
 function offlineResponse(){
-  const html = '<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
-    '<title>Vigía · sin conexión</title></head><body style="font-family:system-ui,sans-serif;max-width:34em;margin:12vh auto;padding:0 1.2em;line-height:1.5">' +
-    '<h1 style="font-size:1.3em">Vigía no está disponible sin conexión todavía</h1>' +
-    '<p>Para poder abrirla sin conexión, Vigía necesita haberse cargado completa al menos una vez con internet. Conéctate y vuelve a abrirla.</p>' +
-    '</body></html>';
-  return new Response(html, { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
+  return messagePage('Vigía no está disponible sin conexión todavía',
+    'Para poder abrirla sin conexión, Vigía necesita haberse cargado completa al menos una vez con internet. Conéctate y vuelve a abrirla.');
+}
+function incoherentResponse(){
+  return messagePage('Vigía se está actualizando',
+    'Los archivos publicados no corresponden todavía a una misma versión, así que no se cargan para no mezclarlas. Cierra todas las ventanas de Vigía y vuelve a abrirla en unos minutos.');
 }
 
 /* ---------------------------- Ciclo de vida ---------------------------- */
 
 async function precache(){
-  const cache = await caches.open(CACHE_NAME);
-  const fetchOne = async (item) => {
-    const url = new URL(item.rel, SCOPE_URL);
-    const res = await fetch(new Request(url.href, { cache: 'reload' })); // salta la caché HTTP: copia fresca
-    if(!isCacheable(res, item.kind)) throw new Error('respuesta no cacheable: ' + url.pathname + ' (' + res.status + ')');
-    await cache.put(cleanKey(url), await cleanResponse(res));
-  };
-  // Lo imprescindible (el documento de la app) debe quedar guardado o la instalación falla y se reintentará.
-  await Promise.all(PRECACHE_REQUIRED.map(fetchOne));
-  // Lo imprescindible incluye, desde v223, el CSS y todos los js/ de la aplicación (ver PRECACHE_REQUIRED).
-  // Lo opcional (manifest, iconos) no bloquea la instalación si alguno falta.
-  await Promise.allSettled(PRECACHE_OPTIONAL.map(fetchOne));
+  const existed = await caches.has(CACHE_NAME);
+  const fetchOne = async (item) => ({ item, ...(await fetchVerified(item.rel, item.kind)) });
+  // Se descarga y verifica TODO antes de escribir nada: la caché candidata nunca queda a medias.
+  const required = await Promise.all(PRECACHE_REQUIRED.map(fetchOne));
+  const failed = required.filter(r => !r.response);
+  if(failed.length) throw new Error('precache incompleto: ' + failed.map(r => (r.item.rel || 'index.html') + ' (' + r.error + ')').join(', '));
+  // Lo opcional (manifest, iconos, fuentes, vendor) puede faltar, pero un archivo de OTRA compilación también aborta.
+  const optional = await Promise.all(PRECACHE_OPTIONAL.map(fetchOne));
+  const foreign = optional.filter(r => r.error === 'mismatch');
+  if(foreign.length) throw new Error('precache incoherente: ' + foreign.map(r => r.item.rel).join(', '));
+  try{
+    const cache = await caches.open(CACHE_NAME);
+    for(const r of required.concat(optional)){
+      if(r.response) await cache.put(cleanKey(new URL(r.item.rel, SCOPE_URL)), r.response);
+    }
+  }catch(err){
+    if(!existed) await caches.delete(CACHE_NAME);
+    throw err;
+  }
 }
 
 self.addEventListener('install', e => {
@@ -353,6 +435,21 @@ function handleShare(e){
   })());
 }
 
+/* ¿Alguna OTRA ventana de este ámbito está analizando? Una ventana que no responde (versión anterior o suspendida) no bloquea. */
+async function otherWindowBusy(requesterId){
+  const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+  const answers = await Promise.all(windows
+    .filter(c => c.id !== requesterId && inScope(new URL(c.url)))
+    .map(c => new Promise(resolve => {
+      const ch = new MessageChannel();
+      const done = v => { clearTimeout(timer); ch.port1.close(); resolve(v); };
+      const timer = setTimeout(() => done(false), BUSY_QUERY_MS);
+      ch.port1.onmessage = ev => done(!!(ev.data && ev.data.busy));
+      c.postMessage({ type: 'vigia-busy-query' }, [ch.port2]);
+    })));
+  return answers.some(Boolean);
+}
+
 /* Canal de mensajes con la página (MessageChannel): reclamar contenido compartido (un solo uso) y consultar estado. */
 self.addEventListener('message', e => {
   const msg = e.data, port = e.ports && e.ports[0];
@@ -364,7 +461,11 @@ self.addEventListener('message', e => {
   if(msg.type === 'vigia-skip-waiting'){
     let ok = false;
     try{ ok = !!(src && src.type === 'window' && inScope(new URL(src.url))); }catch(_){ ok = false; }
-    if(ok) e.waitUntil(self.skipWaiting());
+    if(ok) e.waitUntil((async () => {
+      if(await otherWindowBusy(src.id)){ if(port) port.postMessage({ ok: false, reason: 'busy_other_window' }); return; }
+      if(port) port.postMessage({ ok: true });
+      await self.skipWaiting();
+    })());
     return;
   }
   if(!port) return;
@@ -427,43 +528,32 @@ async function handleShareNavigation(e, url){
 }
 
 async function handleNavigation(e, url){
-  const req = e.request;
-  const cached = await matchShell(url);
-  let res = null;
-  try{
-    if(cached){
-      // Con copia local, no se espera indefinidamente a una red lenta o inestable.
-      const ctrl = new AbortController();
-      const t = setTimeout(() => ctrl.abort(), NAV_TIMEOUT_MS);
-      try{ res = await fetch(req, { signal: ctrl.signal }); } finally { clearTimeout(t); }
-    }else{
-      res = await fetch(req);
-    }
-  }catch(_){ res = null; }
-
-  if(res && !(cached && res.status >= 500)){
-    // Solo documentos de la allowlist, sin parámetros de consulta, y respuestas válidas.
-    if(url.search === '' && isDocumentPath(url) && isCacheable(res, 'document')){
-      e.waitUntil(putSafe(cleanKey(url), res.clone())); // clon síncrono, escritura bajo waitUntil
-    }
-    return res;
+  if(!isDocumentPath(url)){
+    try{ return await fetch(e.request); }catch(_){ return offlineResponse(); }   // otras rutas del ámbito: red, sin guardar
   }
-  return cached || offlineResponse();
+  const cached = await matchShell(url);
+  if(cached) return cached;                       // la red no sustituye al documento de la versión activa
+  const got = await fetchVerified('', 'document');
+  if(got.response){ e.waitUntil(putSafe(cleanKey(SCOPE_URL), got.response.clone())); return got.response; }
+  return got.error === 'mismatch' ? incoherentResponse() : offlineResponse();
 }
 
-/* v216/v223: los recursos estáticos (vendor/, fuentes, iconos, manifest, js/ y css/ de la aplicación) se sirven de la copia precacheada de ESTA versión y NO se
-   actualizan en segundo plano: cambian solo al cambiar CACHE_VERSION, para no mezclar componentes de dos versiones. Si no están en
-   la caché (no se pudieron precachear) se piden a la red y se guardan. */
+/* Los recursos de la compilación (vendor/, fuentes, iconos, manifest, js/ y css/) se sirven de la copia verificada de ESTA versión. Si falta
+   (no se pudo precachear o el navegador la desalojó) se pide a la red y solo se entrega si su hash es el de esta compilación. Lo que no
+   figura en INTEGRITY no es parte de ella: va a la red y no se guarda. */
 async function handleAsset(e, url, kind){
+  const rel = relPath(url);
+  if(!Object.prototype.hasOwnProperty.call(INTEGRITY, rel)){
+    try{ return await fetch(e.request); }catch(_){ return Response.error(); }
+  }
   const key = cleanKey(url);
   const cache = await caches.open(CACHE_NAME);
   const cached = await cache.match(key);
   if(cached) return cached;
-  try{
-    const res = await fetch(e.request);
-    if(isCacheable(res, kind)) e.waitUntil(putSafe(key, res.clone()));
-    return res;
-  }catch(_){ return Response.error(); }
+  const got = await fetchVerified(rel, kind);
+  if(!got.response) return Response.error();
+  e.waitUntil(putSafe(key, got.response.clone()));
+  return got.response;
 }
 
 self.addEventListener('fetch', e => {
