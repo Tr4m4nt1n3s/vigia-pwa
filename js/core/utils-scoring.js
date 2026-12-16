@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('core/utils-scoring@v223');
+(self.__vigiaParts = self.__vigiaParts || []).push('core/utils-scoring@v224');
 /* =========================================================================
    VIGÍA — utilidades compartidas
    ========================================================================= */
@@ -713,7 +713,13 @@ function brandSmsActions(brand){
     {icon:'❌', text:'No compartas códigos de verificación ni datos bancarios.'},
   ];
 }
+const HIDDEN_LINK_ACTIONS = () => [
+  {icon:'🔴', text:'No abras el enlace hasta saber a dónde lleva.'},
+  {icon:'👉', text:'Entra en el servicio desde su app oficial o escribiendo tú la dirección.'}
+];
 const FINDING_ACTION_OVERRIDES = {
+  'link.hidden_destination_lure': HIDDEN_LINK_ACTIONS,
+  'url.known_shortener': HIDDEN_LINK_ACTIONS,
   'url.brand_in_foreign_domain':  f => brandUrlActions(brandName(f.evidence.brand)),
   'url.typosquat_brand':          f => brandUrlActions(brandName(f.evidence.brand)),
   'url.confusable_skeleton_brand':f => brandUrlActions(brandName(f.evidence.brand)),
@@ -970,7 +976,15 @@ function renderVerdict(scoreIn, extraDesc, moduleType, findings){
   let actionText = copy.action;
   let scoreLabelText = label + ' · ' + copy.range;
   let labelColor = color;
-  if(indet){
+  // Destino oculto: nunca un veredicto tranquilizador, aunque la puntuación sea baja.
+  const hiddenDest = score < 35 && Array.isArray(findings) && findings.some(f=>f && f.id==='url.destination_unknown');
+  if(hiddenDest){
+    simple = { icon:'icon-alert-circle', text:'No es concluyente: destino oculto', color:'var(--warn)', fill:'var(--warn-fill)' };
+    headlineText = simple.text;
+    sentence = 'No sabemos a dónde lleva el enlace, así que no podemos darlo por bueno.';
+    actionText = 'No lo abras sin comprobar el destino. Usa la web o la app oficial que ya conoces.';
+    scoreLabelText = 'No concluyente · cobertura parcial'; labelColor = 'var(--warn)';
+  } else if(indet){
     const noData = !findings.length;
     simple = { icon:'icon-alert-circle', text:'No es concluyente', color:'var(--text-dim)', fill:'var(--line)' };
     headlineText = simple.text;

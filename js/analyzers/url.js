@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/url@v223');
+(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/url@v224');
 /* =========================================================================
    MÓDULO 1 — Análisis de URLs, dominios e IPs
    ========================================================================= */
@@ -16,9 +16,64 @@ document.querySelectorAll('#panel-url .tabbtn-inline button').forEach(btn=>{
   });
 });
 
-const URL_SHORTENERS = ['bit.ly','tinyurl.com','t.co','goo.gl','ow.ly','is.gd','buff.ly',
-  'rebrand.ly','cutt.ly','shorturl.at','rb.gy','tiny.cc','bl.ink','lnkd.in','s.id','v.gd',
-  'qr.ae','soo.gd','shrtco.de','clck.ru','t.ly','shorte.st','adf.ly','1url.com','po.st'];
+const SHORTENER_REGISTRY_VERSION = '2026.12';
+const SHORTENER_REGISTRY = {
+  generic: ['bit.ly','j.mp','tinyurl.com','goo.gl','ow.ly','is.gd','v.gd','buff.ly','rebrand.ly','cutt.ly','shorturl.at',
+    'shorturl.asia','rb.gy','tiny.cc','bl.ink','s.id','soo.gd','shrtco.de','clck.ru','t.ly','shorte.st','adf.ly','1url.com',
+    'po.st','snip.ly','spoo.me','n9.cl','acortar.link','dub.sh','kutt.it','urlz.fr','qrco.de'],
+  platform: ['t.co','lnkd.in','qr.ae','youtu.be','amzn.to','amzn.eu','fb.me','g.co','forms.gle','spoti.fi','aka.ms','redd.it','maps.app.goo.gl'],
+  corporate: ['safelinks.protection.outlook.com','urldefense.com','urldefense.proofpoint.com','linkprotect.cudasvc.com']
+};
+const URL_SHORTENERS = [...SHORTENER_REGISTRY.generic, ...SHORTENER_REGISTRY.platform];
+// Coincidencia exacta o «www.»; solo los redireccionadores corporativos admiten subdominios. Nunca subcadenas.
+function shortenerKind(host){
+  const h = String(host||'').toLowerCase().replace(/\.+$/,'').replace(/^www\./,'');
+  if(SHORTENER_REGISTRY.corporate.some(d=>h===d || h.endsWith('.'+d))) return 'corporate';
+  return ['platform','generic'].find(k=>SHORTENER_REGISTRY[k].includes(h)) || null;
+}
+// Indicio débil (no puntúa): dominio muy corto en TLD típico de acortadores + un único código mezclado en la ruta.
+function looksLikeUnknownShortener(u){
+  const m = u.hostname.toLowerCase().replace(/^www\./,'').match(/^([a-z0-9]{1,4})\.(ly|me|gd|gl|to|cc|co|im|sh|link)$/);
+  const p = u.pathname.match(/^\/([A-Za-z0-9_-]{4,10})\/?$/);
+  return !!(m && p && !u.search && /\d|[a-z][A-Z]/.test(p[1]));
+}
+function brandMentionsInPath(u){
+  let t = u.pathname + u.search; try{ t = decodeURIComponent(t); }catch(e){}
+  const tokens = t.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+  const own = u.hostname.toLowerCase();
+  return BRANDS.filter(b => !own.includes(b) && tokens.some(k => k===b || (b.length>=5 && k.includes(b)) || (b.length>=3 && k.replace(/\d+$/,'')===b)));
+}
+function linkOpacityFindings(u){
+  const out = [], host = u.hostname, kind = shortenerKind(host);
+  // Un redireccionador corporativo con el destino visible en sus parámetros no lo oculta (lo analiza «URL anidada»).
+  const visible = kind==='corporate' && /[?&](url|u)=/i.test(u.search);
+  const hidden = (kind==='generic' || kind==='platform' || (kind==='corporate' && !visible)) && u.pathname.length>1;
+  if(hidden) out.push({ sev:'low', role:'limitation', dim:'threat', id:'url.destination_unknown', confidence:1, evidence:{state:'unavailable', kind, host},
+    title:'Destino final no comprobado', basic:'No sabemos a dónde lleva este enlace. No lo des por bueno.',
+    desc:'Enlace de tipo «'+({generic:'acortador genérico',platform:'enlace corto de plataforma',corporate:'redireccionador corporativo'})[kind]+'» (lista '+SHORTENER_REGISTRY_VERSION+'). Vigía no lo abre; puedes pedir el trazado externo con tu consentimiento.' });
+  else if(!kind && looksLikeUnknownShortener(u)) out.push({ sev:'low', role:'limitation', dim:'threat', id:'url.destination_unknown', confidence:0.4, evidence:{state:'indeterminate', kind:'unknown', host},
+    title:'Posible acortador no catalogado', basic:'Puede ser un enlace acortado: no sabemos a dónde lleva.', desc:'Indicio por forma (dominio muy corto y código en la ruta). No suma riesgo ni confirma que sea un acortador.' });
+  const brands = brandMentionsInPath(u);
+  if(brands.length) out.push({ sev: hidden?'med':'low', dim:'authenticity', id:'url.brand_mention_path', confidence: hidden?0.6:0.3, evidence:{brand:brands[0], host},
+    title:'La ruta menciona «'+brands[0]+'»', basic:'El enlace nombra una marca, pero eso no demuestra que sea suyo.', desc:'Mención en ruta o parámetros'+(hidden?' de un enlace que oculta su destino':'')+'. No es una suplantación confirmada.' });
+  return out;
+}
+// Motor común para SMS y correo: propaga los hallazgos de opacidad y los correlaciona con el texto.
+function correlateLinkContext(analyzed, text){
+  const all = analyzed.filter(r=>r && !r.error).flatMap(r=>r.findings);
+  const out = [], seen = new Set();
+  all.forEach(f=>{ if((f.id==='url.destination_unknown'||f.id==='url.brand_mention_path') && !seen.has(f.id)){ seen.add(f.id); out.push(f); } });
+  const hidden = out.find(f=>f.id==='url.destination_unknown' && f.evidence.kind!=='unknown');
+  if(!hidden) return out;
+  const t = String(text||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  const cues = [['urgencia',/urgente|inmediat|hoy mismo|24 ?h|caduc|bloquead|suspendid/],['pago',/\bpag[oa]|abon[ea]|importe|tasa|aduana|\d ?(€|eur)/],
+    ['credenciales',/contrasena|\bclave\b|\bpin\b|verifi(que|ca)|inicie? sesion|sus datos/]].filter(c=>c[1].test(t)).map(c=>c[0]);
+  const brand = out.some(f=>f.id==='url.brand_mention_path') || BRANDS.some(b=>new RegExp('\\b'+b+'\\b').test(t));
+  if(cues.length && (brand || cues.length>1)) out.push({ sev:'high', dim:'threat', id:'link.hidden_destination_lure', confidence:0.7, evidence:{cues, brand},
+    title:'Enlace con destino oculto en un mensaje de presión', basic:'Mete prisa o pide dinero o claves y esconde a dónde lleva. No lo abras.',
+    desc:'Combinación: destino oculto'+(brand?', marca mencionada':'')+', '+cues.join(', ')+'. El remitente no está autenticado. Es un patrón de phishing, no una confirmación.' });
+  return out;
+}
 
 const SUSPICIOUS_TLDS = ['tk','ml','ga','cf','gq','xyz','top','work','click','link','zip',
   'mov','support','fit','loan','win','review','country','kim','science','party','gdn',
@@ -214,10 +269,8 @@ function hostWithoutPublicSuffix(host, dp){
   return String(host).split('.').slice(0,-1).join('.') || String(host);
 }
 function isKnownShortenerHost(host){
-  const h = String(host||'').toLowerCase();
-  if(URL_SHORTENERS.includes(h)) return true;
-  const dp = getRegistrableDomainParts(h);
-  return !dp.isPublicSuffix && dp.suffixKind !== 'ip' && URL_SHORTENERS.includes(dp.registrable);
+  const k = shortenerKind(host);
+  return k==='generic' || k==='platform';
 }
 
 /* Fase 3 del punto 15 (correlación por dominio/marca, v121) — documento de diseño del experto.
@@ -2844,7 +2897,7 @@ function analyzeSingleUrl(raw, depth=0){
   if(u.protocol === 'http:'){
     findings.push({sev:'med', id:'url.insecure_http', confidence:1, evidence:{protocol:u.protocol}, title:'Conexión sin cifrar (HTTP)', basic:'La conexión no está cifrada (no usa HTTPS). Por sí sola no es una prueba de que el sitio sea falso, pero significa que los datos viajarían sin proteger.', eli5:'Es como enviar una postal en vez de una carta cerrada: cualquiera que esté en el camino podría leer lo que escribes, incluidas contraseñas.', desc:'El sitio no usa HTTPS, por lo que los datos viajarían sin cifrar. Legítimo en muy pocos casos hoy en día.'});
   } else if(u.protocol === 'https:'){
-    findings.push({sev:'ok', id:'url.https_ok', confidence:1, evidence:{protocol:u.protocol, scheme_only:true, tls_certificate_verified:false}, title:'El enlace usa el esquema https://', desc:'El enlace empieza por https://, así que el navegador intentaría cifrar la conexión. Vigía NO se conecta al sitio, por lo que no ha verificado su certificado TLS (que sea válido, que no esté caducado, que corresponda a este dominio ni quién lo emitió): solo ha leído el esquema escrito en el enlace. Un sitio de phishing también puede usar HTTPS con un certificado perfectamente válido, así que esto no dice nada sobre si el sitio es de confianza.'});
+    findings.push({sev:'ok', id:'url.https_ok', confidence:1, evidence:{protocol:u.protocol, scheme_only:true, tls_certificate_verified:false}, title:'El enlace usa el esquema https:// · dato informativo, no acredita seguridad', desc:'El enlace empieza por https://, así que el navegador intentaría cifrar la conexión. Vigía NO se conecta al sitio, por lo que no ha verificado su certificado TLS (que sea válido, que no esté caducado, que corresponda a este dominio ni quién lo emitió): solo ha leído el esquema escrito en el enlace. Un sitio de phishing también puede usar HTTPS con un certificado perfectamente válido, así que esto no dice nada sobre si el sitio es de confianza.'});
   }
 
   // 2. Host como dirección IP literal
@@ -2929,6 +2982,8 @@ function analyzeSingleUrl(raw, depth=0){
   // pero que a simple vista son indistinguibles de una letra normal.
   analyzeEffectiveUrl(u, findings, { contextSignals: mixSignals });
 
+  findings.push(...linkOpacityFindings(u));
+
   // 6. Acortador de enlaces
   if(isKnownShortenerHost(host)){
     findings.push({sev:'med', id:'url.known_shortener', confidence:1, evidence:{host}, title:'Servicio acortador de enlaces', basic:'El enlace está acortado y oculta el destino real. Esto no significa que sea malicioso, pero impide comprobar fácilmente adónde te llevará hasta que lo abras.', eli5:'Es como recibir un paquete envuelto sin ninguna etiqueta: no sabes qué hay dentro hasta que lo abres. El enlace acortado esconde a dónde te lleva realmente hasta que haces clic.', desc:'No es posible saber el destino final sin visitarlo. Amplíalo primero con una herramienta de vista previa (ver enlaces de verificación manual) antes de hacer clic.'});
@@ -2938,7 +2993,7 @@ function analyzeSingleUrl(raw, depth=0){
   if(SUSPICIOUS_TLDS.includes(tld)){
     findings.push({sev:'med', id:'url.risky_tld', confidence:0.8, evidence:{tld}, title:`Dominio de nivel superior de riesgo elevado (.${tld})`, basic:`Usa una terminación de dirección web (.${tld}) muy asociada a campañas de phishing.`, eli5:'Algunas terminaciones de dirección web son casi gratis y muy fáciles de conseguir sin dar ningún dato real, así que son las favoritas de quien monta una web falsa y la abandona a los pocos días.', desc:'Este TLD es gratuito o muy barato de registrar y se usa desproporcionadamente en campañas de phishing. No es una prueba definitiva, pero suma sospecha.'});
   } else {
-    findings.push({sev:'ok', id:'url.common_tld', confidence:1, evidence:{tld}, title:`Extensión de dominio habitual (.${tld})`, desc:'Este TLD no está en nuestra lista de extensiones desproporcionadamente asociadas a phishing masivo.'});
+    findings.push({sev:'ok', id:'url.common_tld', confidence:1, evidence:{tld}, title:`Extensión de dominio habitual (.${tld}) · dato informativo, no acredita seguridad`, desc:'Este TLD no está en nuestra lista de extensiones desproporcionadamente asociadas a phishing masivo.'});
   }
 
   // 8. Subdominios excesivos
@@ -3100,7 +3155,7 @@ function analyzeSingleUrl(raw, depth=0){
   const digitRatio = (hostNoTld.match(/\d/g)||[]).length / Math.max(hostNoTld.length,1);
   const fingerprintInput = [tld, subCount, hyphens, Math.round(domainEntropy*10), brandMismatchFound?1:0, Math.round(digitRatio*10), Math.min(host.length,60)].join('|');
   const structuralFingerprint = fnv1aHash(fingerprintInput);
-  findings.push({sev:'ok', id:'url.structural_fingerprint', confidence:1, evidence:{fingerprint:structuralFingerprint}, title:`Huella estructural: ${structuralFingerprint}`, desc:'Combina TLD, nº de subdominios, guiones, entropía, coincidencia de marca y longitud en un identificador compacto. No es un hash de seguridad, sino una forma de detectar si el mismo patrón de dominio sospechoso reaparece en distintos análisis de tu Historial, típico de kits de phishing reutilizados en muchos dominios distintos.'});
+  findings.push({sev:'ok', id:'url.structural_fingerprint', confidence:1, evidence:{fingerprint:structuralFingerprint}, title:`Huella estructural: ${structuralFingerprint} · dato informativo, no acredita seguridad`, desc:'Combina TLD, nº de subdominios, guiones, entropía, coincidencia de marca y longitud en un identificador compacto. No es un hash de seguridad, sino una forma de detectar si el mismo patrón de dominio sospechoso reaparece en distintos análisis de tu Historial, típico de kits de phishing reutilizados en muchos dominios distintos.'});
 
   return { raw, url:u, host, findings, nested, sensitiveCount:sens.items.length, error:false };
 }

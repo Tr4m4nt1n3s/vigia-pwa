@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/sms@v223');
+(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/sms@v224');
 /* =========================================================================
    MÓDULO 4 — Análisis de SMS (smishing) y números de teléfono
    ========================================================================= */
@@ -374,6 +374,11 @@ function analyzeSmsText(sender, text){
   }
 
   const urls = extractSmsLinks(text);
+  // Acortadores escritos sin protocolo («snip.ly/abc»): entran en el mismo análisis.
+  (text.match(/(?<![\w.@\/-])(?:[a-z0-9-]+\.)+[a-z]{2,}\/[^\s<>"']+/gi)||[]).forEach(m=>{
+    const c = m.replace(/[.,;:!?)]+$/,'');
+    if(isKnownShortenerHost(c.split('/')[0]) && !urls.some(u=>u.includes(c))) urls.push('https://'+c);
+  });
   let urlSection = '';
   // Hoisted fuera del if (antes locales a él) para que R1/detectSmsActionChains pueda
   // reutilizar el mismo análisis de URL ya hecho, sin volver a llamar a analyzeSingleUrl().
@@ -382,6 +387,7 @@ function analyzeSmsText(sender, text){
   if(urls.length){
     analyzedUrls = urls.map(u=>analyzeSingleUrl(u));
     anyUrlHigh = analyzedUrls.some(r=>!r.error && r.findings.some(f=>f.sev==='high'));
+    findings.push(...correlateLinkContext(analyzedUrls, text));
     findings.push({ dim:'threat',sev: anyUrlHigh?'high':'med', evidenceGroup:'sms_url_evidence', title:`${urls.length} enlace(s) detectado(s) en el mensaje`, basic: anyUrlHigh ? 'El mensaje incluye enlaces y al menos uno de ellos dio señales serias de riesgo (los tienes analizados por separado más abajo).' : 'El mensaje incluye enlaces; están analizados por separado más abajo.', eli5:'Casi todos los SMS fraudulentos llevan un enlace, muchas veces acortado para no dejar ver a dónde lleva de verdad. Se ha revisado con el mismo detector que usa Vigía para direcciones web.', desc:'Los SMS fraudulentos casi siempre incluyen un enlace, a menudo acortado. Se analiza abajo con el mismo motor del módulo de URLs, incluyendo la opción de ver a dónde redirige realmente.'});
     const linkWord = analyzedUrls.length>1 ? 'enlaces encontrados' : 'enlace encontrado';
     urlSection = `<div class="result-block"><details class="eli5-details"><summary class="eli5-summary">Ver análisis del ${linkWord} en el SMS</summary><p class="hint" style="margin:8px 0 10px;">El resultado de arriba ya tiene en cuenta ${analyzedUrls.length>1?'estos enlaces':'este enlace'}. Esto es el análisis completo por separado, con el mismo motor que el módulo de Enlaces.</p>${analyzedUrls.map(renderUrlResult).join('')}</details></div>`;

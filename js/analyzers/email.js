@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/email@v223');
+(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/email@v224');
 /* =========================================================================
    MÓDULO 2 — Análisis de correo electrónico
    ========================================================================= */
@@ -1893,6 +1893,7 @@ function analyzeEmailSource(source){
   if(urls.length){
     const analyzed = urls.slice(0,8).map(u=>analyzeSingleUrl(u));
     const anyHigh = analyzed.some(r=>!r.error && r.findings.some(f=>f.sev==='high'));
+    findings.push(...correlateLinkContext(analyzed, String(source).slice(0,100000)));
     findings.push({sev: anyHigh?'high':'low', id:'email.links_found', confidence:1, evidence:{count:urls.length, occurrences:urlOccurrences.length, byContext:urlOccurrences.reduce((a,o)=>{a[o.context]=(a[o.context]||0)+1;return a;},{}), anyHigh}, title: urlEntries.every(e=>e.contexts.every(c=>c==='body'||c==='html')) ? `${urls.length} enlace(s) detectado(s) en el cuerpo` : `${urls.length} enlace(s) detectado(s) (cuerpo, cabeceras o adjuntos)`, basic: anyHigh ? 'El correo incluye enlaces y al menos uno de ellos dio señales serias de riesgo (los tienes analizados por separado más abajo).' : 'El correo incluye enlaces; están analizados por separado más abajo.', eli5: anyHigh ? 'Se han revisado los enlaces que trae el correo con el mismo detector que usa Vigía para direcciones web, y al menos uno de ellos hizo saltar una alarma seria.' : 'Se han revisado los enlaces que trae el correo con el mismo detector que usa Vigía para direcciones web, uno por uno.', desc: anyHigh ? 'Al menos uno de los enlaces del correo activó una alerta alta en el análisis de URL (ver detalle abajo).' : 'Se listan y analizan por separado abajo con el mismo motor de URLs.'});
     // v181 (punto F del documento "Correcciones v181": "presentar el SMS/correo como
     // resultado principal y el enlace como elemento secundario, con una acción del tipo
