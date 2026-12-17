@@ -1,0 +1,27 @@
+{
+  "_nota": "Inventario de componentes de terceros de Vigía (única fuente para SBOM, verificación de hashes y descarga del OCR). Los hashes SHA-384 de las copias locales coinciden con los SRI del código (js/core/platform.js, js/analyzers/email.js) y con los archivos publicados en npm (verificado en v223 con `npm pack`).",
+  "components": [
+    { "name": "jspdf", "version": "4.2.1", "license": "MIT", "purl": "pkg:npm/jspdf@4.2.1", "role": "exportar PDF",
+      "local": "vendor/jspdf-4.2.1.umd.min.js", "npmFile": "dist/jspdf.umd.min.js", "sha384": "sha384-qovJwSBbRDPP5cEjCp8S0UP66wrvnjaa60XMOGzTNanrThcrGfXfnZkvgY8N1KT3" },
+    { "name": "jszip", "version": "3.10.1", "license": "MIT OR GPL-3.0-or-later", "purl": "pkg:npm/jszip@3.10.1", "role": "leer APK/IPA/ZIP/Office",
+      "local": "vendor/jszip.min.js", "npmFile": "dist/jszip.min.js", "sha384": "sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG" },
+    { "name": "jsqr", "version": "1.4.0", "license": "Apache-2.0", "purl": "pkg:npm/jsqr@1.4.0", "role": "lector de QR en imágenes",
+      "local": "vendor/jsQR.js", "npmFile": "dist/jsQR.js", "sha384": "sha384-b5Ya4Bq3qCyz39m2ISh+4DxjAIljdeFwK/BsXLuj9gugaNwAcj/ia15fxNZL9Nlx" },
+    { "name": "tesseract.js", "version": "5.0.4", "license": "Apache-2.0", "purl": "pkg:npm/tesseract.js@5.0.4", "role": "OCR (motor y worker)", "optional": true,
+      "files": [
+        { "local": "vendor/tesseract/tesseract.min.js", "npmFile": "dist/tesseract.min.js", "sha384": "sha384-Ptw8HCYAWF6vIop6WuGxfSCiDCIzUWqjrHYfx8Vd0S4CMBaicAdBh2y+Ufle664A" },
+        { "local": "vendor/tesseract/worker.min.js", "npmFile": "dist/worker.min.js", "sha384": "sha384-xdCpv32ErNWyDcciiKSBH2rFJAp+zt/8QswVwUy5QojJF2Yi9RTezladFFUGY+NB" } ] },
+    { "name": "tesseract.js-core", "version": "5.0.0", "license": "Apache-2.0", "purl": "pkg:npm/tesseract.js-core@5.0.0", "role": "OCR (núcleo WebAssembly, solo modo LSTM)", "optional": true,
+      "files": [
+        { "local": "vendor/tesseract/core/tesseract-core-simd-lstm.wasm.js", "npmFile": "tesseract-core-simd-lstm.wasm.js", "sha384": "sha384-6aCxvKh1YXSSk2w7/FAPQHeRkqV3I+u21GJYMHlrG1ekFFlzjQ9Td1Ll3oldPNJY" },
+        { "local": "vendor/tesseract/core/tesseract-core-lstm.wasm.js", "npmFile": "tesseract-core-lstm.wasm.js", "sha384": "sha384-i4kfVk6PMpcB7U6bC+5IoM2cSmLfUcEwqXUuLykSAj/EfY/NP06FkML9RyVxFQbr" } ] },
+    { "name": "@tesseract.js-data/eng", "version": "1.0.0", "license": "MIT", "purl": "pkg:npm/%40tesseract.js-data/eng@1.0.0", "role": "OCR (idioma inglés, 4.0.0_best_int)", "optional": true,
+      "files": [ { "local": "vendor/tesseract/lang/eng.traineddata.gz", "npmFile": "4.0.0_best_int/eng.traineddata.gz", "sha384": "sha384-JI+fraGAoc5GBGIliuqzHRnP1nJyrukg5ggNSBv/TO+YOVj+6Te6XXQOx7ia10xq" } ] },
+    { "name": "@tesseract.js-data/spa", "version": "1.0.0", "license": "MIT", "purl": "pkg:npm/%40tesseract.js-data/spa@1.0.0", "role": "OCR (idioma español, 4.0.0_best_int)", "optional": true,
+      "files": [ { "local": "vendor/tesseract/lang/spa.traineddata.gz", "npmFile": "4.0.0_best_int/spa.traineddata.gz", "sha384": "sha384-Nl4jdTJ+7q91SQ8A0WIp4FNRfAIM+qWog1iRVJLOqw/E60ZqpbG/wrAmg7Ye4pix" } ] }
+  ],
+  "embedded": [
+    { "name": "Public Suffix List (sección ICANN, comprimida)", "license": "MPL-2.0", "where": "js/analyzers/url.js", "note": "regenerar con tools/build_psl.js" },
+    { "name": "Atkinson Hyperlegible Next (fuentes woff2)", "license": "OFL-1.1", "where": "fonts/" }
+  ]
+}
