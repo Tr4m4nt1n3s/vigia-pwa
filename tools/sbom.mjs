@@ -5,10 +5,10 @@
 //   · si vendor/ existe, comprueba el SHA-384 de cada copia local (--require-vendor: también falla si FALTAN los obligatorios)
 //   · --npm: descarga cada paquete con `npm pack` y comprueba que el archivo publicado tiene el mismo hash (necesita red; para CI)
 //   · --write: escribe sbom.cdx.json (sin marcas de tiempo, reproducible)
-import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto'; import os from 'node:os'; import { spawnSync } from 'node:child_process';
+import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto'; import os from 'node:os'; import { spawnSync } from 'node:child_process'; import { fileURLToPath } from 'node:url';
 const args = process.argv.slice(2); const root = path.resolve(args.find(a => !a.startsWith('--')) || '.');
 const flag = f => args.includes(f);
-const inv = JSON.parse(fs.readFileSync(path.join(path.dirname(new URL(import.meta.url).pathname), 'vendor-inventory.json'), 'utf8'));
+const inv = JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'vendor-inventory.json'), 'utf8'));
 const sri = buf => 'sha384-' + crypto.createHash('sha384').update(buf).digest('base64');
 const problems = []; const bad = m => problems.push(m);
 const code = ['js/core/platform.js', 'js/analyzers/email.js'].map(f => fs.existsSync(path.join(root, f)) ? fs.readFileSync(path.join(root, f), 'utf8') : '').join('\n');
