@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/url@v225');
+(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/url@v226');
 /* =========================================================================
    MÓDULO 1 — Análisis de URLs, dominios e IPs
    ========================================================================= */
@@ -37,38 +37,93 @@ function looksLikeUnknownShortener(u){
   const p = u.pathname.match(/^\/([A-Za-z0-9_-]{4,10})\/?$/);
   return !!(m && p && !u.search && /\d|[a-z][A-Z]/.test(p[1]));
 }
+/* v226 (A03) — EXTRACTOR COMÚN de enlaces (URL, SMS, correo, QR). mode 'sms': admite dominios sueltos;
+   'contextual' (correo, adjuntos, QR): sin esquema exige ruta, «www.» o una palabra que invite a visitarlo. */
+const LINK_LIMITS = { chars:200000, links:200 };
+function extractLinks(text, opts){
+  const o = opts || {}, out = [], seen = new Set();
+  let t = String(text || '').slice(0, LINK_LIMITS.chars);
+  if(o.structured) t = t.replace(/\r?\n[ \t]/g, '').replace(/\\([:;,\/\\])/g, '$1');
+  if(o.semicolon) t = t.replace(/;/g, ' ');
+  const add = (raw, bare, index)=>{
+    const url = bare ? 'https://' + raw : raw;
+    const key = url.replace(/^https?:\/\/[^\/?#]+/i, m=>m.toLowerCase());
+    if(!seen.has(key)){ seen.add(key); out.push({ url, raw, bare, index }); }
+  };
+  const clean = s => s.replace(/[.,;:!?\]}…»”]+$/, '');
+  t = t.replace(/\bhttps?:\/\/[^\s"'<>()]+/gi, (m, index)=>{ const c = clean(m); if(/^https?:\/\/[^\/\s?#]+/i.test(c)) add(c, false, index); return ' '.repeat(m.length); });
+  const re = /(?<![\p{L}\p{N}_@.\-\/\\])((?:[\p{L}\p{N}](?:[\p{L}\p{N}-]{0,61}[\p{L}\p{N}])?\.){1,8}(?:xn--[a-z0-9-]{2,59}|\p{L}{2,24}))(?![\p{L}\p{N}_@-]|\.[\p{L}\p{N}])(:\d{1,5})?([\/?#][^\s"'<>()]{0,2048})?/giu;
+  let m;
+  while(out.length < LINK_LIMITS.links && (m = re.exec(t))){
+    const host = m[1].toLowerCase(), tld = host.slice(host.lastIndexOf('.')+1);
+    if(DOMAIN_STOPLIST.has(host) || !(COMMON_TLDS.has(tld) || tld.startsWith('xn--') || shortenerKind(host))) continue;
+    const tail = clean(m[3] || '');
+    const invited = /(entra en|visita|accede a|pulsa en|clic en|enlace:|web:|url:)\s*$/i.test(t.slice(Math.max(0, m.index-20), m.index));
+    if(o.mode !== 'sms' && !(tail.length > 1 || host.startsWith('www.') || invited)) continue;
+    add(host + (m[2]||'') + tail, true, m.index);
+  }
+  return out.sort((a,b)=>a.index-b.index).slice(0, LINK_LIMITS.links);
+}
+
+/* v226 (A04) — destino declarado dentro de un redireccionador corporativo. Solo se lee el texto: nunca se abre. */
+function redirectorTarget(u){
+  let c = null;
+  if(/(^|\.)urldefense(\.proofpoint)?\.com$/.test(u.hostname)){
+    const v3 = u.href.match(/\/v3\/__(.+?)__;/); if(v3) c = v3[1];
+    const q = u.searchParams.get('u');
+    if(!c && q && /^https?-3A/i.test(q)){ try{ c = decodeURIComponent(q.replace(/-/g,'%').replace(/_/g,'/')); }catch(e){ return null; } }
+  }
+  c = c || u.searchParams.get('url') || u.searchParams.get('u') || (/cudasvc\.com$/.test(u.hostname) ? u.searchParams.get('a') : null);
+  if(!c || !/^https?:\/\/[^\/\s?#]+/i.test(c)) return null;
+  try{ const t = new URL(c); return /^[^.\s]+(\.[^.\s]+)+$/.test(t.hostname) && t.hostname !== u.hostname ? t.href : null; }catch(e){ return null; }
+}
+
+// Palabras de presión en el texto que acompaña a un enlace.
+function linkPressureCues(text){
+  const t = String(text||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  return [['urgencia',/urgente|inmediat|hoy mismo|24 ?h|caduc|bloquead|suspendid/],['pago',/\bpag(a|o|ue|ar)\b|abon[ea]|importe|tasa|aduana|multa|\d ?(€|eur)/],
+    ['credenciales',/contrasena|\bclave\b|\bpin\b|verifi(que|ca)|inicie? sesion|sus datos/]].filter(c=>c[1].test(t)).map(c=>c[0]);
+}
+
 function brandMentionsInPath(u){
   let t = u.pathname + u.search; try{ t = decodeURIComponent(t); }catch(e){}
   const tokens = t.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
   const own = u.hostname.toLowerCase();
-  return BRANDS.filter(b => !own.includes(b) && tokens.some(k => k===b || (b.length>=5 && k.includes(b)) || (b.length>=3 && k.replace(/\d+$/,'')===b)));
+  return BRANDS.filter(b => b.length>1 && !own.includes(b) && tokens.some(k => k===b || (b.length>=5 && k.includes(b)) || (b.length>=3 && k.replace(/\d+$/,'')===b)));
 }
+const PATH_CONTEXT_RE = /login|signin|verif|secure|seguridad|account|cuenta|password|clave|confirm|update|actualiz|pago|payment|billing|tarjeta|acceso|paquete|envio|entrega|multa/i;
 function linkOpacityFindings(u){
   const out = [], host = u.hostname, kind = shortenerKind(host);
-  // Un redireccionador corporativo con el destino visible en sus parámetros no lo oculta (lo analiza «URL anidada»).
-  const visible = kind==='corporate' && /[?&](url|u)=/i.test(u.search);
-  const hidden = (kind==='generic' || kind==='platform' || (kind==='corporate' && !visible)) && u.pathname.length>1;
+  // Un redireccionador corporativo solo deja ver el destino si el valor es una dirección web válida.
+  const target = kind==='corporate' ? redirectorTarget(u) : null;
+  const hidden = kind==='corporate' ? !target && (u.pathname.length>1 || !!u.search) : !!kind && u.pathname.length>1;
   if(hidden) out.push({ sev:'low', role:'limitation', dim:'threat', id:'url.destination_unknown', confidence:1, evidence:{state:'unavailable', kind, host},
-    title:'Destino final no comprobado', basic:'No sabemos a dónde lleva este enlace. No lo des por bueno.',
-    desc:'Enlace de tipo «'+({generic:'acortador genérico',platform:'enlace corto de plataforma',corporate:'redireccionador corporativo'})[kind]+'» (lista '+SHORTENER_REGISTRY_VERSION+'). Vigía no lo abre; puedes pedir el trazado externo con tu consentimiento.' });
+    title:'Destino final no comprobado', basic:'No sabemos a dónde lleva este enlace. No lo abras sin verificarlo. Entra por la app o web oficial.',
+    desc:'Enlace de tipo «'+({generic:'acortador genérico',platform:'enlace corto de plataforma',corporate:'redireccionador corporativo sin destino legible'})[kind]+'» (lista '+SHORTENER_REGISTRY_VERSION+'). Que sea corto no significa que sea fraudulento. Vigía no lo abre.' });
   else if(!kind && looksLikeUnknownShortener(u)) out.push({ sev:'low', role:'limitation', dim:'threat', id:'url.destination_unknown', confidence:0.4, evidence:{state:'indeterminate', kind:'unknown', host},
     title:'Posible acortador no catalogado', basic:'Puede ser un enlace acortado: no sabemos a dónde lleva.', desc:'Indicio por forma (dominio muy corto y código en la ruta). No suma riesgo ni confirma que sea un acortador.' });
-  const brands = brandMentionsInPath(u);
-  if(brands.length) out.push({ sev: hidden?'med':'low', dim:'authenticity', id:'url.brand_mention_path', confidence: hidden?0.6:0.3, evidence:{brand:brands[0], host},
+  if(target) out.push({ sev:'ok', dim:'threat', id:'url.redirector_target', confidence:0.8, evidence:{host, targetHost:new URL(target).hostname},
+    title:'Destino declarado en el redireccionador: '+new URL(target).hostname, desc:'Se ha leído el parámetro del enlace sin abrirlo. El redireccionador o el destino pueden redirigir de nuevo.' });
+  let pq = u.pathname + u.search; try{ pq = decodeURIComponent(pq); }catch(e){}
+  const context = hidden || PATH_CONTEXT_RE.test(pq);
+  const brands = target ? [] : brandMentionsInPath(u).filter(b=>context || b.length>3);
+  if(brands.length) out.push({ sev: hidden?'med':(context?'low':'ok'), dim:'authenticity', id:'url.brand_mention_path', confidence: hidden?0.6:0.3, evidence:{brand:brands[0], host},
     title:'La ruta menciona «'+brands[0]+'»', basic:'El enlace nombra una marca, pero eso no demuestra que sea suyo.', desc:'Mención en ruta o parámetros'+(hidden?' de un enlace que oculta su destino':'')+'. No es una suplantación confirmada.' });
   return out;
 }
-// Motor común para SMS y correo: propaga los hallazgos de opacidad y los correlaciona con el texto.
+// Motor común para SMS y correo: conserva la evidencia más fuerte de cada tipo (no la primera) y la correlaciona con el texto.
 function correlateLinkContext(analyzed, text){
-  const all = analyzed.filter(r=>r && !r.error).flatMap(r=>r.findings);
-  const out = [], seen = new Set();
-  all.forEach(f=>{ if((f.id==='url.destination_unknown'||f.id==='url.brand_mention_path') && !seen.has(f.id)){ seen.add(f.id); out.push(f); } });
+  const rank = f => (f.id==='url.destination_unknown' && f.evidence.kind!=='unknown' ? 10 : 0) + ({high:4,med:3,low:2,ok:1}[f.sev]||0) + (f.confidence||0);
+  const all = analyzed.filter(r=>r && !r.error).flatMap(r=>r.findings).filter(f=>f.id==='url.destination_unknown' || f.id==='url.brand_mention_path');
+  const out = ['url.destination_unknown','url.brand_mention_path'].flatMap(id=>{
+    const group = all.filter(f=>f.id===id).sort((a,b)=>rank(b)-rank(a));
+    return group.length ? [Object.assign({}, group[0], { evidence:Object.assign({}, group[0].evidence, { hosts:[...new Set(group.map(f=>f.evidence.host))] }) })] : [];
+  });
   const hidden = out.find(f=>f.id==='url.destination_unknown' && f.evidence.kind!=='unknown');
   if(!hidden) return out;
   const t = String(text||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-  const cues = [['urgencia',/urgente|inmediat|hoy mismo|24 ?h|caduc|bloquead|suspendid/],['pago',/\bpag[oa]|abon[ea]|importe|tasa|aduana|\d ?(€|eur)/],
-    ['credenciales',/contrasena|\bclave\b|\bpin\b|verifi(que|ca)|inicie? sesion|sus datos/]].filter(c=>c[1].test(t)).map(c=>c[0]);
-  const brand = out.some(f=>f.id==='url.brand_mention_path') || BRANDS.some(b=>new RegExp('\\b'+b+'\\b').test(t));
+  const cues = linkPressureCues(text);
+  const brand = out.some(f=>f.id==='url.brand_mention_path') || BRANDS.some(b=>b.length>2 && new RegExp('\\b'+b+'\\b').test(t)) || /agencia tributaria|\baeat\b|hacienda|\bdgt\b/.test(t);
   if(cues.length && (brand || cues.length>1)) out.push({ sev:'high', dim:'threat', id:'link.hidden_destination_lure', confidence:0.7, evidence:{cues, brand},
     title:'Enlace con destino oculto en un mensaje de presión', basic:'Mete prisa o pide dinero o claves y esconde a dónde lleva. No lo abras.',
     desc:'Combinación: destino oculto'+(brand?', marca mencionada':'')+', '+cues.join(', ')+'. El remitente no está autenticado. Es un patrón de phishing, no una confirmación.' });
@@ -83,7 +138,7 @@ const BRANDS = ['paypal','apple','microsoft','google','amazon','netflix','meta',
   'instagram','whatsapp','bankia','santander','bbva','caixabank','ing','revolut','n26',
   'dhl','correos','fedex','ups','ebay','outlook','office365','gmail','icloud','steam',
   'linkedin','twitter','x','tiktok','binance','coinbase','adobe','wetransfer','booking',
-  'airbnb'];
+  'airbnb','agenciatributaria'];
 
 // v173 (prompt del experto, "Pulido Modo Sencillo", punto 5): "El enlace parece de \"paypal\"..."
 // mezclaba DOS problemas de jerga en el mismo texto — comillas innecesarias alrededor del
@@ -100,22 +155,40 @@ const BRAND_DISPLAY_NAMES = {
   ebay:'eBay', outlook:'Outlook', office365:'Office 365', gmail:'Gmail', icloud:'iCloud',
   steam:'Steam', linkedin:'LinkedIn', twitter:'Twitter', x:'X', tiktok:'TikTok',
   binance:'Binance', coinbase:'Coinbase', adobe:'Adobe', wetransfer:'WeTransfer',
-  booking:'Booking.com', airbnb:'Airbnb',
+  booking:'Booking.com', airbnb:'Airbnb', agenciatributaria:'Agencia Tributaria',
 };
 function brandName(brand){ return BRAND_DISPLAY_NAMES[brand] || brand; }
 
-// Dominios secundarios legítimos conocidos de algunas de las marcas anteriores (infraestructura
-// propia, no el dominio principal ".com"), para no marcarlos como "suplantación" por error.
-const BRAND_OFFICIAL_EXTRA_DOMAINS = {
-  google: ['doubleclick.net','google-analytics.com','googletagmanager.com','googlesyndication.com',
-    'googleadservices.com','gstatic.com','googleapis.com','ggpht.com','youtube.com','android.com',
-    'admob.com','app-measurement.com'],
-  facebook: ['fbcdn.net','instagram.com','whatsapp.net','messenger.com'],
-  meta: ['fbcdn.net','instagram.com','whatsapp.net'],
-  microsoft: ['live.com','msn.com','bing.com','office.com','windows.net','azure.com'],
-  amazon: ['amazonaws.com','media-amazon.com','ssl-images-amazon.com'],
-  apple: ['icloud.com','apple-cloudkit.com','mzstatic.com','itunes.apple.com'],
+/* v226 (A02) — REGISTRO DE DOMINIOS POR MARCA. No se infiere «marca.com» ni ninguna otra terminación.
+   documented: contrastado con la fuente indicada (fecha OFFICIAL_DOMAINS_CHECKED). listed: curado sin contraste documental.
+   Estar aquí solo evita acusar de suplantación a ese dominio: NUNCA significa que el enlace o el contenido sean seguros. */
+const OFFICIAL_DOMAINS_VERSION = '2026.12.16';
+const OFFICIAL_DOMAINS_CHECKED = '2026-12-16';
+const OFFICIAL_DOMAINS_DOCUMENTED = {
+  santander: { domains:['bancosantander.es'], source:'https://www.bancosantander.es/particulares (citada en VIGIA_ROADMAP_v224)' },
+  bbva: { domains:['bbva.es'], source:'https://www.bbva.es/personas.html (citada en VIGIA_ROADMAP_v224)' },
+  caixabank: { domains:['caixabank.es'], source:'https://www.caixabank.es/particular/contacto/contactanos_es.html (citada en VIGIA_ROADMAP_v224)' },
+  correos: { domains:['correos.es','correos.com'], source:'https://www.correos.com/wp-content/uploads/files/409/605/2019_02_26 NP CORREOS alerta de intento de fraude mediante phising.pdf' },
+  amazon: { domains:['amazon.es','amazon.com','amazon.co.uk','amazon.fr'], source:'https://www.avg.com/es/signal/how-to-avoid-amazon-scams (fuente de terceros)' },
+  agenciatributaria: { domains:['agenciatributaria.gob.es','agenciatributaria.es'], source:'https://boe.gob.es/boe/dias/2009/12/29/pdfs/BOE-A-2009-21051.pdf' },
 };
+const OFFICIAL_DOMAINS_LISTED = {
+  santander:['santander.com','santander.es'], bbva:['bbva.com'], caixabank:['caixabank.com'], bankia:['bankia.es','bankia.com'],
+  paypal:['paypal.com','paypal.me'], apple:['apple.com','icloud.com','apple-cloudkit.com','mzstatic.com'],
+  microsoft:['microsoft.com','live.com','msn.com','bing.com','office.com','azure.com'],
+  google:['google.com','google.es','doubleclick.net','google-analytics.com','googletagmanager.com','googlesyndication.com','googleadservices.com','gstatic.com','ggpht.com','youtube.com','android.com','admob.com','app-measurement.com'],
+  amazon:['amazon.de','amazon.it','media-amazon.com','ssl-images-amazon.com'], netflix:['netflix.com'],
+  meta:['meta.com','fbcdn.net','instagram.com','whatsapp.net'], facebook:['facebook.com','fbcdn.net','instagram.com','whatsapp.net','messenger.com'],
+  instagram:['instagram.com'], whatsapp:['whatsapp.com','whatsapp.net'], ing:['ing.es','ing.com'], revolut:['revolut.com'], n26:['n26.com'],
+  dhl:['dhl.com','dhl.es'], fedex:['fedex.com'], ups:['ups.com'], ebay:['ebay.com','ebay.es'], outlook:['outlook.com'], office365:['office365.com'],
+  gmail:['gmail.com'], icloud:['icloud.com'], steam:['steam.com','steampowered.com','steamcommunity.com'], linkedin:['linkedin.com'],
+  twitter:['twitter.com'], x:['x.com'], tiktok:['tiktok.com'], binance:['binance.com'], coinbase:['coinbase.com'], adobe:['adobe.com'],
+  wetransfer:['wetransfer.com'], booking:['booking.com'], airbnb:['airbnb.com','airbnb.es'],
+};
+function officialDomainsFor(brand){ return [...((OFFICIAL_DOMAINS_DOCUMENTED[brand]||{}).domains||[]), ...(OFFICIAL_DOMAINS_LISTED[brand]||[])]; }
+// Infraestructura compartida: el proveedor es suyo, pero el contenido y el subdominio son de cualquier cliente.
+const SHARED_INFRA_SUFFIXES = ['amazonaws.com','cloudfront.net','windows.net','azurewebsites.net','azurestaticapps.net','googleapis.com','appspot.com','web.app','firebaseapp.com'];
+function sharedInfraSuffix(host){ return SHARED_INFRA_SUFFIXES.find(s=>host===s || host.endsWith('.'+s)) || null; }
 
 /* Mera MENCIÓN textual de una marca en texto libre (sin relación con ningún dominio) — para
    Correo/SMS/descripciones de apps, donde el texto nombra una marca sin que haya necesariamente
@@ -141,9 +214,8 @@ function classifyBrandMention(text){
    patrón de falso positivo que esta serie de correcciones lleva varias versiones cerrando. */
 
 function isKnownOfficialDomain(host, brand){
-  if(host === brand+'.com' || host.endsWith('.'+brand+'.com')) return true;
-  const extra = BRAND_OFFICIAL_EXTRA_DOMAINS[brand] || [];
-  return extra.some(d => host === d || host.endsWith('.'+d));
+  if(sharedInfraSuffix(host)) return false;
+  return officialDomainsFor(brand).some(d => host === d || host.endsWith('.'+d));
 }
 
 /* Corrección de falso positivo (documento del experto "Corrección global de detección de
@@ -359,6 +431,12 @@ function confusableSkeleton(str){
 }
 
 function classifyDomainBrandRelationship(host){
+  const infra = sharedInfraSuffix(host);
+  if(infra){ // solo se juzga la parte que elige el cliente
+    const labels = host.slice(0, -infra.length).split(/[-.]/).filter(Boolean);
+    const brand = BRANDS.find(b=>b.length>=4 && labels.includes(b));
+    return brand ? { state:'THIRD_PARTY_DOMAIN', brand, host, location:'subdomain', bounded:true, registrable:infra } : null;
+  }
   const dp = getRegistrableDomainParts(host);
   const hostNoTld = hostWithoutPublicSuffix(host, dp); // v196: quita el sufijo público ENTERO (no solo la última etiqueta)
   const hostFlat = hostNoTld.replace(/[-.\s]/g,'');
@@ -376,7 +454,7 @@ function classifyDomainBrandRelationship(host){
 
   for(const brand of BRANDS){
     if(isKnownOfficialDomain(host, brand)){
-      const isRoot = host === brand+'.com' || (BRAND_OFFICIAL_EXTRA_DOMAINS[brand]||[]).some(d=>host===d);
+      const isRoot = officialDomainsFor(brand).includes(host);
       return { state: isRoot ? 'OFFICIAL_DOMAIN' : 'OFFICIAL_SUBDOMAIN', brand, host };
     }
   }
@@ -2984,6 +3062,15 @@ function analyzeSingleUrl(raw, depth=0){
 
   findings.push(...linkOpacityFindings(u));
 
+  // v226 (A04): el destino legible de un redireccionador pasa por el mismo motor (profundidad acotada).
+  const redirected = shortenerKind(host)==='corporate' ? redirectorTarget(u) : null;
+  if(redirected && depth < 2){
+    const inner = analyzeSingleUrl(redirected, depth+1), have = new Set(findings.map(f=>f.id));
+    inner.findings.filter(f=>f.sev!=='ok' && f.id && !have.has(f.id)).forEach(f=>findings.push(Object.assign({}, f, { evidence:Object.assign({}, f.evidence, { via:'redirector' }) })));
+  } else if(redirected){
+    findings.push({ sev:'low', role:'limitation', dim:'threat', id:'url.destination_unknown', confidence:1, evidence:{state:'partial', kind:'corporate', host}, title:'Cadena de redireccionadores sin destino comprobado', basic:'No sabemos a dónde lleva este enlace. No lo abras sin verificarlo. Entra por la app o web oficial.', desc:'Hay más redireccionadores anidados de los que Vigía revisa.' });
+  }
+
   // 6. Acortador de enlaces
   if(isKnownShortenerHost(host)){
     findings.push({sev:'med', id:'url.known_shortener', confidence:1, evidence:{host}, title:'Servicio acortador de enlaces', basic:'El enlace está acortado y oculta el destino real. Esto no significa que sea malicioso, pero impide comprobar fácilmente adónde te llevará hasta que lo abras.', eli5:'Es como recibir un paquete envuelto sin ninguna etiqueta: no sabes qué hay dentro hasta que lo abres. El enlace acortado esconde a dónde te lleva realmente hasta que haces clic.', desc:'No es posible saber el destino final sin visitarlo. Amplíalo primero con una herramienta de vista previa (ver enlaces de verificación manual) antes de hacer clic.'});
@@ -3167,7 +3254,7 @@ function renderUrlResult(res){
   const brand = extractBrandTag(res.findings);
   checkDomainBrandCorrelation(res.host, brand, 'url', res.findings);
   const score = computeHeadlineScore(res.findings, 'url');
-  saveHistory('url', res.host, score, {tags: Object.assign({domain: res.host}, brand?{brand}:{})});
+  saveHistory('url', res.host, score, {unresolved: hasUnknownDestination(res.findings), tags: Object.assign({domain: res.host}, brand?{brand}:{})});
   const manualLinks = [
     {dest:'urlscan', name:'urlscan.io', href:'https://urlscan.io/search/#'+encodeURIComponent(res.host)},
     {dest:'scanmalware', name:'ScanMalware', href:'https://scanmalware.com/search?q='+encodeURIComponent(res.host)},

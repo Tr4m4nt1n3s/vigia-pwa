@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/email@v225');
+(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/email@v226');
 /* =========================================================================
    MÓDULO 2 — Análisis de correo electrónico
    ========================================================================= */
@@ -1534,9 +1534,9 @@ function detectLinkTextHrefMismatches(anchors){
 const EMAIL_URL_CONTEXT_LABEL = { body:'cuerpo (texto)', html:'HTML', header:'cabecera', attachment:'adjunto', nested_message:'mensaje adjunto (message/rfc822)' };
 const EMAIL_HEADER_URL_SKIP = /^(received|received-spf|authentication-results|arc-[\w-]+|dkim-signature|domainkey-signature|message-id|references|in-reply-to|content-type|content-disposition|content-transfer-encoding|content-id|mime-version|return-path)$/i;
 function cleanExtractedUrl(u){ return String(u).replace(/[.,;:!?\]}…]+$/, ''); }
-// Texto plano: solo direcciones con esquema explícito (no se convierte cualquier dominio o cadena en URL).
-function extractEmailUrlsFromText(text){
-  return (String(text || '').match(/\bhttps?:\/\/[^\s"'<>()]+/gi) || []).map(cleanExtractedUrl).filter(u=>/^https?:\/\/[^\/\s?#]+/i.test(u));
+// v226 (A03): extractor común. En cabeceras y atributos HTML solo cuentan las direcciones con esquema.
+function extractEmailUrlsFromText(text, schemeOnly){
+  return extractLinks(text).filter(l=>!schemeOnly || !l.bare).map(l=>l.url);
 }
 // HTML: href de <a>/<area> (con entidades decodificadas: &amp; → &) + cualquier URL con esquema en atributos o texto
 // visible. Se descartan DOCTYPE y xmlns=..., que son identificadores y no enlaces.
@@ -1558,7 +1558,10 @@ function extractEmailUrlsFromHtml(html){
   }
   pieces.push(h.slice(last));
   // el resto (src, action, <link>, texto visible…) se busca sin volver a contar los href de <a>/<area> ya recogidos
-  extractEmailUrlsFromText(decodeHtmlEntitiesLite(pieces.join(''))).forEach(u=>out.push(u));
+  extractEmailUrlsFromText(decodeHtmlEntitiesLite(pieces.join('')), true).forEach(u=>out.push(u));
+  // texto visible fuera de enlaces y etiquetas: aquí sí valen las direcciones sin protocolo
+  const visible = h.split(/<\/a\s*>/i).map(s=>s.replace(/<a\b[\s\S]*$/i, ' ')).join(' ').replace(/<[^<>]*>/g, ' ');
+  extractLinks(decodeHtmlEntitiesLite(visible)).filter(l=>l.bare).forEach(l=>out.push(l.url));
   return out;
 }
 /* Normalización CONSERVADORA para comparar (misma API `URL` que usa el motor de v196, así que esquema, host —incluido
@@ -1591,7 +1594,7 @@ function collectEmailUrlOccurrences(headers, flat, rawSource){
     if(EMAIL_HEADER_URL_SKIP.test(h.name)) return;
     // RFC 2369: una URL entre <> puede plegarse; el espacio del pliegue NO forma parte de ella
     const v = decodeMimeEncodedWord(h.value, []).replace(/<\s*(https?:\/\/[^>]*?)\s*>/gi, (m, u)=>'<' + u.replace(/\s+/g, '') + '>');
-    add(extractEmailUrlsFromText(v), Object.assign({ header: h.name }, ctx));
+    add(extractEmailUrlsFromText(v, true), Object.assign({ header: h.name }, ctx));
   });
   const fromNode = (n)=>{
     if(n.isMultipart || n.isMessage) return;
@@ -1770,7 +1773,7 @@ function analyzeDisplayNameImpersonation(ctx){
   if(replyDomain && fromDomain && replyDomain !== fromDomain) add('reply_to_mismatch', 1, `Reply-To apunta a otro dominio (${replyDomain})`);
   // URLs del cuerpo respecto a la marca
   let urlInfo = { total:0, official:0, offBrand:0, lookalike:[] };
-  try{ const urls = (typeof extractUrls === 'function' ? extractUrls(bodyText) : []).slice(0, 30); for(const u of urls){ let host = ''; try{ host = new URL(/^[a-z]+:\/\//i.test(u) ? u : 'http://' + u).hostname.toLowerCase(); }catch(_){ continue; } if(!host) continue; urlInfo.total++;
+  try{ const urls = extractLinks(bodyText).map(l=>l.url).slice(0, 30); for(const u of urls){ let host = ''; try{ host = new URL(/^[a-z]+:\/\//i.test(u) ? u : 'http://' + u).hostname.toLowerCase(); }catch(_){ continue; } if(!host) continue; urlInfo.total++;
       if(brand && isKnownOfficialDomain(host, brand)) urlInfo.official++; else { urlInfo.offBrand++; const r = classifyDomainBrandRelationship(host); if(brand && r && r.brand === brand && ['CONFUSABLE_SKELETON_MATCH','LOOKALIKE_DOMAIN','THIRD_PARTY_DOMAIN'].includes(r.state)) urlInfo.lookalike.push(host); } } }catch(_){ /* sin URLs */ }
   const cred = DN_CRED_RE.test(bodyText) || DN_CRED_RE.test(ctx.subject || '');
   if(urlInfo.lookalike.length) add('urls_lookalike', 2, `enlaces a dominios que imitan a la marca (${urlInfo.lookalike.slice(0, 2).join(', ')})`);
@@ -1894,7 +1897,8 @@ function analyzeEmailSource(source){
     const analyzed = urls.slice(0,8).map(u=>analyzeSingleUrl(u));
     const anyHigh = analyzed.some(r=>!r.error && r.findings.some(f=>f.sev==='high'));
     findings.push(...correlateLinkContext(analyzed, String(source).slice(0,100000)));
-    findings.push({sev: anyHigh?'high':'low', id:'email.links_found', confidence:1, evidence:{count:urls.length, occurrences:urlOccurrences.length, byContext:urlOccurrences.reduce((a,o)=>{a[o.context]=(a[o.context]||0)+1;return a;},{}), anyHigh}, title: urlEntries.every(e=>e.contexts.every(c=>c==='body'||c==='html')) ? `${urls.length} enlace(s) detectado(s) en el cuerpo` : `${urls.length} enlace(s) detectado(s) (cuerpo, cabeceras o adjuntos)`, basic: anyHigh ? 'El correo incluye enlaces y al menos uno de ellos dio señales serias de riesgo (los tienes analizados por separado más abajo).' : 'El correo incluye enlaces; están analizados por separado más abajo.', eli5: anyHigh ? 'Se han revisado los enlaces que trae el correo con el mismo detector que usa Vigía para direcciones web, y al menos uno de ellos hizo saltar una alarma seria.' : 'Se han revisado los enlaces que trae el correo con el mismo detector que usa Vigía para direcciones web, uno por uno.', desc: anyHigh ? 'Al menos uno de los enlaces del correo activó una alerta alta en el análisis de URL (ver detalle abajo).' : 'Se listan y analizan por separado abajo con el mismo motor de URLs.'});
+    const linkWeighs = linkPressureCues(String(source).slice(0,100000)).length || analyzed.some(r=>r.findings.some(f=>f.sev==='med' && f.id!=='url.known_shortener'));
+    findings.push({sev: anyHigh?'high':(linkWeighs?'low':'ok'), id:'email.links_found', confidence:1, evidence:{count:urls.length, occurrences:urlOccurrences.length, byContext:urlOccurrences.reduce((a,o)=>{a[o.context]=(a[o.context]||0)+1;return a;},{}), anyHigh}, title: urlEntries.every(e=>e.contexts.every(c=>c==='body'||c==='html')) ? `${urls.length} enlace(s) detectado(s) en el cuerpo` : `${urls.length} enlace(s) detectado(s) (cuerpo, cabeceras o adjuntos)`, basic: anyHigh ? 'El correo incluye enlaces y al menos uno de ellos dio señales serias de riesgo (los tienes analizados por separado más abajo).' : 'El correo incluye enlaces; están analizados por separado más abajo.', eli5: anyHigh ? 'Se han revisado los enlaces que trae el correo con el mismo detector que usa Vigía para direcciones web, y al menos uno de ellos hizo saltar una alarma seria.' : 'Se han revisado los enlaces que trae el correo con el mismo detector que usa Vigía para direcciones web, uno por uno.', desc: anyHigh ? 'Al menos uno de los enlaces del correo activó una alerta alta en el análisis de URL (ver detalle abajo).' : 'Se listan y analizan por separado abajo con el mismo motor de URLs.'});
     // v181 (punto F del documento "Correcciones v181": "presentar el SMS/correo como
     // resultado principal y el enlace como elemento secundario, con una acción del tipo
     // 'Ver análisis del enlace'"): en v179 se añadió una frase de contexto, pero el análisis
@@ -2202,7 +2206,7 @@ document.getElementById('eml-analyze-btn').addEventListener('click', ()=>{
   const brand = extractBrandTag(res.findings);
   checkDomainBrandCorrelation(res.fromDomain, brand, 'email', res.findings);
   const score = computeHeadlineScore(res.findings, 'email');
-  const historyTs = saveHistory('email', res.subject, score, {tags: Object.assign(res.fromDomain?{domain:res.fromDomain}:{}, brand?{brand}:{})});
+  const historyTs = saveHistory('email', res.subject, score, {unresolved: hasUnknownDestination(res.findings), tags: Object.assign(res.fromDomain?{domain:res.fromDomain}:{}, brand?{brand}:{})});
   if(res.authUid && emailAuthCache[res.authUid]) emailAuthCache[res.authUid].historyTs = historyTs;
   const uid = 'e' + Math.random().toString(36).slice(2,10);
   registerReport(uid, {
@@ -2532,7 +2536,7 @@ document.getElementById('shot-analyze-btn').addEventListener('click', async ()=>
     const brand = extractBrandTag(res.findings);
     checkDomainBrandCorrelation(res.fromDomain, brand, 'email', res.findings);
     const score = computeHeadlineScore(res.findings, 'email');
-    saveHistory('email', 'captura: '+(res.subject||'sin asunto'), score, {tags: Object.assign(res.fromDomain?{domain:res.fromDomain}:{}, brand?{brand}:{})});
+    saveHistory('email', 'captura: '+(res.subject||'sin asunto'), score, {unresolved: hasUnknownDestination(res.findings), tags: Object.assign(res.fromDomain?{domain:res.fromDomain}:{}, brand?{brand}:{})});
     const uid = 'c' + Math.random().toString(36).slice(2,10);
     registerReport(uid, {
       kind: 'email-captura', title: 'Informe de análisis de correo (captura de pantalla, vía OCR)',

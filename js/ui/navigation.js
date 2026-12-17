@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('ui/navigation@v225');
+(self.__vigiaParts = self.__vigiaParts || []).push('ui/navigation@v226');
 /* ============ Navegación de pestañas ============ */
 const tabButtons = document.querySelectorAll('nav.tabs button');
 // Módulos que ya no tienen su propio botón en la barra principal (son "hijos" de Analizar o de

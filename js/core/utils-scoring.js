@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('core/utils-scoring@v225');
+(self.__vigiaParts = self.__vigiaParts || []).push('core/utils-scoring@v226');
 /* =========================================================================
    VIGÍA — utilidades compartidas
    ========================================================================= */
@@ -224,7 +224,7 @@ function computePrivacyScore(findings){
    3) Registro de comprobaciones por módulo con seis estados y cobertura local separada de la externa.
    Las puntuaciones ordenan señales; no son probabilidades.
    ====================================================================================== */
-const RISK_RULES_VERSION = '2026.12.14-v222';
+const RISK_RULES_VERSION = '2026.12.16-v226';
 // Dimensión por defecto de cada espacio de nombres de ID (prefijo antes del primer punto). Es la dimensión que ya tenían estos
 // hallazgos por el valor por defecto de su módulo; ahora depende del ID y no del módulo ni del texto.
 const RULE_DIM_BY_NAMESPACE = Object.freeze({
@@ -387,7 +387,9 @@ function assessFindings(findings, moduleType){
   // La cobertura global sigue la regla de v210/v221 (hay limitaciones declaradas ⇒ parcial); el registro la desglosa en comprobaciones.
   const coverageState = !list.length ? 'unavailable' : (limitations.length ? 'partial' : 'complete');
   // Indeterminado: sin señales Y sin cobertura completa (o sin ningún dato). «Sin señales» exige haber podido mirar todo.
-  const status = signals.length ? 'signals' : ((!list.length || limitations.length) ? 'indeterminate' : 'no_signals');
+  // v226: el estado del destino no depende del número; bajo el umbral de peligro un destino oculto es no concluyente.
+  const destination = list.some(f => f.id === 'url.destination_unknown') ? 'unknown' : null;
+  const status = (destination && headline < 35) ? 'indeterminate' : (signals.length ? 'signals' : ((!list.length || limitations.length) ? 'indeterminate' : 'no_signals'));
   const verdicts = {
     threat: dimensionVerdict('threat', dims.threatScore, dims.hasThreat),
     authenticity: dimensionVerdict('authenticity', dims.authenticityScore, dims.hasAuthenticity),
@@ -399,7 +401,7 @@ function assessFindings(findings, moduleType){
   if(headline > 0) driver = (dims.threatScore === 0 && dims.authenticityScore > 0) ? 'authenticity' : 'threat';
   else if(dims.privacyScore > 0) driver = 'privacy';
   return {
-    status, combined, headline, dims, driver, verdicts, privacyConcern,
+    status, destination, combined, headline, dims, driver, verdicts, privacyConcern,
     rulesVersion: RISK_RULES_VERSION, classification: dims.classification,
     coverage: {
       state: coverageState, local: registry.local, external: registry.external, checks: registry.checks,
@@ -412,6 +414,10 @@ const INDETERMINATE_ACTIONS = [
   'Que no hayamos encontrado señales no significa que sea seguro: una parte del análisis no se pudo completar.',
   'Compruébalo por otro medio de confianza (la web o el teléfono oficiales que ya conoces) antes de continuar.',
   'Si tienes dudas, no abras, instales ni respondas todavía.'
+];
+const DESTINATION_ACTIONS = [
+  'No sabemos a dónde lleva este enlace. No lo abras sin verificarlo.',
+  'Entra por la app o la web oficial que ya conoces, no por el enlace recibido.'
 ];
 const PRIVACY_ACTIONS = [
   'Estos avisos son de permisos y privacidad: por sí solos no demuestran que sea dañino, pero no los des por buenos sin mirarlos.',
@@ -746,7 +752,9 @@ function renderActionChecklist(score, moduleType, findings){
   const heading = 'Qué hacer ahora';
   let items;
   const _asm = (findings && findings.length) ? assessFindings(findings, moduleType) : null;
-  if(_asm && _asm.status === 'indeterminate'){
+  if(_asm && _asm.destination === 'unknown' && _asm.status === 'indeterminate'){
+    items = DESTINATION_ACTIONS.map(t => ({icon:'👉', text:t}));
+  } else if(_asm && _asm.status === 'indeterminate'){
     // v210: sin señales pero sin cobertura completa → nunca «no hace falta ninguna acción».
     items = INDETERMINATE_ACTIONS.map(t => ({icon:'👉', text:t}));
   } else if(_asm && _asm.privacyConcern){
@@ -981,8 +989,8 @@ function renderVerdict(scoreIn, extraDesc, moduleType, findings){
   if(hiddenDest){
     simple = { icon:'icon-alert-circle', text:'No es concluyente: destino oculto', color:'var(--warn)', fill:'var(--warn-fill)' };
     headlineText = simple.text;
-    sentence = 'No sabemos a dónde lleva el enlace, así que no podemos darlo por bueno.';
-    actionText = 'No lo abras sin comprobar el destino. Usa la web o la app oficial que ya conoces.';
+    sentence = DESTINATION_ACTIONS[0] + ' Entra por la app o web oficial.';
+    actionText = DESTINATION_ACTIONS.join(' ');
     scoreLabelText = 'No concluyente · cobertura parcial'; labelColor = 'var(--warn)';
   } else if(indet){
     const noData = !findings.length;
@@ -1025,7 +1033,7 @@ function renderVerdict(scoreIn, extraDesc, moduleType, findings){
     <div class="ring only-avanzado" aria-hidden="true">
       <svg viewBox="0 0 64 64">
         <circle class="bg" cx="32" cy="32" r="${r}"></circle>
-        <circle class="fg" cx="32" cy="32" r="${r}" stroke="${fill}"
+        <circle class="fg" cx="32" cy="32" r="${r}" stroke="${hiddenDest || indet ? simple.color : fill}"
           stroke-dasharray="${c}" stroke-dashoffset="${c}" data-final-offset="${offset}" data-anim-pending="1"></circle>
         <circle class="outline" cx="32" cy="32" r="${r+4}"></circle>
       </svg>
@@ -1226,6 +1234,11 @@ function isPrivateMode(){
 function redactSecretsForHistory(text){
   return String(text == null ? '' : text).replace(/\b\d{4,8}\b/g, m => '•'.repeat(m.length));
 }
+// v226: una entrada con destino sin comprobar no se presenta como tranquilizadora.
+function historyVerdict(h){
+  return h.unresolved && h.score < 35 ? { label:'No concluyente', color:'var(--warn)' } : scoreLabel(h.score);
+}
+function hasUnknownDestination(findings){ return (findings||[]).some(f=>f && f.id==='url.destination_unknown'); }
 function saveHistory(kind, subject, score, extra){ // v209: asunto saneado (sin tokens/tarjetas/IBAN), retención y máximo configurables
   // El aviso de instalación se basa en "¿ha completado ya un análisis?", no en si
   // se guarda o no en el historial — por eso se cuenta aquí, antes de mirar el modo privado.
@@ -1236,6 +1249,7 @@ function saveHistory(kind, subject, score, extra){ // v209: asunto saneado (sin 
     const hist = JSON.parse(localStorage.getItem('vigia_history')||'[]');
     const entry = {kind, subject: sanitizeHistorySubject(kind, subject).slice(0,120), score, ts: Date.now()};
     if(extra && extra.hash) entry.hash = extra.hash;
+    if(extra && extra.unresolved) entry.unresolved = true;
     // "tags" son señales ligeras (dominio, marca imitada, editor sospechoso, trackers...)
     // extraídas de los propios hallazgos ya generados por cada motor — no se guarda el
     // informe completo, solo lo mínimo para que el Centro de Inteligencia pueda agregar
@@ -1357,7 +1371,7 @@ function renderHistory(){
     return;
   }
   el.innerHTML = filtered.map(h=>{
-    const {label,color} = scoreLabel(h.score);
+    const {label,color} = historyVerdict(h);
     const d = new Date(h.ts);
     return `<div class="history-item">
       <div><b>${kindLabel[h.kind]||h.kind}</b>: ${escapeHtml(h.subject)}
@@ -1554,7 +1568,7 @@ function renderDashboard(){
   // El caso "sin historial" ya no llega aquí: isFirstVisit hace return antes.
   const kindLabel = {url:'URL', email:'Correo', app:'App', sms:'SMS/Tel', archivo:'Archivo'};
   recentEl.innerHTML = hist.slice(0,8).map(h=>{
-    const {label,color} = scoreLabel(h.score);
+    const {label,color} = historyVerdict(h);
     const d = new Date(h.ts);
     return `<div class="history-item">
       <div><b>${kindLabel[h.kind]||h.kind}</b>: ${escapeHtml(h.subject)}

@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/sms@v225');
+(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/sms@v226');
 /* =========================================================================
    MÓDULO 4 — Análisis de SMS (smishing) y números de teléfono
    ========================================================================= */
@@ -75,28 +75,9 @@ async function lookupBinInfo(bin){
   return { scheme: s(d.scheme), brand: s(d.brand), type: s(d.type), country: { name: d.country && typeof d.country === 'object' ? s(d.country.name) : null }, bank: { name: d.bank && typeof d.bank === 'object' ? s(d.bank.name) : null } };
 }
 
-// extractUrls() exige "http(s)://" delante. Muchos SMS reales omiten el protocolo para
-// ahorrar caracteres (p. ej. "seur.comwwy.xyz/es") — sin este complemento, esos enlaces
-// no se detectaban en absoluto y nunca llegaban a pasar por el motor completo de URLs,
-// aunque el mismo texto pegado directamente en el módulo de URLs sí se analizaba bien.
-function extractBareLinksFromText(text){
-  const re = /\b((?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.){1,40}[a-z]{2,24})(\/[^\s"'<>()]{0,2048})?/gi;
-  const found = [];
-  let m;
-  while((m = re.exec(text))){
-    const domain = m[1].toLowerCase();
-    if(DOMAIN_STOPLIST.has(domain) || /^\d+\.\d+$/.test(domain)) continue;
-    const tld = domain.slice(domain.lastIndexOf('.')+1);
-    if(!COMMON_TLDS.has(tld)) continue;
-    const before = text.slice(Math.max(0, m.index-8), m.index);
-    if(/https?:\/\/$/i.test(before)) continue; // ya lo capturará extractUrls() con protocolo
-    if(before.endsWith('@')) continue; // parte de un email (ej. "soporte@correos.es"), no es un enlace
-    found.push(domain + (m[2]||''));
-  }
-  return found;
-}
+// v226: el extractor común (extractLinks, módulo de URL) cubre enlaces con y sin protocolo.
 function extractSmsLinks(text){
-  return [...new Set([...extractUrls(text), ...extractBareLinksFromText(text)])];
+  return extractLinks(text, { mode:'sms' }).map(l=>l.raw);
 }
 
 /* ---------------------------------------------------------------------------
@@ -374,11 +355,6 @@ function analyzeSmsText(sender, text){
   }
 
   const urls = extractSmsLinks(text);
-  // Acortadores escritos sin protocolo («snip.ly/abc»): entran en el mismo análisis.
-  (text.match(/(?<![\w.@\/-])(?:[a-z0-9-]+\.)+[a-z]{2,}\/[^\s<>"']+/gi)||[]).forEach(m=>{
-    const c = m.replace(/[.,;:!?)]+$/,'');
-    if(isKnownShortenerHost(c.split('/')[0]) && !urls.some(u=>u.includes(c))) urls.push('https://'+c);
-  });
   let urlSection = '';
   // Hoisted fuera del if (antes locales a él) para que R1/detectSmsActionChains pueda
   // reutilizar el mismo análisis de URL ya hecho, sin volver a llamar a analyzeSingleUrl().
@@ -388,7 +364,9 @@ function analyzeSmsText(sender, text){
     analyzedUrls = urls.map(u=>analyzeSingleUrl(u));
     anyUrlHigh = analyzedUrls.some(r=>!r.error && r.findings.some(f=>f.sev==='high'));
     findings.push(...correlateLinkContext(analyzedUrls, text));
-    findings.push({ dim:'threat',sev: anyUrlHigh?'high':'med', evidenceGroup:'sms_url_evidence', title:`${urls.length} enlace(s) detectado(s) en el mensaje`, basic: anyUrlHigh ? 'El mensaje incluye enlaces y al menos uno de ellos dio señales serias de riesgo (los tienes analizados por separado más abajo).' : 'El mensaje incluye enlaces; están analizados por separado más abajo.', eli5:'Casi todos los SMS fraudulentos llevan un enlace, muchas veces acortado para no dejar ver a dónde lleva de verdad. Se ha revisado con el mismo detector que usa Vigía para direcciones web.', desc:'Los SMS fraudulentos casi siempre incluyen un enlace, a menudo acortado. Se analiza abajo con el mismo motor del módulo de URLs, incluyendo la opción de ver a dónde redirige realmente.'});
+    // v226 (A08): detectar un enlace no puntúa por sí solo; cuenta si el enlace tiene señales o el texto presiona.
+    const linkWeighs = linkPressureCues(text).length || analyzedUrls.some(r=>r.findings.some(f=>f.sev==='med' && f.id!=='url.known_shortener'));
+    findings.push({ dim:'threat',sev: anyUrlHigh?'high':(linkWeighs?'med':'ok'), evidenceGroup:'sms_url_evidence', title:`${urls.length} enlace(s) detectado(s) en el mensaje`, basic: anyUrlHigh ? 'El mensaje incluye enlaces y al menos uno de ellos dio señales serias de riesgo (los tienes analizados por separado más abajo).' : 'El mensaje incluye enlaces; están analizados por separado más abajo.', eli5:'Casi todos los SMS fraudulentos llevan un enlace, muchas veces acortado para no dejar ver a dónde lleva de verdad. Se ha revisado con el mismo detector que usa Vigía para direcciones web.', desc:'Los SMS fraudulentos casi siempre incluyen un enlace, a menudo acortado. Se analiza abajo con el mismo motor del módulo de URLs, incluyendo la opción de ver a dónde redirige realmente.'});
     const linkWord = analyzedUrls.length>1 ? 'enlaces encontrados' : 'enlace encontrado';
     urlSection = `<div class="result-block"><details class="eli5-details"><summary class="eli5-summary">Ver análisis del ${linkWord} en el SMS</summary><p class="hint" style="margin:8px 0 10px;">El resultado de arriba ya tiene en cuenta ${analyzedUrls.length>1?'estos enlaces':'este enlace'}. Esto es el análisis completo por separado, con el mismo motor que el módulo de Enlaces.</p>${analyzedUrls.map(renderUrlResult).join('')}</details></div>`;
   }
@@ -473,7 +451,7 @@ document.getElementById('sms-analyze-btn').addEventListener('click', ()=>{
   // código OTP legible en el propio historial persistido. redactSecretsForHistory() enmascara
   // secuencias de 4 a 8 dígitos (longitud habitual de un código de un solo uso) ANTES de truncar y
   // guardar — el análisis en sí (findings, score) no se toca, solo lo que se persiste para el historial.
-  saveHistory('sms', (sender?sender+': ':'') + redactSecretsForHistory(text).slice(0,60), score, {tags: Object.assign(
+  saveHistory('sms', (sender?sender+': ':'') + redactSecretsForHistory(text).slice(0,60), score, {unresolved: hasUnknownDestination(res.findings), tags: Object.assign(
     {}, brand?{brand}:{}, premium?{premium:true}:{}, spoofed?{spoofed:true}:{}, senderNonNumeric?{sender:senderNonNumeric}:{},
     chainIds.length?{chains:chainIds.join(',')}:{}
   )});

@@ -2,7 +2,7 @@
    Primer paso de la modularización progresiva: antes vivía como sección 3 del bloque v213 (sin cambios de lógica). Es modo estricto y
    ámbito propio; lo que necesita de la aplicación (reportStore, assessFindings, privAnonymizeReport…) lo lee de forma DIFERIDA como
    enlaces globales y siempre con comprobación typeof, igual que antes. Publica globalThis.VigiaExport y exporta los nombres para pruebas. */
-(globalThis.__vigiaParts = globalThis.__vigiaParts || []).push('modules/export@v225');
+(globalThis.__vigiaParts = globalThis.__vigiaParts || []).push('modules/export@v226');
 
 /* ---------- 3) Exportación JSON e indicadores observados (IOC) ---------- */
 const VIGIA_JSON_SCHEMA = 'vigia.report/1';
@@ -108,7 +108,7 @@ function vigiaBuildReportJson(report, opts){
     if(typeof assessFindings === 'function'){
       const moduleType = (typeof ASSESS_MODULE_ALIAS === 'object' && ASSESS_MODULE_ALIAS[src.kind]) || src.kind;
       const x = assessFindings(findings, moduleType);
-      assessment = { rules_version: x.rulesVersion, headline: x.headline, verdicts: { threat: x.verdicts.threat.applies ? { score: x.dims.threatScore, level: x.verdicts.threat.level } : null, authenticity: x.verdicts.authenticity.applies ? { score: x.dims.authenticityScore, level: x.verdicts.authenticity.level } : null, privacy: x.verdicts.privacy.applies ? { score: x.dims.privacyScore, level: x.verdicts.privacy.level } : null }, status: x.status, coverage: { state: x.coverage.state, local: x.coverage.local, external: x.coverage.external, limitations: x.coverage.limitations.length, checks: x.coverage.checks.map(c => ({ id: c.id, scope: c.scope, state: c.state })) }, signals: x.evidence.signals, checks_ok: x.evidence.checks_ok, dimensions: { threat: x.dims.hasThreat ? x.dims.threatScore : null, authenticity: x.dims.hasAuthenticity ? x.dims.authenticityScore : null, privacy: x.dims.hasPrivacy ? x.dims.privacyScore : null } };
+      assessment = { rules_version: x.rulesVersion, headline: x.headline, verdicts: { threat: x.verdicts.threat.applies ? { score: x.dims.threatScore, level: x.verdicts.threat.level } : null, authenticity: x.verdicts.authenticity.applies ? { score: x.dims.authenticityScore, level: x.verdicts.authenticity.level } : null, privacy: x.verdicts.privacy.applies ? { score: x.dims.privacyScore, level: x.verdicts.privacy.level } : null }, status: x.status, destination: x.destination, coverage: { state: x.coverage.state, local: x.coverage.local, external: x.coverage.external, limitations: x.coverage.limitations.length, checks: x.coverage.checks.map(c => ({ id: c.id, scope: c.scope, state: c.state })) }, signals: x.evidence.signals, checks_ok: x.evidence.checks_ok, dimensions: { threat: x.dims.hasThreat ? x.dims.threatScore : null, authenticity: x.dims.hasAuthenticity ? x.dims.authenticityScore : null, privacy: x.dims.hasPrivacy ? x.dims.privacyScore : null } };
     }
   }catch(_){ assessment = null; }
   const outFindings = findings.map((f, i) => {

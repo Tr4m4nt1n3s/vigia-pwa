@@ -31,7 +31,7 @@ Todo el análisis ocurre en tu propio navegador. Es un único archivo HTML: no h
 
 ---
 
-## 🧪 Desarrollo y publicación (v225)
+## 🧪 Desarrollo y publicación (v226)
 
 ```
 npm ci

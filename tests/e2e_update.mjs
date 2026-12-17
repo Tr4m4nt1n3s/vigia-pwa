@@ -1,21 +1,25 @@
-// A01 — actualización, integridad y offline del Service Worker REAL en Chromium. Parte de v224 (commit fijado) y genera una v226 sintética.
+// A01 — actualización, integridad y offline del Service Worker REAL en Chromium. Parte de la versión anterior (commit fijado) y genera la siguiente, sintética.
 import { chromium } from 'playwright';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { spawnSync } from 'node:child_process';
 import { startServer } from './static-server.mjs';
 const root = path.resolve(process.argv[2] || '.');
-const BASE = 'f01bd9b81074cd0932e21979f6ed2b5237d133ca';
+const BASE = process.env.PREV_COMMIT || 'a3d2071e96d190353262c76932844c7e1f6721cf';   // v225 publicada
+const buildOf = text => text.match(/const VIGIA_BUILD = '(v\d+)'/)[1];
+const CUR = buildOf(fs.readFileSync(path.join(root, 'js/analyzers/files.js'), 'utf8'));
+const NEXT = 'v' + (Number(CUR.slice(1)) + 1);
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vigia-e2e-'));
 const sh = (cmd, args, opts) => { const r = spawnSync(cmd, args, { encoding:'utf8', ...opts }); if(r.status !== 0) throw new Error(cmd + ' ' + args.join(' ') + ': ' + r.stderr); return r; };
 
-let v224 = process.env.V224_DIR;
-if(!v224){ v224 = path.join(tmp, 'v224'); fs.mkdirSync(v224); const tar = path.join(tmp, 'v224.tar');
-  sh('git', ['-C', root, 'archive', '-o', tar, BASE, 'index.html', 'sw.js', 'manifest.json', 'js', 'css', 'fonts', 'icons', 'vendor']); sh('tar', ['xf', tar, '-C', v224]); }
-// v226 sintética: nueva versión, HTML y CSS distintos.
+let prevDir = process.env.PREV_DIR;
+if(!prevDir){ prevDir = path.join(tmp, 'prev'); fs.mkdirSync(prevDir); const tar = path.join(tmp, 'prev.tar');
+  sh('git', ['-C', root, 'archive', '-o', tar, BASE, 'index.html', 'sw.js', 'manifest.json', 'js', 'css', 'fonts', 'icons', 'vendor']); sh('tar', ['xf', tar, '-C', prevDir]); }
+const PREV = buildOf(fs.readFileSync(path.join(prevDir, 'js/analyzers/files.js'), 'utf8'));
+// versión siguiente sintética: nueva versión, HTML y CSS distintos.
 const next = path.join(tmp, 'next');
 for(const f of ['index.html', 'sw.js', 'manifest.json', 'js', 'css', 'fonts', 'icons', 'vendor', 'tools']) fs.cpSync(path.join(root, f), path.join(next, f), { recursive:true });
 const edit = (f, fn) => fs.writeFileSync(path.join(next, f), fn(fs.readFileSync(path.join(next, f), 'utf8')));
-for(const f of fs.readdirSync(path.join(next, 'js'), { recursive:true }).filter(f => f.endsWith('.js'))) edit('js/' + f, s => s.replace("@v225')", "@v226')").replace("const VIGIA_BUILD = 'v225'", "const VIGIA_BUILD = 'v226'"));
-edit('sw.js', s => s.replace("'vigia-shell-v225'", "'vigia-shell-v226'"));
+for(const f of fs.readdirSync(path.join(next, 'js'), { recursive:true }).filter(f => f.endsWith('.js'))) edit('js/' + f, s => s.replace(`@${CUR}')`, `@${NEXT}')`).replace(`const VIGIA_BUILD = '${CUR}'`, `const VIGIA_BUILD = '${NEXT}'`));
+edit('sw.js', s => s.replace(`'vigia-shell-${CUR}'`, `'vigia-shell-${NEXT}'`));
 edit('index.html', s => s.replace('<head>', '<head>\n<meta name="x-marker" content="next">'));
 edit('css/vigia.css', s => s + '\n/* next */\n');
 sh('node', [path.join(next, 'tools/build.mjs'), '--write', next]);
@@ -50,36 +54,36 @@ const acceptUpdate = async p => { await p.click('#update-banner .btn'); await p.
   const s = await session(root); const p = await s.open(); await controlled(p);
   const want = (await import('node:fs')).readFileSync(path.join(root, 'sw.js'), 'utf8').match(/BUILD_ID = '(\w+)'/)[1];
   const st = await p.evaluate(async () => { const n = (await caches.keys())[0]; return { n, keys: (await (await caches.open(n)).keys()).length }; });
-  chk('instalación nueva: caché v225 ligada al contenido', st.n.startsWith('vigia-shell-v225.' + want + '@'), st);
+  chk(`instalación nueva: caché ${CUR} ligada al contenido`, st.n.startsWith(`vigia-shell-${CUR}.` + want + '@'), st);
   chk('instalación nueva: documento, partes y opcionales guardados (33)', st.keys === 33, st);
   s.server.state.down = true;
   await p.reload(); await controlled(p); const i = await info(p);
-  chk('offline: recarga coherente v225', coherent(i, 'v225'), i);
+  chk(`offline: recarga coherente ${CUR}`, coherent(i, `${CUR}`), i);
   const off = await p.evaluate(async () => ({ ids: analyzeSingleUrl('https://spoo.me/Correos10').findings.map(f => f.id),
     libs: await Promise.all(['vendor/jspdf-4.2.1.umd.min.js', 'vendor/jszip.min.js', 'vendor/jsQR.js', 'manifest.json'].map(u => fetch(u).then(r => r.ok, () => false))) }));
   chk('offline: el motor analiza', off.ids.includes('url.destination_unknown'), off.ids);
   chk('offline: librerías locales y manifest disponibles', off.libs.every(Boolean), off.libs);
   const p2 = await s.context.newPage(); await p2.goto(s.url + 'index.html?x=1'); await controlled(p2);
-  chk('offline: index.html con consulta usa el documento guardado', coherent(await info(p2), 'v225'));
+  chk('offline: index.html con consulta usa el documento guardado', coherent(await info(p2), `${CUR}`));
   chk('sin errores de página (instalación/offline)', !s.errors.length, s.errors); await s.close();
 }
 // 2) v224 → v225
 {
-  const s = await session(v224); const p = await s.open(); await controlled(p);
-  chk('punto de partida v224', coherent(await info(p), 'v224'));
+  const s = await session(prevDir); const p = await s.open(); await controlled(p);
+  chk(`punto de partida ${PREV}`, coherent(await info(p), `${PREV}`));
   await p.evaluate(() => localStorage.setItem('vigia_e2e_keep', 'dato'));
   s.server.state.root = root;
-  const u = await update(p); chk('v224→v225: la versión nueva queda en espera', u.waiting, u);
+  const u = await update(p); chk(`${PREV}→${CUR}: la versión nueva queda en espera`, u.waiting, u);
   await p.reload(); await controlled(p); let i = await info(p);
-  chk('v224→v225: antes de aceptar sigue v224 sin mezcla', coherent(i, 'v224'), i);
+  chk(`${PREV}→${CUR}: antes de aceptar sigue ${PREV} sin mezcla`, coherent(i, `${PREV}`), i);
   await p.locator('#update-banner .btn').waitFor();
   await Promise.all([p.waitForEvent('load'), acceptUpdate(p)]); await controlled(p); i = await info(p);
-  chk('v224→v225: tras aceptar, todo v225', coherent(i, 'v225'), i);
-  chk('v224→v225: solo queda la caché v225', i.caches.length === 1 && i.caches[0].startsWith('vigia-shell-v225.'), i.caches);
-  chk('v224→v225: se conserva localStorage', await p.evaluate(() => localStorage.getItem('vigia_e2e_keep') === 'dato'));
+  chk(`${PREV}→${CUR}: tras aceptar, todo ${CUR}`, coherent(i, `${CUR}`), i);
+  chk(`${PREV}→${CUR}: solo queda la caché ${CUR}`, i.caches.length === 1 && i.caches[0].startsWith(`vigia-shell-${CUR}.`), i.caches);
+  chk(`${PREV}→${CUR}: se conserva localStorage`, await p.evaluate(() => localStorage.getItem('vigia_e2e_keep') === 'dato'));
   s.server.state.down = true; await p.reload(); await controlled(p);
-  chk('v224→v225: offline después de actualizar', coherent(await info(p), 'v225'));
-  chk('sin errores de página (v224→v225)', !s.errors.length, s.errors); await s.close();
+  chk(`${PREV}→${CUR}: offline después de actualizar`, coherent(await info(p), `${CUR}`));
+  chk(`sin errores de página (${PREV}→${CUR})`, !s.errors.length, s.errors); await s.close();
 }
 // 3) Rollout interrumpido v225 → v226
 {
@@ -97,12 +101,12 @@ const acceptUpdate = async p => { await p.click('#update-banner .btn'); await p.
   for(const [name, override] of Object.entries(cases)){
     s.server.state.override = override;
     const u = await update(p); await p.reload(); await controlled(p); const i = await info(p);
-    chk(`rollout interrumpido (${name}): sigue v225, sin candidata`, !u.waiting && coherent(i, 'v225') && !i.marker && i.caches.length === 1, { u, i });
+    chk(`rollout interrumpido (${name}): sigue ${CUR}, sin candidata`, !u.waiting && coherent(i, `${CUR}`) && !i.marker && i.caches.length === 1, { u, i });
   }
   s.server.state.override = null;
   const u = await update(p); chk('rollout completado: ahora sí queda en espera', u.waiting, u);
   s.server.state.down = true; await p.reload(); await controlled(p); let i = await info(p);
-  chk('offline con actualización en espera: v225 coherente', coherent(i, 'v225') && !i.marker, i);
+  chk(`offline con actualización en espera: ${CUR} coherente`, coherent(i, `${CUR}`) && !i.marker, i);
   chk('sin errores de página (rollout)', !s.errors.length, s.errors); await s.close();
 }
 // 4) HTML publicado sin cambiar sw.js (escenario exacto de A01)
@@ -110,7 +114,7 @@ const acceptUpdate = async p => { await p.click('#update-banner .btn'); await p.
   const s = await session(root); const p = await s.open(); await controlled(p);
   s.server.state.override = rel => rel === '' ? { type:'text/html', body: fs.readFileSync(path.join(next, 'index.html')) } : null;
   await p.reload(); await controlled(p); await p.reload(); await controlled(p); const i = await info(p);
-  chk('A01: HTML nuevo en la red no sustituye ni pisa el de la versión activa', coherent(i, 'v225') && !i.marker, i);
+  chk('A01: HTML nuevo en la red no sustituye ni pisa el de la versión activa', coherent(i, `${CUR}`) && !i.marker, i);
   s.server.state.override = null; s.server.state.root = next;
   // entrada desalojada de la caché + servidor ya en otra compilación → no se entrega
   const served = await p.evaluate(async () => { const c = await caches.open((await caches.keys())[0]);
@@ -127,21 +131,21 @@ const acceptUpdate = async p => { await p.click('#update-banner .btn'); await p.
   await b.locator('#update-banner .btn').waitFor(); await acceptUpdate(b);
   const refused = await b.getByText('Hay un análisis en otra ventana').waitFor({ timeout:8000 }).then(() => true, () => false);
   chk('dos ventanas: se rechaza actualizar mientras la otra analiza', refused);
-  chk('dos ventanas: ambas siguen en v225', coherent(await info(a), 'v225') && coherent(await info(b), 'v225'));
+  chk(`dos ventanas: ambas siguen en ${CUR}`, coherent(await info(a), `${CUR}`) && coherent(await info(b), `${CUR}`));
   await b.getByRole('button', { name:'Entendido' }).click();
   await a.evaluate(() => document.getElementById('fake-busy').remove());
   await b.evaluate(() => vigiaShowUpdateBanner());
   await Promise.all([b.waitForEvent('load'), acceptUpdate(b)]); await controlled(b);
-  const ib = await info(b); chk('dos ventanas: la que actualiza queda en v226', coherent(ib, 'v226') && ib.marker, ib);
+  const ib = await info(b); chk(`dos ventanas: la que actualiza queda en ${NEXT}`, coherent(ib, `${NEXT}`) && ib.marker, ib);
   await a.getByText('Vigía se ha actualizado en otra ventana').first().waitFor({ timeout:8000 }).catch(() => {});
-  chk('dos ventanas: la otra avisa y no se recarga sola', (await a.locator('#update-banner').count()) === 1 && (await a.evaluate(() => VIGIA_BUILD)) === 'v225');
-  await a.reload(); await controlled(a); chk('dos ventanas: al recargar, v226 coherente', coherent(await info(a), 'v226'));
+  chk('dos ventanas: la otra avisa y no se recarga sola', (await a.locator('#update-banner').count()) === 1 && (await a.evaluate(() => VIGIA_BUILD)) === `${CUR}`);
+  await a.reload(); await controlled(a); chk(`dos ventanas: al recargar, ${NEXT} coherente`, coherent(await info(a), `${NEXT}`));
   chk('sin errores de página (dos ventanas)', !s.errors.length, s.errors); await s.close();
 }
 // 6) Primera instalación contra un despliegue a medias
 {
   const s = await session(root);
-  s.server.state.override = rel => rel === 'js/ui/guide.js' ? { body:'(self.__vigiaParts=self.__vigiaParts||[]).push("ui/guide@v224");' } : null;
+  s.server.state.override = rel => rel === 'js/ui/guide.js' ? { body:`(self.__vigiaParts=self.__vigiaParts||[]).push("ui/guide@${PREV}");` } : null;
   const p = await s.open();
   await p.waitForTimeout(3000);
   const st = await p.evaluate(async () => ({ controlled: !!navigator.serviceWorker.controller, caches: await caches.keys() }));

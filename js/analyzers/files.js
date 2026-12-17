@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/files@v225');
+(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/files@v226');
 /* =========================================================================
    MÓDULO 5 — Análisis de archivos: imágenes y documentos ofimáticos/PDF
    ========================================================================= */
@@ -2358,7 +2358,8 @@ async function decodeQrFromFile(file){
 // QR, para no llenarlo de entradas repetidas sin riesgo alguno por cada uno de hasta 8 enlaces —
 // pero siguen totalmente visibles en la tarjeta de detalle de cada enlace, renderizada más abajo.
 function analyzeEmbeddedQrUrls(text, findings, contextLabel, idPrefix){
-  const urls = extractUrls(text).slice(0,8);
+  const structured = /^qr\.(vcard|mecard|calendar|matmsg)$/.test(idPrefix);
+  const urls = extractLinks(text, { structured, semicolon: idPrefix==='qr.mecard' }).map(l=>l.url).slice(0,8);
   if(!urls.length) return '';
   const analyzed = urls.map(u=>analyzeSingleUrl(u));
   const capLabel = contextLabel.charAt(0).toUpperCase() + contextLabel.slice(1);
@@ -2937,7 +2938,7 @@ function renderQrOutcome(decodedText, imgLabel){
   const { findings, subType, extraHtml } = classifyAndAnalyzeQrContent(decodedText);
   const score = computeHeadlineScore(findings, 'archivos');
   const shownText = qrDisplaySafe(decodedText); // v206: secretos 2FA / ID de eSIM nunca en pantalla, historial ni informe
-  saveHistory('archivo', 'QR: ' + shownText.slice(0,50), score);
+  saveHistory('archivo', 'QR: ' + shownText.slice(0,50), score, {unresolved: hasUnknownDestination(findings)});
   const uid = 'qr' + Math.random().toString(36).slice(2,10);
   registerReport(uid, {
     kind:'qr', title:'Informe de análisis de código QR', subject:`${subType}: ${shownText.slice(0,100)}`,
@@ -5062,7 +5063,7 @@ async function analyzeArchiveFile(file){
    liberación de datos temporales (URLs blob:, informes, cachés de correo) y PDF con datos enmascarados. Ver el bloque «v209» al inicio de los scripts. */
 /* v213 — Technical Consolidation: componentes de terceros autohospedados (vendor/) con respaldo a CDN bajo consentimiento, extracción de cadenas
    en Web Worker para binarios grandes, exportación JSON + indicadores observados (IOC) y pruebas/documentación en tests/ y docs/. Ver el bloque «v213». */
-const VIGIA_BUILD = 'v225'; // versión de esta compilación; el nombre de caché del Service Worker (vigia-shell-v225) debe coincidir
+const VIGIA_BUILD = 'v226'; // versión de esta compilación; el nombre de caché del Service Worker (vigia-shell-v225) debe coincidir
 try{ const vEl = document.getElementById('vigia-version'); if(vEl) vEl.textContent = 'Vigía ' + VIGIA_BUILD; }catch(_){ /* sin pie */ }
 const ARTIFACT_EXT_KINDS = Object.freeze({
   png:'image', jpg:'image', jpeg:'image', gif:'image', bmp:'image', webp:'image', svg:'image',
