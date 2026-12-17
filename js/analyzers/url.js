@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/url@v226');
+(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/url@v227');
 /* =========================================================================
    MÓDULO 1 — Análisis de URLs, dominios e IPs
    ========================================================================= */
@@ -40,9 +40,17 @@ function looksLikeUnknownShortener(u){
 /* v226 (A03) — EXTRACTOR COMÚN de enlaces (URL, SMS, correo, QR). mode 'sms': admite dominios sueltos;
    'contextual' (correo, adjuntos, QR): sin esquema exige ruta, «www.» o una palabra que invite a visitarlo. */
 const LINK_LIMITS = { chars:200000, links:200 };
+const LINK_MAX_ANALYZED = 100, LINK_MAX_CARDS = 8;   // v227: se analizan hasta 100; se dibujan 8 tarjetas
+let linkCapHits = 0;                                 // cuántas veces el extractor ha dejado texto o enlaces fuera
+function omittedLinksFinding(ns, examined, total){
+  return { sev:'low', role:'limitation', dim:'threat', id: ns + '.links_omitted', confidence:1, evidence:{ state:'exceeded', analyzed:examined, total },
+    title: total != null ? `Enlaces sin analizar: ${total - examined} de ${total}` : 'Hay más enlaces o texto de los que se revisan',
+    desc:'Se ha alcanzado un límite de seguridad. Lo que queda fuera NO se ha examinado.' };
+}
 function extractLinks(text, opts){
   const o = opts || {}, out = [], seen = new Set();
   let t = String(text || '').slice(0, LINK_LIMITS.chars);
+  if(String(text || '').length > LINK_LIMITS.chars) linkCapHits++;
   if(o.structured) t = t.replace(/\r?\n[ \t]/g, '').replace(/\\([:;,\/\\])/g, '$1');
   if(o.semicolon) t = t.replace(/;/g, ' ');
   const add = (raw, bare, index)=>{
@@ -62,6 +70,7 @@ function extractLinks(text, opts){
     if(o.mode !== 'sms' && !(tail.length > 1 || host.startsWith('www.') || invited)) continue;
     add(host + (m[2]||'') + tail, true, m.index);
   }
+  if(out.length >= LINK_LIMITS.links) linkCapHits++;
   return out.sort((a,b)=>a.index-b.index).slice(0, LINK_LIMITS.links);
 }
 
@@ -119,6 +128,8 @@ function correlateLinkContext(analyzed, text){
     const group = all.filter(f=>f.id===id).sort((a,b)=>rank(b)-rank(a));
     return group.length ? [Object.assign({}, group[0], { evidence:Object.assign({}, group[0].evidence, { hosts:[...new Set(group.map(f=>f.evidence.host))] }) })] : [];
   });
+  // v227: las limitaciones de cada enlace (p. ej. URL recortada) llegan al veredicto del mensaje.
+  analyzed.filter(r=>r && !r.error).flatMap(r=>r.findings).forEach(f=>{ if(f.id!=='url.destination_unknown' && isLimitationFinding(f) && !out.some(o=>o.id===f.id)) out.push(f); });
   const hidden = out.find(f=>f.id==='url.destination_unknown' && f.evidence.kind!=='unknown');
   if(!hidden) return out;
   const t = String(text||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
@@ -803,7 +814,7 @@ async function runDnsAdvanced(domain, opts){
    lo que queda fuera (nunca en silencio: lo no analizado no puede interpretarse como «sin hallazgos»). */
 const INPUT_LIMITS = { urlChars:500000, urlLines:200, urlLineChars:8192, smsChars:20000, ipChars:100000, ipLines:200, netlogChars:2000000, emailChars:3000000 };
 function inputTruncatedFinding(kind, original, kept){
-  return { sev:'low', dim:'threat', id: kind + '.input_truncated', confidence:1, evidence:{ original_chars:original, analyzed_chars:kept }, title:'Texto demasiado largo: solo se ha analizado una parte',
+  return { sev:'low', role:'limitation', dim:'threat', id: kind + '.input_truncated', confidence:1, evidence:{ state:'partial', original_chars:original, analyzed_chars:kept }, title:'Texto demasiado largo: solo se ha analizado una parte',
     desc:`Vigía limita lo que analiza de una vez para no bloquearse con entradas enormes (que además pueden ser hostiles). Se han analizado los primeros ${kept} de ${original} caracteres. Lo que queda fuera NO se ha examinado: la ausencia de hallazgos no cubre esa parte.` };
 }
 const EXT_LIMITS = { timeoutMs:15000, maxBytes:2*1024*1024, maxString:20000, maxArray:2000, maxDepth:14, maxNodes:60000 };
@@ -1260,6 +1271,7 @@ document.addEventListener('click', async (e)=>{
   const timeoutId = setTimeout(()=>controller.abort(), 20000);
   try{
     const siblings = await findBrandSiblingDomains(brand, domain, controller.signal);
+    recordExternalCheck(btn.closest('.card')?.querySelector('.url-intel-btn')?.dataset.reportUid, 'url.tls', 'partial', 'Solo se buscaron dominios similares en CT; el detalle está en pantalla');
     box.innerHTML = renderFindings(analyzeSiblingDomains(brand, siblings), 'url');
   }catch(err){
     box.innerHTML = renderFindings([{sev:'low', id:'ct.siblings_query_unavailable', confidence:1, evidence:{errorMessage:err.message||null}, title:'Consulta externa no disponible: búsqueda de dominios similares', desc:isPrivacyBlockError(err) ? (privBlockLead(err) + err.message + '). Esto no es una señal sobre el dominio.') : `crt.sh no ha respondido a tiempo aquí (${err.name==='AbortError'?'tardó demasiado':(err.message||'error de red')}). Puedes intentarlo de nuevo, o buscar manualmente en crt.sh.`}], 'url');
@@ -2397,8 +2409,8 @@ document.addEventListener('click', async (e)=>{
   if(open){ const domain = decodeURIComponent(open.dataset.domain); const box = document.getElementById(open.dataset.target); if(!box) return; if(box.dataset.open === '1'){ box.innerHTML = ''; box.dataset.open = ''; return; } box.dataset.open = '1';
     box.innerHTML = `<div class="result-block"><h3>Análisis DNS avanzado de <span style="font-family:var(--mono)">${escapeHtml(domain)}</span></h3><p class="hint">Al confirmar, Vigía enviará a <b>cloudflare-dns.com</b> (DNS sobre HTTPS) el nombre <b>${escapeHtml(domain)}</b> y los nombres de su cadena CNAME, para comprobar: <b>DNSSEC</b> (seguro / sin firmar / roto), la <b>cadena CNAME</b> (CDN, plataformas de terceros, destino colgante) y, si lo pegas, tu <b>certificado TLS</b> (se analiza sin red). No se envía nada más. Al terminar verás la lista exacta de consultas realizadas.</p><label class="hint" for="${open.dataset.target}-pem">Certificado TLS opcional (PEM). Un navegador no puede leer el certificado de un servidor remoto; pégalo aquí si quieres analizarlo:</label><textarea id="${open.dataset.target}-pem" class="dns-adv-pem" rows="4" placeholder="-----BEGIN CERTIFICATE-----&#10;…&#10;-----END CERTIFICATE-----" style="width:100%;font-family:var(--mono);font-size:12px;"></textarea><div class="row mt"><button class="btn dns-adv-run" data-domain="${encodeURIComponent(domain)}" data-target="${open.dataset.target}">Confirmar y ejecutar</button></div><div id="${open.dataset.target}-out" class="mt"></div></div>`; return; }
   if(run){ const domain = decodeURIComponent(run.dataset.domain); const out = document.getElementById(run.dataset.target + '-out'); const pem = (document.getElementById(run.dataset.target + '-pem') || {}).value || ''; run.disabled = true; const orig = run.textContent; run.innerHTML = '<span class="spinner"></span> consultando…';
-    const _op = privOpBegin('DNS avanzado · ' + domain); try{ const _pv = privInternalHostReason(domain); if(_pv) throw privError('private_target', 'No se consulta «' + domain + '»: ' + _pv); const r = await runDnsAdvanced(domain, { pem }); out.innerHTML = renderFindings(r.findings, 'url'); }
-    catch(err){ out.innerHTML = `<p class="hint">El análisis DNS avanzado no se pudo completar (${escapeHtml(err.message || 'error')}).</p>`; }
+    const _op = privOpBegin('DNS avanzado · ' + domain); try{ const _pv = privInternalHostReason(domain); if(_pv) throw privError('private_target', 'No se consulta «' + domain + '»: ' + _pv); const r = await runDnsAdvanced(domain, { pem }); out.innerHTML = renderFindings(r.findings, 'url'); const ruid = run.closest('.card')?.querySelector('.url-intel-btn')?.dataset.reportUid; recordExternalCheck(ruid, 'url.tls', 'partial', 'Consultado; el detalle DNS/TLS está solo en pantalla'); }
+      catch(err){ out.innerHTML = `<p class="hint">El análisis DNS avanzado no se pudo completar (${escapeHtml(err.message || 'error')}).</p>`; }
     finally { privOpEnd(_op); run.disabled = false; run.textContent = orig; } return; }
 });
 document.addEventListener('click', async (e)=>{
@@ -2556,6 +2568,11 @@ document.addEventListener('click', async (e)=>{
     }
   }
   { const ruid = btn.dataset.reportUid;
+    if(!privacyStop){
+      const has = id => findings.some(f => f.id === id);
+      recordExternalCheck(ruid, 'url.dns', has('dns.query_unavailable') ? 'failed' : (has('dns.resolution_unavailable') ? 'partial' : 'completed'));
+      recordExternalCheck(ruid, 'url.rdap', has('dns.rdap_unavailable') ? 'failed' : 'completed');
+    }
     box.innerHTML = renderFindings(findings, 'url') + (ruid && relatedIps.length ? '<p class="hint mt"><b>IP a las que resuelve este dominio.</b> Cada IP es un dato distinto: se comprueba por separado y pide su propio permiso.</p>' + relatedIps.map(ip => renderNetworkChecks(ip, ruid)).join('') : ''); }
   privOpEnd(_op);
   btn.disabled = false;
@@ -2935,7 +2952,8 @@ function buildNonWebSchemeFinding(info){
 function analyzeSingleUrl(raw, depth=0){
   const findings = [];
   if(typeof raw === 'string' && raw.length > INPUT_LIMITS.urlLineChars){
-    findings.push({ sev:'low', dim:'threat', id:'url.too_long_truncated', confidence:1, evidence:{ original_chars:raw.length, analyzed_chars:INPUT_LIMITS.urlLineChars }, title:'URL extraordinariamente larga: solo se ha analizado el principio', desc:`Esta URL tiene ${raw.length} caracteres (lo normal son menos de 2.000). Vigía analiza solo los primeros ${INPUT_LIMITS.urlLineChars}; el resto NO se ha examinado. Una URL así de larga es poco habitual y puede servir para ocultar el destino real o para colapsar herramientas de análisis.` });
+    findings.push({ sev:'low', role:'limitation', dim:'threat', id:'url.too_long_truncated', confidence:1, evidence:{ state:'partial', original_chars:raw.length, analyzed_chars:INPUT_LIMITS.urlLineChars }, title:'URL extraordinariamente larga: solo se ha analizado el principio', desc:`Esta URL tiene ${raw.length} caracteres (lo normal son menos de 2.000). Vigía analiza solo los primeros ${INPUT_LIMITS.urlLineChars}; el resto NO se ha examinado. Una URL así de larga es poco habitual y puede servir para ocultar el destino real o para colapsar herramientas de análisis.` });
+    findings.push({ sev:'low', dim:'threat', id:'url.excessive_length', confidence:1, evidence:{ original_chars:raw.length }, title:'URL extraordinariamente larga', desc:'Lo normal son menos de 2.000 caracteres. Puede servir para ocultar el destino real.' });
     raw = raw.slice(0, INPUT_LIMITS.urlLineChars);
   }
   const schemeHit = detectNonWebScheme(raw);
@@ -3244,6 +3262,7 @@ function analyzeSingleUrl(raw, depth=0){
   const structuralFingerprint = fnv1aHash(fingerprintInput);
   findings.push({sev:'ok', id:'url.structural_fingerprint', confidence:1, evidence:{fingerprint:structuralFingerprint}, title:`Huella estructural: ${structuralFingerprint} · dato informativo, no acredita seguridad`, desc:'Combina TLD, nº de subdominios, guiones, entropía, coincidencia de marca y longitud en un identificador compacto. No es un hash de seguridad, sino una forma de detectar si el mismo patrón de dominio sospechoso reaparece en distintos análisis de tu Historial, típico de kits de phishing reutilizados en muchos dominios distintos.'});
 
+  noteCheck(findings, 'url.local', 'motor local de Vigía');
   return { raw, url:u, host, findings, nested, sensitiveCount:sens.items.length, error:false };
 }
 
@@ -3254,7 +3273,7 @@ function renderUrlResult(res){
   const brand = extractBrandTag(res.findings);
   checkDomainBrandCorrelation(res.host, brand, 'url', res.findings);
   const score = computeHeadlineScore(res.findings, 'url');
-  saveHistory('url', res.host, score, {unresolved: hasUnknownDestination(res.findings), tags: Object.assign({domain: res.host}, brand?{brand}:{})});
+  saveHistory('url', res.host, score, {unresolved: hasUnknownDestination(res.findings), tags: Object.assign({domain: res.host}, brand?{brand}:{}), findings: res.findings});
   const manualLinks = [
     {dest:'urlscan', name:'urlscan.io', href:'https://urlscan.io/search/#'+encodeURIComponent(res.host)},
     {dest:'scanmalware', name:'ScanMalware', href:'https://scanmalware.com/search?q='+encodeURIComponent(res.host)},
@@ -3334,6 +3353,7 @@ document.getElementById('url-analyze-btn').addEventListener('click', ()=>{
   if(raw.length < rawFull.length) batchNotes.push(`El texto pegado tiene ${rawFull.length} caracteres; solo se han leído los primeros ${INPUT_LIMITS.urlChars}.`);
   if(lines.length > INPUT_LIMITS.urlLines){ batchNotes.push(`Hay ${lines.length} líneas; solo se analizan las primeras ${INPUT_LIMITS.urlLines}. Pega el resto en otra tanda: lo que queda fuera NO se ha examinado.`); lines = lines.slice(0, INPUT_LIMITS.urlLines); }
   const results = lines.map(l=>analyzeSingleUrl(l));
+  if(batchNotes.length && results.length) results[results.length-1].findings.push({ sev:'low', role:'limitation', dim:'threat', id:'url.batch_truncated', confidence:1, evidence:{ state:'partial' }, title:'Lote recortado: parte del texto pegado no se ha analizado', desc:batchNotes.join(' ') });
   out.innerHTML = (batchNotes.length ? `<p class="hint" role="status">⚠ ${batchNotes.map(escapeHtml).join(' ')}</p>` : '') + results.map(renderUrlResult).join('');
   document.getElementById('url-count-hint').textContent = `${lines.length} URL(s) analizada(s)`;
   const uids = [...new Set([...out.querySelectorAll('.export-pdf-btn[data-uid]')].map(b=>b.dataset.uid))]; // v209: hay dos botones por informe
@@ -3458,9 +3478,11 @@ document.addEventListener('click', async (e)=>{
   box.innerHTML = '';
   try{
     const data = await resolveRedirectChain(rawUrl);
+    recordExternalCheck(btn.dataset.uid, 'url.redirects', 'completed');
     box.innerHTML = renderChainHops(data) + ((data.privacyRedactions && data.privacyRedactions.length)
       ? `<p class="hint mt">Antes de enviar el enlace se eliminaron ${data.privacyRedactions.length === 1 ? 'un valor sensible' : data.privacyRedactions.length + ' valores sensibles'} (${escapeHtml(data.privacyRedactions.map(r => r.name).join(', '))}); el resultado puede diferir del que verías con el enlace completo.</p>` : '');
   }catch(err){
+    if(!isPrivacyBlockError(err)) recordExternalCheck(btn.dataset.uid, 'url.redirects', 'failed', 'No se pudo trazar la cadena de redirecciones');
     box.innerHTML = isPrivacyBlockError(err)
       ? `<p class="hint">${escapeHtml(err.message)}.</p>`
       : `<p class="hint">No se pudo contactar con el servicio de trazado de redirecciones (${escapeHtml(err.message||'error de red')}). Comprueba tu conexión o inténtalo de nuevo en unos segundos — esto no afecta al análisis de patrones de la URL de más arriba, que ya ha terminado.</p>`;
@@ -3769,7 +3791,7 @@ function renderIpResult(res){
     return `<div class="card"><div class="hint" style="font-family:var(--mono);margin-bottom:8px;">${escapeHtml(res.ip)}</div>${renderFindings(res.findings, 'ip')}</div>`;
   }
   const score = computeHeadlineScore(res.findings, 'ip');
-  saveHistory('url', res.ip, score);
+  saveHistory('url', res.ip, score, {findings: res.findings, module: 'ip'});
   const uid = 'ip' + Math.random().toString(36).slice(2,10);
   registerReport(uid, {
     kind:'ip', title:'Informe de análisis de IP pública', subject: res.ip, score, findings: res.findings,
@@ -3978,7 +4000,7 @@ document.getElementById('webrtc-leak-btn').addEventListener('click', async ()=>{
     }
 
     const score = computeHeadlineScore(findings, 'webrtc');
-    saveHistory('url', 'Test de fuga WebRTC', score);
+    saveHistory('url', 'Test de fuga WebRTC', score, {findings, module: 'webrtc'});
     const uid = 'wrtc' + Math.random().toString(36).slice(2,10);
     registerReport(uid, {
       kind:'dns-leak', title:'Informe de comprobación de fugas de IP (WebRTC)', subject: httpIp || 'IP pública desconocida', score, findings,

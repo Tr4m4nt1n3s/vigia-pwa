@@ -1,0 +1,1214 @@
+diff --git a/README.md b/README.md
+index 2ce2757..51a341c 100644
+--- a/README.md
++++ b/README.md
+@@ -31,7 +31,11 @@ Todo el análisis ocurre en tu propio navegador. Es un único archivo HTML: no h
+ 
+ ---
+ 
+-## 🧪 Desarrollo y publicación (v226)
++## 🧾 Cobertura e informes (v227)
++
++Vigía registra qué comprobaciones ha ejecutado y cuáles quedan incompletas, y lo refleja en el veredicto, el historial y los informes JSON/PDF. Detalle en `docs/V227_COBERTURA_INFORMES.md`.
++
++## 🧪 Desarrollo y publicación (v227)
+ 
+ ```
+ npm ci
+diff --git a/build-manifest.json b/build-manifest.json
+index 010cafc..3388b8f 100644
+--- a/build-manifest.json
++++ b/build-manifest.json
+@@ -1,6 +1,6 @@
+ {
+-  "build": "v226",
+-  "buildId": "2505a4171b3d",
++  "build": "v227",
++  "buildId": "bc42f598d07c",
+   "files": {
+     "index.html": "sha384-SOSoZNdoFf+rZ3s71kAPpHiPSLUh+FHupg+2A3y3fHN7kFlNmbYsRO/K2UCizIW8",
+     "css/vigia.css": "sha384-FHdCBSjo0HdbaBucXMfoYrtVGYxIhfaAHR0S+HyEo/BJPBiZTSL4sUSifwt3VYtx",
+@@ -14,23 +14,23 @@
+     "icons/favicon.svg": "sha384-18BTvXYCdVtkGXRpj0U0LysAguAs8sl7xKXeesk8g/lj9Lflq3BTVt5RN6QlrIZm",
+     "icons/icon-192.png": "sha384-hvDTE+3MCMlNK7W5H7cQEMCKkrwoGCKzEg/2oiR5XfSRzLfVPHUWC4l6E2fiYlpk",
+     "icons/icon-512.png": "sha384-5/Z8U95BSFH7AeZcxf5l6XSkq0DAIwnI9HFTdNDcrc1L+FeIMJ3vJ9nvvOdb9n8N",
+-    "js/analyzers/app.js": "sha384-zHg8FB2jGPWZC9RhKtjWAN9HgYNKDbyFEbKPZ7u9zgv+m8L3OT77JTV0NPmfETW4",
+-    "js/analyzers/email.js": "sha384-BC+FQ+p0dsR9xUe+5U0KGVghT/WhSFK/Wil1E6cOViI8DO+h1mjQGlDs6T67Ii8K",
+-    "js/analyzers/files.js": "sha384-335ap7ulFGg3D4huKQ0IWyqM5G+f6XamocrEktWgSUVCaRbMJR3mYFtUwD2akmpa",
+-    "js/analyzers/sms.js": "sha384-MnIOtTXRpKLB04fy0tzHddlTeHGvEibiLSNx2Q+43h0s3VQAd20IbtJb5RXJlF6M",
+-    "js/analyzers/url.js": "sha384-KK1kW4HJuLxBwoVby01ZF9LGiXa9V5NgdNDyZynqEdMrpn632zAaJSwC32nQ8gpG",
+-    "js/boot/antiframe.js": "sha384-mgQm37Ve9MypVgEVcuLkeidzMBlRyb6TviOqpY9mZ6Mb4DVZ68GAfRfPbxWjljue",
+-    "js/core/platform.js": "sha384-DbbXuFP2Q6eaXIKq5AEex12/czErEUX5CEMXH3PyLb0eP4Qjiwa3LRPTCmm8CvXc",
+-    "js/core/utils-scoring.js": "sha384-K195MZzfhMz3A1UOfNOx5xr7gRpzzU/i93T8CGTTuoramoSckOpo4ezujvHJ5CzU",
+-    "js/modules/export.js": "sha384-P+g2k4mfgsTvlc/B5GTKgxNyq/f5PQDeQftTfKAS8gt+44GK/sjjSmtr+W7eixSq",
+-    "js/privacy/privacy-center.js": "sha384-fShKmAnfUki5RJ2hqSHC2hjQkZbGpkr7/Vbn8uVEklak87L6XaBKGjDybzFqtQla",
+-    "js/ui/contact.js": "sha384-J1I/VTLirbxsvItRAyjDfiPYty6k+BABSrVSYNj/r7krYOetP9sy+h0BE7nlWk+i",
+-    "js/ui/guide.js": "sha384-nubXLUTjw1aGbd56Kn2pbcEWco66UMUsAyAS0iTvr0PY+YU3rf2PYJRZQzkTESMY",
+-    "js/ui/incident-response.js": "sha384-zR1YM5pBO+RYEi4Slqfa6CE0bJO7UZEEcPSc/VFcVKhIQRPHYXrscoW8t5v/xsmq",
+-    "js/ui/install-guide.js": "sha384-D4bgCjR46es91o3nYgxp28p+qbjacaBa8rUV9FIgySD98P42vwxUjC2dvGuJoR9e",
+-    "js/ui/keyboard.js": "sha384-5ggFFYQVTi12ywOJVqAamGv8sRhVQAyfV4R81qFcdRG9vcJSMCDE6lN5gO8GLLyP",
+-    "js/ui/navigation.js": "sha384-tLHKelb/5gT6wBh8jsb4Jj42G8sXizZkD+87Ov/5HlBNm255G9pnbD4fmx3ydtIC",
+-    "js/ui/pwa.js": "sha384-KLWL0wRO9wDx5yFBEZYN937X158JclMGYSsRG5XsXrwE1r8pyV7CjJZDnA0y0Qii",
++    "js/analyzers/app.js": "sha384-Wu6dSwwfDnokuPOnmQGUrr+PpopbyhqPRQmEXUW+80gLn6pdrW66qw4QBGdivPUx",
++    "js/analyzers/email.js": "sha384-rDt68eze254Kym/48FpIGu0Iq3xNO5eOAqDVXzShjIStvtLe/+KyNRX9ZNNAem8l",
++    "js/analyzers/files.js": "sha384-+2G0rlzCYzIsdJ3VUEKD/QuulSmeoamq3tQIJJy+lUltHixCDMuL9XoAgsG96zw2",
++    "js/analyzers/sms.js": "sha384-EeV40jG1JQutl+hjkGncnpzG9hbVbepGC81N4ExEE9/P5cNnHab0vwpXVtdg/02F",
++    "js/analyzers/url.js": "sha384-rD/2xvdDftg8b4rzGEU9ZR2Fovpq1aHwIhEoTBP1U5yF+dOefsaCdfuVB762zlOx",
++    "js/boot/antiframe.js": "sha384-gBEvSuLzoWyUsSOgnBdlCxMtKfbxqYGdb/MHGgGf3KjIWjL898sYFqrhGo/0OUEk",
++    "js/core/platform.js": "sha384-E0QJBIx83HR7j7n29KNfdbG9cMYdrmsE8QYTzevnHUMEHvMgDaJP5Rxwam7MSvqs",
++    "js/core/utils-scoring.js": "sha384-fsqruBkMVrEtfF9kmJwlO4dQZ3JlalSOq9U4czgJdM9XMBf3s/C/BiymnrZTwM2+",
++    "js/modules/export.js": "sha384-bvF9tqtER/bZDtyAT6SKQ1AWCfGoulx4QnJ4UEuZaUy3k/COdE1j94AZrhvZGOYn",
++    "js/privacy/privacy-center.js": "sha384-RDyufofgS+LOhWx+z2Ciz/cBc1QVymF9kOcAwHkVP5D8ueEqIHcrk0E/yUGtsXz6",
++    "js/ui/contact.js": "sha384-EEz01oVIcaazCs3VZ+RXlPBi45pq0YAEhGT1O68acV8iYB/AF1DpVi1X2E/A/XLz",
++    "js/ui/guide.js": "sha384-RjNFo3VBADTzVfxYUH7cYygitrt5xdLl7DcbZCXk45lAV294LMDc5hi02GWrIa/X",
++    "js/ui/incident-response.js": "sha384-nNPSk9/6tZTyGHeRZ7C4li6PXVx6Z9/EvHk5SG5YcaowyXFoSUsP9DxTHptFCe/X",
++    "js/ui/install-guide.js": "sha384-bpZkpmcEQPqt+IHLPhrIh2UMoOUsurKS+w3CNe4qp1i1h1LjuRe+6CEqTIsHyFdS",
++    "js/ui/keyboard.js": "sha384-Cc/jFpsGLxNPKFwgST3W4y2Arm7v0INTaKF4FJmw7+AfNnZ6h7jJIuM7KbMqT5FO",
++    "js/ui/navigation.js": "sha384-53PXYmKY00z4eN1vqfS3WknnjJqzteKpUdw2RN7oexrW+14YEUgePE4GTz/WPvXA",
++    "js/ui/pwa.js": "sha384-Yrx2pNG/KVJqczoLAHbNbsU7A+vIqi8hjiy64mVCtZG+cB9SqcmnOQYvtOJ3OuFS",
+     "manifest.json": "sha384-lSD8eVXrEyfNgXJ50/5wkGGOllHBX0SYbgyHm38oYfvMdTUattG6KdOhAvnLlkT/",
+     "vendor/jsQR.js": "sha384-b5Ya4Bq3qCyz39m2ISh+4DxjAIljdeFwK/BsXLuj9gugaNwAcj/ia15fxNZL9Nlx",
+     "vendor/jspdf-4.2.1.umd.min.js": "sha384-qovJwSBbRDPP5cEjCp8S0UP66wrvnjaa60XMOGzTNanrThcrGfXfnZkvgY8N1KT3",
+diff --git a/docs/V227_COBERTURA_INFORMES.md b/docs/V227_COBERTURA_INFORMES.md
+new file mode 100644
+index 0000000..29f4ece
+--- /dev/null
++++ b/docs/V227_COBERTURA_INFORMES.md
+@@ -0,0 +1,28 @@
++# v227 — Cobertura, evidencia e informes (A05, A09)
++
++## Registro de comprobaciones (CheckRun)
++Estados: completada, parcial, fallida, no solicitada, no aplicable, no soportada y no ejecutada.
++«Completada» exige constancia de ejecución o resultados; la ausencia de hallazgos no basta.
++La constancia la registra el motor al ejecutar el módulo; no certifica que se haya revisado todo lo posible.
++
++## Reglas 2026.12.17-v227 (`js/core/utils-scoring.js`)
++- Una limitación no suma puntuación. Una señal grave puede además limitar la cobertura.
++- Sin señales y con cobertura incompleta: «No es concluyente».
++- APK/IPA/ejecutables: una firma presente sin verificación completa deja cobertura parcial.
++- Enlaces: se analizan hasta 100 por correo, QR o documento; el resto se declara omitido.
++
++## Informes e IOC
++- JSON `vigia.report/2` y `vigia.batch/2`: `coverage.limitation_list` y, por comprobación, `source`, `reason`, `examined`, `total`.
++- IOC de IP: `scope` sale de `classifyAddressScope` y `public` es booleano.
++- PDF: sección «Cobertura y comprobaciones», también enmascarado.
++- Historial: solo estado de cobertura y número de limitaciones.
++
++## Cambios de comportamiento respecto a v226
++- Los hallazgos que pasan a ser limitaciones (alcance de firma APK, archivo corrupto…) dejan de sumar puntos.
++- Un APK/IPA sin otras señales ya no sale en verde: su firma no se verifica.
++
++## Límites conocidos
++- Las consultas opcionales posteriores se registran en JSON/PDF; no recalculan el veredicto en pantalla ni el historial.
++- DNS/TLS avanzado y CT figuran como «parcial»: su detalle no se incorpora al informe.
++- No se han auditado todos los topes internos (p. ej. objetos PDF o DEX).
++- Pendiente de la hoja de ruta: corpus de precisión/recall y tiempos.
+diff --git a/js/analyzers/app.js b/js/analyzers/app.js
+index 82e35ce..8523e57 100644
+--- a/js/analyzers/app.js
++++ b/js/analyzers/app.js
+@@ -1,4 +1,4 @@
+-(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/app@v226');
++(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/app@v227');
+ /* =========================================================================
+    MÓDULO 3 — Análisis de apps móviles (complemento a MTD)
+    ========================================================================= */
+@@ -144,7 +144,7 @@ document.getElementById('app-analyze-btn').addEventListener('click', ()=>{
+   checkDomainBrandCorrelation(null, brand, 'app', findings);
+   const score = computeHeadlineScore(findings, 'apps');
+   const editorTags = extractEditorTag(findings, publisher);
+-  saveHistory('app', name || id, score, {tags: Object.assign({}, brand?{brand}:{}, editorTags)});
++  saveHistory('app', name || id, score, {tags: Object.assign({}, brand?{brand}:{}, editorTags), findings});
+   const uid = 'a' + Math.random().toString(36).slice(2,10);
+   registerReport(uid, {
+     kind: 'app', title: 'Informe de análisis de app móvil (formulario manual)',
+@@ -3243,7 +3243,7 @@ document.getElementById('appfile-analyze-btn').addEventListener('click', async (
+     const score = computeHeadlineScore(res.findings, 'apps');
+     const editorTags = extractEditorTag(res.findings, res.certSubjectCN || res.certSubjectO);
+     const trackers = extractTrackerTags(res.findings);
+-    saveHistory('app', res.subject, score, {hash, tags: Object.assign({}, brand?{brand}:{}, editorTags, trackers.length?{trackers}:{})});
++    saveHistory('app', res.subject, score, {hash, tags: Object.assign({}, brand?{brand}:{}, editorTags, trackers.length?{trackers}:{}), findings: res.findings});
+     const uid = 'af' + Math.random().toString(36).slice(2,10);
+     registerReport(uid, {
+       kind: 'app-paquete', title: `Informe de análisis de app móvil (${isApk?'APK':'IPA'})`,
+@@ -3687,7 +3687,7 @@ function renderIosResult(app){
+   checkDomainBrandCorrelation(null, brand, 'app', findings);
+   const score = computeHeadlineScore(findings, 'apps');
+   const editorTags = extractEditorTag(findings, app.sellerName);
+-  saveHistory('app', app.trackName || bundleId, score, {tags: Object.assign({}, brand?{brand}:{}, editorTags)});
++  saveHistory('app', app.trackName || bundleId, score, {tags: Object.assign({}, brand?{brand}:{}, editorTags), findings});
+   const uid = 'st' + Math.random().toString(36).slice(2,10);
+   registerReport(uid, {
+     kind:'app-tienda', title:'Informe de verificación de app (App Store)',
+@@ -3729,7 +3729,7 @@ function renderAndroidResult(parsed){
+   const brand = extractBrandTag(findings);
+   checkDomainBrandCorrelation(null, brand, 'app', findings);
+   const score = computeHeadlineScore(findings, 'apps');
+-  saveHistory('app', pkg || parsed.term || 'búsqueda Android', score, {tags: brand?{brand}:{}});
++  saveHistory('app', pkg || parsed.term || 'búsqueda Android', score, {tags: brand?{brand}:{}, findings});
+   const uid = 'st' + Math.random().toString(36).slice(2,10);
+   registerReport(uid, {
+     kind:'app-tienda', title:'Informe de verificación de app (Google Play)',
+@@ -4058,7 +4058,7 @@ document.getElementById('netlog-analyze-btn').addEventListener('click', ()=>{
+   const allFindings = results.flatMap(r=>r.findings);
+   const score = computeHeadlineScore(allFindings, 'netlog');
+   const trackers = Object.keys(categoryCounts);
+-  saveHistory('app', (appName?appName+' · ':'')+`${summary.uniqueConnections} conexiones únicas`, score, {tags: trackers.length?{trackers}:{}});
++  saveHistory('app', (appName?appName+' · ':'')+`${summary.uniqueConnections} conexiones únicas`, score, {tags: trackers.length?{trackers}:{}, findings: allFindings});
+ 
+   const uid = 'nl' + Math.random().toString(36).slice(2,10);
+   // Resumen agregado en el formato pedido por el experto: "32 conexiones / 18 first-party / 9
+diff --git a/js/analyzers/email.js b/js/analyzers/email.js
+index fa3990c..3865e0b 100644
+--- a/js/analyzers/email.js
++++ b/js/analyzers/email.js
+@@ -1,4 +1,4 @@
+-(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/email@v226');
++(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/email@v227');
+ /* =========================================================================
+    MÓDULO 2 — Análisis de correo electrónico
+    ========================================================================= */
+@@ -910,6 +910,7 @@ document.addEventListener('click', async (e)=>{
+     const _op = privOpBegin('Autenticidad del remitente (SPF, DKIM, DMARC)');
+     try{
+       const res = await runFullEmailAuthCheck(uid);
++      recordExternalCheck(emailAuthCache[uid] && emailAuthCache[uid].reportUid, 'email.auth', res && res.findings.length && !res.findings.some(limitsCoverage) ? 'completed' : 'partial');
+       box.innerHTML = (res && res.findings.length ? renderFindings(res.findings, 'email') : '<p class="hint">No se pudo determinar nada adicional (sin dominio de remitente reconocible).</p>') + ((res && res.extraHtml) || '');
+       const layersBox = document.getElementById('auth-layers-' + uid);
+       if(layersBox && res && res.layersHtml) layersBox.innerHTML = res.layersHtml; // v197: la tabla de 3 capas se actualiza con lo que Vigía SÍ ha verificado
+@@ -917,6 +918,7 @@ document.addEventListener('click', async (e)=>{
+       const ctx = emailAuthCache[uid];
+       if(authFail.length && ctx && ctx.historyTs) augmentHistoryEntry(ctx.historyTs, {authFail});
+     }catch(err){
++      if(!isPrivacyBlockError(err)) recordExternalCheck(emailAuthCache[uid] && emailAuthCache[uid].reportUid, 'email.auth', 'failed', 'La verificación SPF/DKIM/DMARC falló');
+       if(isPrivacyBlockError(err)) box.innerHTML = '<p class="hint">' + escapeHtml(err.message) + '.</p>'; else box.innerHTML = `<p class="hint">No se pudo completar la verificación (${escapeHtml(err.message||'error de red')}). No es una señal sobre el correo: el servicio DNS consultado no ha respondido aquí. El análisis del cuerpo y remitente de más arriba no depende de esto y sigue siendo válido.</p>`;
+     } finally {
+       privOpEnd(_op);
+@@ -1541,6 +1543,7 @@ function extractEmailUrlsFromText(text, schemeOnly){
+ // HTML: href de <a>/<area> (con entidades decodificadas: &amp; → &) + cualquier URL con esquema en atributos o texto
+ // visible. Se descartan DOCTYPE y xmlns=..., que son identificadores y no enlaces.
+ function extractEmailUrlsFromHtml(html){
++  if(String(html || '').length > 2000000) linkCapHits++;
+   let h = String(html || '').slice(0, 2000000); // tope de seguridad: un HTML gigante no debe bloquear el análisis
+   h = h.replace(/<!DOCTYPE[^>]{0,300}>/gi, ' ').replace(/\bxmlns(?::[\w-]{1,30})?\s*=\s*(?:"[^"]{0,300}"|'[^']{0,300}')/gi, ' ');
+   const out = [], pieces = [];
+@@ -1889,12 +1892,16 @@ function analyzeEmailSource(source){
+   // antigua sobre el bruto por si el mensaje no trae una estructura MIME reconocible.
+   // v197: extracción con PROCEDENCIA (cuerpo, HTML, cabecera, adjunto, mensaje anidado), normalización conservadora y
+   // deduplicación DESPUÉS de normalizar. Las apariciones se conservan en urlEntries[i].occurrences.
++  const capsBefore = linkCapHits;
+   const urlOccurrences = collectEmailUrlOccurrences(headers, mimeFlat, source);
+   const urlEntries = dedupeUrlOccurrences(urlOccurrences);
+   const urls = urlEntries.map(e=>e.url);
+   let urlSection = '';
++  if(linkCapHits > capsBefore) findings.push(omittedLinksFinding('email', urls.length, null));
+   if(urls.length){
+-    const analyzed = urls.slice(0,8).map(u=>analyzeSingleUrl(u));
++    noteCheck(findings, 'email.links', 'extractor de enlaces del correo');
++    const analyzed = urls.slice(0,LINK_MAX_ANALYZED).map(u=>analyzeSingleUrl(u));
++    if(urls.length > LINK_MAX_ANALYZED) findings.push(omittedLinksFinding('email', LINK_MAX_ANALYZED, urls.length));
+     const anyHigh = analyzed.some(r=>!r.error && r.findings.some(f=>f.sev==='high'));
+     findings.push(...correlateLinkContext(analyzed, String(source).slice(0,100000)));
+     const linkWeighs = linkPressureCues(String(source).slice(0,100000)).length || analyzed.some(r=>r.findings.some(f=>f.sev==='med' && f.id!=='url.known_shortener'));
+@@ -1907,7 +1914,7 @@ function analyzeEmailSource(source){
+     // "Explícamelo de forma sencilla"): el veredicto del correo es lo único que se lee de
+     // corrido: el enlace queda un clic más allá, como pide el documento.
+     const linkWord = analyzed.length>1 ? 'enlaces encontrados' : 'enlace encontrado';
+-    urlSection = `<div class="result-block"><details class="eli5-details"><summary class="eli5-summary">Ver análisis del ${linkWord} en el correo</summary><p class="hint" style="margin:8px 0 10px;">El resultado de arriba ya tiene en cuenta ${analyzed.length>1?'estos enlaces':'este enlace'}. Esto es el análisis completo por separado, con el mismo motor que el módulo de Enlaces.</p>${analyzed.map((r,i)=>`<p class="hint" style="margin:8px 0 2px;">Aparece en: ${escapeHtml(describeUrlProvenance(urlEntries[i]))}${urlEntries[i].occurrences.length>1?` (${urlEntries[i].occurrences.length} apariciones)`:''}</p>`+renderUrlResult(r)).join('')}</details></div>`;
++    urlSection = `<div class="result-block"><details class="eli5-details"><summary class="eli5-summary">Ver análisis del ${linkWord} en el correo</summary><p class="hint" style="margin:8px 0 10px;">El resultado de arriba ya tiene en cuenta ${analyzed.length>1?'estos enlaces':'este enlace'}. Esto es el análisis completo por separado, con el mismo motor que el módulo de Enlaces.</p>${analyzed.slice(0,LINK_MAX_CARDS).map((r,i)=>`<p class="hint" style="margin:8px 0 2px;">Aparece en: ${escapeHtml(describeUrlProvenance(urlEntries[i]))}${urlEntries[i].occurrences.length>1?` (${urlEntries[i].occurrences.length} apariciones)`:''}</p>`+renderUrlResult(r)).join('')}</details></div>`;
+   }
+ 
+   // Auditoría del experto (Correo, punto B): el TEXTO VISIBLE de un enlace HTML puede decir
+@@ -2206,9 +2213,10 @@ document.getElementById('eml-analyze-btn').addEventListener('click', ()=>{
+   const brand = extractBrandTag(res.findings);
+   checkDomainBrandCorrelation(res.fromDomain, brand, 'email', res.findings);
+   const score = computeHeadlineScore(res.findings, 'email');
+-  const historyTs = saveHistory('email', res.subject, score, {unresolved: hasUnknownDestination(res.findings), tags: Object.assign(res.fromDomain?{domain:res.fromDomain}:{}, brand?{brand}:{})});
++  const historyTs = saveHistory('email', res.subject, score, {unresolved: hasUnknownDestination(res.findings), tags: Object.assign(res.fromDomain?{domain:res.fromDomain}:{}, brand?{brand}:{}), findings: res.findings});
+   if(res.authUid && emailAuthCache[res.authUid]) emailAuthCache[res.authUid].historyTs = historyTs;
+   const uid = 'e' + Math.random().toString(36).slice(2,10);
++  if(res.authUid && emailAuthCache[res.authUid]) emailAuthCache[res.authUid].reportUid = uid;
+   registerReport(uid, {
+     kind: 'email', title: 'Informe de análisis de correo electrónico',
+     subject: res.subject, score, findings: res.findings,
+@@ -2291,7 +2299,7 @@ document.getElementById('sender-analyze-btn').addEventListener('click', ()=>{
+   const brand = extractBrandTag(findings);
+   checkDomainBrandCorrelation(domain, brand, 'email', findings);
+   const score = computeHeadlineScore(findings, 'email-remitente');
+-  saveHistory('email', addr, score, {tags: Object.assign(domain?{domain}:{}, brand?{brand}:{})});
++  saveHistory('email', addr, score, {tags: Object.assign(domain?{domain}:{}, brand?{brand}:{}), findings, module: 'email-remitente'});
+   const uid = 's' + Math.random().toString(36).slice(2,10);
+   const pdfUid = 'sp' + Math.random().toString(36).slice(2,10);
+   registerReport(pdfUid, {
+@@ -2536,7 +2544,7 @@ document.getElementById('shot-analyze-btn').addEventListener('click', async ()=>
+     const brand = extractBrandTag(res.findings);
+     checkDomainBrandCorrelation(res.fromDomain, brand, 'email', res.findings);
+     const score = computeHeadlineScore(res.findings, 'email');
+-    saveHistory('email', 'captura: '+(res.subject||'sin asunto'), score, {unresolved: hasUnknownDestination(res.findings), tags: Object.assign(res.fromDomain?{domain:res.fromDomain}:{}, brand?{brand}:{})});
++    saveHistory('email', 'captura: '+(res.subject||'sin asunto'), score, {unresolved: hasUnknownDestination(res.findings), tags: Object.assign(res.fromDomain?{domain:res.fromDomain}:{}, brand?{brand}:{}), findings: res.findings});
+     const uid = 'c' + Math.random().toString(36).slice(2,10);
+     registerReport(uid, {
+       kind: 'email-captura', title: 'Informe de análisis de correo (captura de pantalla, vía OCR)',
+diff --git a/js/analyzers/files.js b/js/analyzers/files.js
+index cde9ee8..fc40ebb 100644
+--- a/js/analyzers/files.js
++++ b/js/analyzers/files.js
+@@ -1,4 +1,4 @@
+-(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/files@v226');
++(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/files@v227');
+ /* =========================================================================
+    MÓDULO 5 — Análisis de archivos: imágenes y documentos ofimáticos/PDF
+    ========================================================================= */
+@@ -1122,6 +1122,7 @@ const OCR_ACTIONS = [
+ const OCR_URGENCY = /\b(urgente|inmediat\w+|ahora mismo|hoy mismo|[uú]ltimo aviso|en las pr[oó]ximas \d+ horas|24 ?h(?:oras)?|48 ?h(?:oras)?|suspendid\w+|bloquead\w+|cancelad\w+|caduca|expira\w*|immediately|within \d+ hours|final notice|suspended|blocked|expires)\b/i;
+ function analyzeOcrText(text, meta){
+   meta = meta || {}; const F = []; const t = String(text || '').slice(0, 20000); const conf = meta.confidence;
++  if(String(text || '').length > 20000) F.push({ sev:'low', role:'limitation', dim:'threat', id:'ocr.text_truncated', confidence:1, evidence:{ state:'partial', analyzed_chars:20000, original_chars:String(text).length }, title:'Texto OCR recortado: solo se ha revisado el principio', desc:'El resto del texto reconocido no se ha examinado.' });
+   const tag = f => { f.evidence = Object.assign({}, f.evidence, { source:'ocr' }); if(typeof conf === 'number' && conf < 60 && f.confidence !== undefined) f.confidence = Math.min(f.confidence, 0.4); return f; };
+   // 1) Motores existentes: SMS (URLs, premium, tarjeta, cadenas de acción, Unicode…) + correlación de marca
+   const sms = analyzeSmsText('', t); const smsF = sms.findings.filter(f => !(f.sev === 'ok' && !f.id)); F.push(...smsF.map(f => tag(Object.assign({}, f))));
+@@ -1617,6 +1618,7 @@ async function analyzeOoxmlRelationships(zip, names){
+   const relFiles = names.filter(n=>/_rels\/[^/]+\.rels$/i.test(n));
+   const cov = { filesTotal: relFiles.length, filesParsedDom:0, filesFallback:0, filesSkippedLimit:0, filesTooLarge:0, state:'unavailable', notes:[] };
+   const cap = relFiles.slice(0, OOXML_LIMITS.maxRelsFiles);
++  if(relFiles.length > cap.length) findings.push({ sev:'low', role:'limitation', dim:'threat', id:'ooxml.relationships_omitted', confidence:1, evidence:{ state:'exceeded', analyzed:cap.length, total:relFiles.length }, title:'Relaciones del documento revisadas solo en parte', desc:'El resto no se ha examinado.' });
+   if(relFiles.length > OOXML_LIMITS.maxRelsFiles) cov.filesSkippedLimit = relFiles.length - OOXML_LIMITS.maxRelsFiles;
+   const seenExternal = []; // {relFile,id,type,target,externalDeclared}
+   for(const relFile of cap){
+@@ -1948,6 +1950,7 @@ async function analyzeOoxmlDeep(zip, names, ctx){
+   const docParts = names.filter(n => /^word\/(document|header\d*|footer\d*|footnotes|endnotes)\.xml$/i.test(n)); const fields = [];
+   for(const n of docParts.slice(0, 12)){ const x = await readStr(n); if(!x) continue; for(const m of x.matchAll(/<w:fldSimple\b[^>]*w:instr\s*=\s*"([^"]*)"/gi)) fields.push([n, m[1]]); const instr = [...x.matchAll(/<w:instrText\b[^>]*>([\s\S]*?)<\/w:instrText>/gi)].map(m => m[1]).join(''); // los campos pueden partirse en varias runs: se concatenan y se separan por «fldChar begin»
+     const frags = x.split(/<w:fldChar\b[^>]*w:fldCharType\s*=\s*"begin"/i).slice(1); for(const fr of frags.slice(0, 400)){ const end = fr.search(/<w:fldChar\b[^>]*w:fldCharType\s*=\s*"(?:separate|end)"/i); const seg = end >= 0 ? fr.slice(0, end) : fr; const t = [...seg.matchAll(/<w:instrText\b[^>]*>([\s\S]*?)<\/w:instrText>/gi)].map(m => m[1]).join('').trim(); if(t) fields.push([n, t]); } }
++  if(macroSheets.length > 10 || axXml.length > 30 || ext.length > 40 || docParts.length > 12) F.push({ sev:'low', role:'limitation', dim:'threat', id:'ooxml.parts_omitted', confidence:1, evidence:{ state:'exceeded' }, title:'Documento con más partes de las que se revisan', desc:'Parte de las hojas de macros, controles, vínculos o secciones no se ha examinado.' });
+   const fieldHits = fields.map(([n, t]) => ({ part:n, instr:t.replace(/&quot;/g, '"').replace(/&amp;/g, '&').slice(0, 160), kw: (/^\s*(DDEAUTO|DDE|INCLUDEPICTURE|INCLUDETEXT|MACROBUTTON|AUTOTEXT|LINK)\b/i.exec(t) || [])[1] })).filter(f => f.kw);
+   const ddeAuto = fieldHits.filter(f => /^DDEAUTO$/i.test(f.kw)), ddeSimple = fieldHits.filter(f => /^DDE$/i.test(f.kw)), remoteInc = fieldHits.filter(f => /^(INCLUDEPICTURE|INCLUDETEXT|LINK)$/i.test(f.kw) && /https?:|\\\\|file:/i.test(f.instr)), macrobtn = fieldHits.filter(f => /^MACROBUTTON$/i.test(f.kw));
+   if(dde.length || ddeAuto.length || ddeSimple.length){ out.state.dde.presence = true; const strong = dde.some(d => /^(cmd|powershell|mshta|wscript|cscript|regsvr32)/i.test(d.service || '') || /\/c\s|powershell|mshta/i.test(d.topic || '')) || ddeAuto.length;
+@@ -2168,9 +2171,16 @@ async function analyzeDocumentFile(file){
+ 
+ /* ---------------- Interfaz: botones y renderizado ---------------- */
+ 
++/* v227: las limitaciones y destinos ocultos de los hipervínculos llegan al veredicto del archivo. */
++function noteFileLinks(findings, links){
++  if(!links || !links.length) return;
++  const analyzed = links.slice(0,LINK_MAX_ANALYZED).map(u=>analyzeSingleUrl(u));
++  correlateLinkContext(analyzed, '').forEach(f=>{ if(!findings.some(o=>o.id===f.id)) findings.push(f); });
++  if(links.length > LINK_MAX_ANALYZED) findings.push(omittedLinksFinding('file', LINK_MAX_ANALYZED, links.length));
++}
+ function renderFileHyperlinks(hyperlinks){
+   if(!hyperlinks || !hyperlinks.length) return '';
+-  const analyzed = hyperlinks.slice(0,12).map(u=>analyzeSingleUrl(u));
++  const analyzed = hyperlinks.slice(0,LINK_MAX_CARDS).map(u=>analyzeSingleUrl(u));
+   return `<div class="result-block"><h3>Hipervínculos encontrados en el documento (${hyperlinks.length})</h3>${analyzed.map(renderUrlResult).join('')}</div>`;
+ }
+ 
+@@ -2202,9 +2212,10 @@ document.getElementById('image-analyze-btn').addEventListener('click', async ()=
+     }
+     const hash = await computeFileHash(f);
+     checkHashCorrelation(hash, res.findings);
++    noteFileLinks(res.findings, res.urls);
+     status.textContent = 'listo';
+     const score = computeHeadlineScore(res.findings, 'archivos');
+-    saveHistory('archivo', f.name, score, {hash});
++    saveHistory('archivo', f.name, score, {hash, findings: res.findings});
+     const uid = 'im' + Math.random().toString(36).slice(2,10);
+     registerReport(uid, {
+       kind:'imagen', title:'Informe de análisis de imagen', subject:`${f.name} (${res.sig.label}, ${res.sizeKB} KB)`,
+@@ -2247,9 +2258,10 @@ document.getElementById('doc-analyze-btn').addEventListener('click', async ()=>{
+     const res = await analyzeDocumentFile(f);
+     const hash = await computeFileHash(f);
+     checkHashCorrelation(hash, res.findings);
++    noteFileLinks(res.findings, res.hyperlinks);
+     status.textContent = 'listo';
+     const score = computeHeadlineScore(res.findings, 'archivos');
+-    saveHistory('archivo', f.name, score, {hash});
++    saveHistory('archivo', f.name, score, {hash, findings: res.findings});
+     const uid = 'doc' + Math.random().toString(36).slice(2,10);
+     registerReport(uid, {
+       kind:'documento', title:'Informe de análisis de documento', subject:`${f.name} (${res.sig.label}, ${res.sizeKB} KB)`,
+@@ -2359,16 +2371,19 @@ async function decodeQrFromFile(file){
+ // pero siguen totalmente visibles en la tarjeta de detalle de cada enlace, renderizada más abajo.
+ function analyzeEmbeddedQrUrls(text, findings, contextLabel, idPrefix){
+   const structured = /^qr\.(vcard|mecard|calendar|matmsg)$/.test(idPrefix);
+-  const urls = extractLinks(text, { structured, semicolon: idPrefix==='qr.mecard' }).map(l=>l.url).slice(0,8);
++  const capsBefore = linkCapHits;
++  const urls = extractLinks(text, { structured, semicolon: idPrefix==='qr.mecard' }).map(l=>l.url);
++  if(linkCapHits > capsBefore) findings.push(omittedLinksFinding('qr', urls.length, null));
+   if(!urls.length) return '';
+-  const analyzed = urls.map(u=>analyzeSingleUrl(u));
++  if(urls.length > LINK_MAX_ANALYZED) findings.push(omittedLinksFinding('qr', LINK_MAX_ANALYZED, urls.length));
++  const analyzed = urls.slice(0,LINK_MAX_ANALYZED).map(u=>analyzeSingleUrl(u));
+   const capLabel = contextLabel.charAt(0).toUpperCase() + contextLabel.slice(1);
+   // renderUrlResult() dispara checkDomainBrandCorrelation(), que AÑADE hallazgos a r.findings (si
+   // la correlación entre módulos está activada). Se renderiza ANTES de heredar los hallazgos para
+   // no perder ninguno — el mismo motivo por el que la rama "QR = URL" de más abajo también se
+   // reordenó en esta corrección.
+-  const renderedCards = analyzed.map(renderUrlResult);
+-  analyzed.forEach(r => findings.push(...r.findings.filter(f=>f.sev!=='ok')));
++  const renderedCards = analyzed.slice(0,LINK_MAX_CARDS).map(renderUrlResult);
++  analyzed.forEach(r => findings.push(...r.findings.filter(f=>f.sev!=='ok' || limitsCoverage(f))));
+   findings.push({sev:'ok', id:`${idPrefix}.links_found`, confidence:1, evidence:{count:urls.length}, title:`${urls.length} enlace(s) detectado(s) en ${contextLabel}`, basic:`${capLabel} incluye enlaces; están analizados por separado más abajo, con el mismo criterio de puntuación que si se hubieran analizado sueltos.`, eli5:'Se han revisado los enlaces con el mismo detector que usa Vigía para direcciones web, uno por uno — el resultado de arriba ya tiene en cuenta lo que hayan encontrado.', desc:'Se listan y analizan por separado abajo con el mismo motor de URLs. Este aviso es solo informativo (no puntúa): son los hallazgos propios de cada enlace, mostrados arriba en este mismo listado, los que contribuyen a la puntuación de este QR.'});
+   return `<div class="result-block"><h3>Enlace(s) dentro de ${contextLabel} (${urls.length})</h3>${renderedCards.join('')}</div>`;
+ }
+@@ -2938,7 +2953,7 @@ function renderQrOutcome(decodedText, imgLabel){
+   const { findings, subType, extraHtml } = classifyAndAnalyzeQrContent(decodedText);
+   const score = computeHeadlineScore(findings, 'archivos');
+   const shownText = qrDisplaySafe(decodedText); // v206: secretos 2FA / ID de eSIM nunca en pantalla, historial ni informe
+-  saveHistory('archivo', 'QR: ' + shownText.slice(0,50), score, {unresolved: hasUnknownDestination(findings)});
++  saveHistory('archivo', 'QR: ' + shownText.slice(0,50), score, {unresolved: hasUnknownDestination(findings), findings});
+   const uid = 'qr' + Math.random().toString(36).slice(2,10);
+   registerReport(uid, {
+     kind:'qr', title:'Informe de análisis de código QR', subject:`${subType}: ${shownText.slice(0,100)}`,
+@@ -4219,7 +4234,7 @@ document.getElementById('exe-analyze-btn').addEventListener('click', async ()=>{
+     checkHashCorrelation(hash, res.findings);
+     status.textContent = 'listo';
+     const score = computeHeadlineScore(res.findings, 'archivos');
+-    saveHistory('archivo', f.name, score, {hash});
++    saveHistory('archivo', f.name, score, {hash, findings: res.findings});
+     const uid = 'ex' + Math.random().toString(36).slice(2,10);
+     const pdfExtraTitle = res.extraTitle || (hash ? 'Hash SHA-256' : '');
+     const pdfExtraText = [res.extraText, hash ? ('SHA-256: '+hash) : ''].filter(Boolean).join('\n\n');
+@@ -5063,7 +5078,7 @@ async function analyzeArchiveFile(file){
+    liberación de datos temporales (URLs blob:, informes, cachés de correo) y PDF con datos enmascarados. Ver el bloque «v209» al inicio de los scripts. */
+ /* v213 — Technical Consolidation: componentes de terceros autohospedados (vendor/) con respaldo a CDN bajo consentimiento, extracción de cadenas
+    en Web Worker para binarios grandes, exportación JSON + indicadores observados (IOC) y pruebas/documentación en tests/ y docs/. Ver el bloque «v213». */
+-const VIGIA_BUILD = 'v226'; // versión de esta compilación; el nombre de caché del Service Worker (vigia-shell-v225) debe coincidir
++const VIGIA_BUILD = 'v227'; // versión de esta compilación; el nombre de caché del Service Worker (vigia-shell-v227) debe coincidir
+ try{ const vEl = document.getElementById('vigia-version'); if(vEl) vEl.textContent = 'Vigía ' + VIGIA_BUILD; }catch(_){ /* sin pie */ }
+ const ARTIFACT_EXT_KINDS = Object.freeze({
+   png:'image', jpg:'image', jpeg:'image', gif:'image', bmp:'image', webp:'image', svg:'image',
+@@ -5322,7 +5337,7 @@ document.getElementById('archive-analyze-btn').addEventListener('click', async (
+     checkHashCorrelation(hash, res.findings);
+     status.textContent = 'listo';
+     const score = computeHeadlineScore(res.findings, 'archivos');
+-    saveHistory('archivo', f.name, score, {hash});
++    saveHistory('archivo', f.name, score, {hash, findings: res.findings});
+     const uid = 'zp' + Math.random().toString(36).slice(2,10);
+     const listingText = res.listing.length ? res.listing.map(e=>e.name).join('\n') : '';
+     registerReport(uid, {
+diff --git a/js/analyzers/sms.js b/js/analyzers/sms.js
+index 6bb6e96..9348f7f 100644
+--- a/js/analyzers/sms.js
++++ b/js/analyzers/sms.js
+@@ -1,4 +1,4 @@
+-(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/sms@v226');
++(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/sms@v227');
+ /* =========================================================================
+    MÓDULO 4 — Análisis de SMS (smishing) y números de teléfono
+    ========================================================================= */
+@@ -454,7 +454,7 @@ document.getElementById('sms-analyze-btn').addEventListener('click', ()=>{
+   saveHistory('sms', (sender?sender+': ':'') + redactSecretsForHistory(text).slice(0,60), score, {unresolved: hasUnknownDestination(res.findings), tags: Object.assign(
+     {}, brand?{brand}:{}, premium?{premium:true}:{}, spoofed?{spoofed:true}:{}, senderNonNumeric?{sender:senderNonNumeric}:{},
+     chainIds.length?{chains:chainIds.join(',')}:{}
+-  )});
++  ), findings: res.findings});
+   const uid = 'sm' + Math.random().toString(36).slice(2,10);
+   registerReport(uid, {
+     kind: 'sms', title: 'Informe de análisis de SMS',
+@@ -652,7 +652,7 @@ document.getElementById('phone-analyze-btn').addEventListener('click', ()=>{
+   const score = computeHeadlineScore(findings, 'telefono');
+   const premium = findings.some(f=>/^Prefijo español de tarificación especial/.test(f.title));
+   const wangiri = findings.some(f=>/^Prefijo internacional de riesgo/.test(f.title));
+-  saveHistory('sms', 'tel: '+raw.trim(), score, {tags: Object.assign({}, premium?{premium:true}:{}, wangiri?{wangiri:true}:{})});
++  saveHistory('sms', 'tel: '+raw.trim(), score, {tags: Object.assign({}, premium?{premium:true}:{}, wangiri?{wangiri:true}:{}), findings, module: 'telefono'});
+   const googleQ = 'https://www.google.com/search?q=' + encodeURIComponent(raw.trim());
+   const uid = 'ph' + Math.random().toString(36).slice(2,10);
+   registerReport(uid, {
+diff --git a/js/analyzers/url.js b/js/analyzers/url.js
+index 7d57059..ef4da5a 100644
+--- a/js/analyzers/url.js
++++ b/js/analyzers/url.js
+@@ -1,4 +1,4 @@
+-(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/url@v226');
++(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/url@v227');
+ /* =========================================================================
+    MÓDULO 1 — Análisis de URLs, dominios e IPs
+    ========================================================================= */
+@@ -40,9 +40,17 @@ function looksLikeUnknownShortener(u){
+ /* v226 (A03) — EXTRACTOR COMÚN de enlaces (URL, SMS, correo, QR). mode 'sms': admite dominios sueltos;
+    'contextual' (correo, adjuntos, QR): sin esquema exige ruta, «www.» o una palabra que invite a visitarlo. */
+ const LINK_LIMITS = { chars:200000, links:200 };
++const LINK_MAX_ANALYZED = 100, LINK_MAX_CARDS = 8;   // v227: se analizan hasta 100; se dibujan 8 tarjetas
++let linkCapHits = 0;                                 // cuántas veces el extractor ha dejado texto o enlaces fuera
++function omittedLinksFinding(ns, examined, total){
++  return { sev:'low', role:'limitation', dim:'threat', id: ns + '.links_omitted', confidence:1, evidence:{ state:'exceeded', analyzed:examined, total },
++    title: total != null ? `Enlaces sin analizar: ${total - examined} de ${total}` : 'Hay más enlaces o texto de los que se revisan',
++    desc:'Se ha alcanzado un límite de seguridad. Lo que queda fuera NO se ha examinado.' };
++}
+ function extractLinks(text, opts){
+   const o = opts || {}, out = [], seen = new Set();
+   let t = String(text || '').slice(0, LINK_LIMITS.chars);
++  if(String(text || '').length > LINK_LIMITS.chars) linkCapHits++;
+   if(o.structured) t = t.replace(/\r?\n[ \t]/g, '').replace(/\\([:;,\/\\])/g, '$1');
+   if(o.semicolon) t = t.replace(/;/g, ' ');
+   const add = (raw, bare, index)=>{
+@@ -62,6 +70,7 @@ function extractLinks(text, opts){
+     if(o.mode !== 'sms' && !(tail.length > 1 || host.startsWith('www.') || invited)) continue;
+     add(host + (m[2]||'') + tail, true, m.index);
+   }
++  if(out.length >= LINK_LIMITS.links) linkCapHits++;
+   return out.sort((a,b)=>a.index-b.index).slice(0, LINK_LIMITS.links);
+ }
+ 
+@@ -119,6 +128,8 @@ function correlateLinkContext(analyzed, text){
+     const group = all.filter(f=>f.id===id).sort((a,b)=>rank(b)-rank(a));
+     return group.length ? [Object.assign({}, group[0], { evidence:Object.assign({}, group[0].evidence, { hosts:[...new Set(group.map(f=>f.evidence.host))] }) })] : [];
+   });
++  // v227: las limitaciones de cada enlace (p. ej. URL recortada) llegan al veredicto del mensaje.
++  analyzed.filter(r=>r && !r.error).flatMap(r=>r.findings).forEach(f=>{ if(f.id!=='url.destination_unknown' && isLimitationFinding(f) && !out.some(o=>o.id===f.id)) out.push(f); });
+   const hidden = out.find(f=>f.id==='url.destination_unknown' && f.evidence.kind!=='unknown');
+   if(!hidden) return out;
+   const t = String(text||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+@@ -803,7 +814,7 @@ async function runDnsAdvanced(domain, opts){
+    lo que queda fuera (nunca en silencio: lo no analizado no puede interpretarse como «sin hallazgos»). */
+ const INPUT_LIMITS = { urlChars:500000, urlLines:200, urlLineChars:8192, smsChars:20000, ipChars:100000, ipLines:200, netlogChars:2000000, emailChars:3000000 };
+ function inputTruncatedFinding(kind, original, kept){
+-  return { sev:'low', dim:'threat', id: kind + '.input_truncated', confidence:1, evidence:{ original_chars:original, analyzed_chars:kept }, title:'Texto demasiado largo: solo se ha analizado una parte',
++  return { sev:'low', role:'limitation', dim:'threat', id: kind + '.input_truncated', confidence:1, evidence:{ state:'partial', original_chars:original, analyzed_chars:kept }, title:'Texto demasiado largo: solo se ha analizado una parte',
+     desc:`Vigía limita lo que analiza de una vez para no bloquearse con entradas enormes (que además pueden ser hostiles). Se han analizado los primeros ${kept} de ${original} caracteres. Lo que queda fuera NO se ha examinado: la ausencia de hallazgos no cubre esa parte.` };
+ }
+ const EXT_LIMITS = { timeoutMs:15000, maxBytes:2*1024*1024, maxString:20000, maxArray:2000, maxDepth:14, maxNodes:60000 };
+@@ -1260,6 +1271,7 @@ document.addEventListener('click', async (e)=>{
+   const timeoutId = setTimeout(()=>controller.abort(), 20000);
+   try{
+     const siblings = await findBrandSiblingDomains(brand, domain, controller.signal);
++    recordExternalCheck(btn.closest('.card')?.querySelector('.url-intel-btn')?.dataset.reportUid, 'url.tls', 'partial', 'Solo se buscaron dominios similares en CT; el detalle está en pantalla');
+     box.innerHTML = renderFindings(analyzeSiblingDomains(brand, siblings), 'url');
+   }catch(err){
+     box.innerHTML = renderFindings([{sev:'low', id:'ct.siblings_query_unavailable', confidence:1, evidence:{errorMessage:err.message||null}, title:'Consulta externa no disponible: búsqueda de dominios similares', desc:isPrivacyBlockError(err) ? (privBlockLead(err) + err.message + '). Esto no es una señal sobre el dominio.') : `crt.sh no ha respondido a tiempo aquí (${err.name==='AbortError'?'tardó demasiado':(err.message||'error de red')}). Puedes intentarlo de nuevo, o buscar manualmente en crt.sh.`}], 'url');
+@@ -2397,8 +2409,8 @@ document.addEventListener('click', async (e)=>{
+   if(open){ const domain = decodeURIComponent(open.dataset.domain); const box = document.getElementById(open.dataset.target); if(!box) return; if(box.dataset.open === '1'){ box.innerHTML = ''; box.dataset.open = ''; return; } box.dataset.open = '1';
+     box.innerHTML = `<div class="result-block"><h3>Análisis DNS avanzado de <span style="font-family:var(--mono)">${escapeHtml(domain)}</span></h3><p class="hint">Al confirmar, Vigía enviará a <b>cloudflare-dns.com</b> (DNS sobre HTTPS) el nombre <b>${escapeHtml(domain)}</b> y los nombres de su cadena CNAME, para comprobar: <b>DNSSEC</b> (seguro / sin firmar / roto), la <b>cadena CNAME</b> (CDN, plataformas de terceros, destino colgante) y, si lo pegas, tu <b>certificado TLS</b> (se analiza sin red). No se envía nada más. Al terminar verás la lista exacta de consultas realizadas.</p><label class="hint" for="${open.dataset.target}-pem">Certificado TLS opcional (PEM). Un navegador no puede leer el certificado de un servidor remoto; pégalo aquí si quieres analizarlo:</label><textarea id="${open.dataset.target}-pem" class="dns-adv-pem" rows="4" placeholder="-----BEGIN CERTIFICATE-----&#10;…&#10;-----END CERTIFICATE-----" style="width:100%;font-family:var(--mono);font-size:12px;"></textarea><div class="row mt"><button class="btn dns-adv-run" data-domain="${encodeURIComponent(domain)}" data-target="${open.dataset.target}">Confirmar y ejecutar</button></div><div id="${open.dataset.target}-out" class="mt"></div></div>`; return; }
+   if(run){ const domain = decodeURIComponent(run.dataset.domain); const out = document.getElementById(run.dataset.target + '-out'); const pem = (document.getElementById(run.dataset.target + '-pem') || {}).value || ''; run.disabled = true; const orig = run.textContent; run.innerHTML = '<span class="spinner"></span> consultando…';
+-    const _op = privOpBegin('DNS avanzado · ' + domain); try{ const _pv = privInternalHostReason(domain); if(_pv) throw privError('private_target', 'No se consulta «' + domain + '»: ' + _pv); const r = await runDnsAdvanced(domain, { pem }); out.innerHTML = renderFindings(r.findings, 'url'); }
+-    catch(err){ out.innerHTML = `<p class="hint">El análisis DNS avanzado no se pudo completar (${escapeHtml(err.message || 'error')}).</p>`; }
++    const _op = privOpBegin('DNS avanzado · ' + domain); try{ const _pv = privInternalHostReason(domain); if(_pv) throw privError('private_target', 'No se consulta «' + domain + '»: ' + _pv); const r = await runDnsAdvanced(domain, { pem }); out.innerHTML = renderFindings(r.findings, 'url'); const ruid = run.closest('.card')?.querySelector('.url-intel-btn')?.dataset.reportUid; recordExternalCheck(ruid, 'url.tls', 'partial', 'Consultado; el detalle DNS/TLS está solo en pantalla'); }
++      catch(err){ out.innerHTML = `<p class="hint">El análisis DNS avanzado no se pudo completar (${escapeHtml(err.message || 'error')}).</p>`; }
+     finally { privOpEnd(_op); run.disabled = false; run.textContent = orig; } return; }
+ });
+ document.addEventListener('click', async (e)=>{
+@@ -2556,6 +2568,11 @@ document.addEventListener('click', async (e)=>{
+     }
+   }
+   { const ruid = btn.dataset.reportUid;
++    if(!privacyStop){
++      const has = id => findings.some(f => f.id === id);
++      recordExternalCheck(ruid, 'url.dns', has('dns.query_unavailable') ? 'failed' : (has('dns.resolution_unavailable') ? 'partial' : 'completed'));
++      recordExternalCheck(ruid, 'url.rdap', has('dns.rdap_unavailable') ? 'failed' : 'completed');
++    }
+     box.innerHTML = renderFindings(findings, 'url') + (ruid && relatedIps.length ? '<p class="hint mt"><b>IP a las que resuelve este dominio.</b> Cada IP es un dato distinto: se comprueba por separado y pide su propio permiso.</p>' + relatedIps.map(ip => renderNetworkChecks(ip, ruid)).join('') : ''); }
+   privOpEnd(_op);
+   btn.disabled = false;
+@@ -2935,7 +2952,8 @@ function buildNonWebSchemeFinding(info){
+ function analyzeSingleUrl(raw, depth=0){
+   const findings = [];
+   if(typeof raw === 'string' && raw.length > INPUT_LIMITS.urlLineChars){
+-    findings.push({ sev:'low', dim:'threat', id:'url.too_long_truncated', confidence:1, evidence:{ original_chars:raw.length, analyzed_chars:INPUT_LIMITS.urlLineChars }, title:'URL extraordinariamente larga: solo se ha analizado el principio', desc:`Esta URL tiene ${raw.length} caracteres (lo normal son menos de 2.000). Vigía analiza solo los primeros ${INPUT_LIMITS.urlLineChars}; el resto NO se ha examinado. Una URL así de larga es poco habitual y puede servir para ocultar el destino real o para colapsar herramientas de análisis.` });
++    findings.push({ sev:'low', role:'limitation', dim:'threat', id:'url.too_long_truncated', confidence:1, evidence:{ state:'partial', original_chars:raw.length, analyzed_chars:INPUT_LIMITS.urlLineChars }, title:'URL extraordinariamente larga: solo se ha analizado el principio', desc:`Esta URL tiene ${raw.length} caracteres (lo normal son menos de 2.000). Vigía analiza solo los primeros ${INPUT_LIMITS.urlLineChars}; el resto NO se ha examinado. Una URL así de larga es poco habitual y puede servir para ocultar el destino real o para colapsar herramientas de análisis.` });
++    findings.push({ sev:'low', dim:'threat', id:'url.excessive_length', confidence:1, evidence:{ original_chars:raw.length }, title:'URL extraordinariamente larga', desc:'Lo normal son menos de 2.000 caracteres. Puede servir para ocultar el destino real.' });
+     raw = raw.slice(0, INPUT_LIMITS.urlLineChars);
+   }
+   const schemeHit = detectNonWebScheme(raw);
+@@ -3244,6 +3262,7 @@ function analyzeSingleUrl(raw, depth=0){
+   const structuralFingerprint = fnv1aHash(fingerprintInput);
+   findings.push({sev:'ok', id:'url.structural_fingerprint', confidence:1, evidence:{fingerprint:structuralFingerprint}, title:`Huella estructural: ${structuralFingerprint} · dato informativo, no acredita seguridad`, desc:'Combina TLD, nº de subdominios, guiones, entropía, coincidencia de marca y longitud en un identificador compacto. No es un hash de seguridad, sino una forma de detectar si el mismo patrón de dominio sospechoso reaparece en distintos análisis de tu Historial, típico de kits de phishing reutilizados en muchos dominios distintos.'});
+ 
++  noteCheck(findings, 'url.local', 'motor local de Vigía');
+   return { raw, url:u, host, findings, nested, sensitiveCount:sens.items.length, error:false };
+ }
+ 
+@@ -3254,7 +3273,7 @@ function renderUrlResult(res){
+   const brand = extractBrandTag(res.findings);
+   checkDomainBrandCorrelation(res.host, brand, 'url', res.findings);
+   const score = computeHeadlineScore(res.findings, 'url');
+-  saveHistory('url', res.host, score, {unresolved: hasUnknownDestination(res.findings), tags: Object.assign({domain: res.host}, brand?{brand}:{})});
++  saveHistory('url', res.host, score, {unresolved: hasUnknownDestination(res.findings), tags: Object.assign({domain: res.host}, brand?{brand}:{}), findings: res.findings});
+   const manualLinks = [
+     {dest:'urlscan', name:'urlscan.io', href:'https://urlscan.io/search/#'+encodeURIComponent(res.host)},
+     {dest:'scanmalware', name:'ScanMalware', href:'https://scanmalware.com/search?q='+encodeURIComponent(res.host)},
+@@ -3334,6 +3353,7 @@ document.getElementById('url-analyze-btn').addEventListener('click', ()=>{
+   if(raw.length < rawFull.length) batchNotes.push(`El texto pegado tiene ${rawFull.length} caracteres; solo se han leído los primeros ${INPUT_LIMITS.urlChars}.`);
+   if(lines.length > INPUT_LIMITS.urlLines){ batchNotes.push(`Hay ${lines.length} líneas; solo se analizan las primeras ${INPUT_LIMITS.urlLines}. Pega el resto en otra tanda: lo que queda fuera NO se ha examinado.`); lines = lines.slice(0, INPUT_LIMITS.urlLines); }
+   const results = lines.map(l=>analyzeSingleUrl(l));
++  if(batchNotes.length && results.length) results[results.length-1].findings.push({ sev:'low', role:'limitation', dim:'threat', id:'url.batch_truncated', confidence:1, evidence:{ state:'partial' }, title:'Lote recortado: parte del texto pegado no se ha analizado', desc:batchNotes.join(' ') });
+   out.innerHTML = (batchNotes.length ? `<p class="hint" role="status">⚠ ${batchNotes.map(escapeHtml).join(' ')}</p>` : '') + results.map(renderUrlResult).join('');
+   document.getElementById('url-count-hint').textContent = `${lines.length} URL(s) analizada(s)`;
+   const uids = [...new Set([...out.querySelectorAll('.export-pdf-btn[data-uid]')].map(b=>b.dataset.uid))]; // v209: hay dos botones por informe
+@@ -3458,9 +3478,11 @@ document.addEventListener('click', async (e)=>{
+   box.innerHTML = '';
+   try{
+     const data = await resolveRedirectChain(rawUrl);
++    recordExternalCheck(btn.dataset.uid, 'url.redirects', 'completed');
+     box.innerHTML = renderChainHops(data) + ((data.privacyRedactions && data.privacyRedactions.length)
+       ? `<p class="hint mt">Antes de enviar el enlace se eliminaron ${data.privacyRedactions.length === 1 ? 'un valor sensible' : data.privacyRedactions.length + ' valores sensibles'} (${escapeHtml(data.privacyRedactions.map(r => r.name).join(', '))}); el resultado puede diferir del que verías con el enlace completo.</p>` : '');
+   }catch(err){
++    if(!isPrivacyBlockError(err)) recordExternalCheck(btn.dataset.uid, 'url.redirects', 'failed', 'No se pudo trazar la cadena de redirecciones');
+     box.innerHTML = isPrivacyBlockError(err)
+       ? `<p class="hint">${escapeHtml(err.message)}.</p>`
+       : `<p class="hint">No se pudo contactar con el servicio de trazado de redirecciones (${escapeHtml(err.message||'error de red')}). Comprueba tu conexión o inténtalo de nuevo en unos segundos — esto no afecta al análisis de patrones de la URL de más arriba, que ya ha terminado.</p>`;
+@@ -3769,7 +3791,7 @@ function renderIpResult(res){
+     return `<div class="card"><div class="hint" style="font-family:var(--mono);margin-bottom:8px;">${escapeHtml(res.ip)}</div>${renderFindings(res.findings, 'ip')}</div>`;
+   }
+   const score = computeHeadlineScore(res.findings, 'ip');
+-  saveHistory('url', res.ip, score);
++  saveHistory('url', res.ip, score, {findings: res.findings, module: 'ip'});
+   const uid = 'ip' + Math.random().toString(36).slice(2,10);
+   registerReport(uid, {
+     kind:'ip', title:'Informe de análisis de IP pública', subject: res.ip, score, findings: res.findings,
+@@ -3978,7 +4000,7 @@ document.getElementById('webrtc-leak-btn').addEventListener('click', async ()=>{
+     }
+ 
+     const score = computeHeadlineScore(findings, 'webrtc');
+-    saveHistory('url', 'Test de fuga WebRTC', score);
++    saveHistory('url', 'Test de fuga WebRTC', score, {findings, module: 'webrtc'});
+     const uid = 'wrtc' + Math.random().toString(36).slice(2,10);
+     registerReport(uid, {
+       kind:'dns-leak', title:'Informe de comprobación de fugas de IP (WebRTC)', subject: httpIp || 'IP pública desconocida', score, findings,
+diff --git a/js/boot/antiframe.js b/js/boot/antiframe.js
+index f981b4f..3de56ee 100644
+--- a/js/boot/antiframe.js
++++ b/js/boot/antiframe.js
+@@ -1,4 +1,4 @@
+-(self.__vigiaParts = self.__vigiaParts || []).push('boot/antiframe@v226');
++(self.__vigiaParts = self.__vigiaParts || []).push('boot/antiframe@v227');
+ /* v208 — anti-incrustación (clickjacking). frame-ancestors no funciona desde <meta>; si otra página origen distinto
+    incrusta Vigía en un marco, se oculta el documento. Una incrustación del mismo origen sigue permitida. */
+ (function(){ try{ if(window.top === window.self) return; var same = false; try{ same = window.top.location.origin === window.location.origin; }catch(e){ same = false; } if(!same){ document.documentElement.style.display = 'none'; } }catch(e){ document.documentElement.style.display = 'none'; } })();
+diff --git a/js/core/platform.js b/js/core/platform.js
+index 56e726a..3d7adb5 100644
+--- a/js/core/platform.js
++++ b/js/core/platform.js
+@@ -1,4 +1,4 @@
+-(self.__vigiaParts = self.__vigiaParts || []).push('core/platform@v226');
++(self.__vigiaParts = self.__vigiaParts || []).push('core/platform@v227');
+ /* =========================================================================
+    v213 — Technical Consolidation (VIGIA_ROADMAP.md). Bloque aislado: si algo aquí fallara, el resto de la app sigue
+    funcionando (cada <script> es independiente). Contiene, en un único sitio y con una API pequeña y congelada:
+@@ -8,7 +8,7 @@
+       se autohospeda en esta versión (worker + núcleo WebAssembly + datos de idioma: decenas de MB); sigue por CDN, opt-in.
+    2) VigiaWorkers: ejecución de funciones PURAS pesadas en un Web Worker creado desde blob: (worker-src ya lo permite) con
+       el MISMO código de producción (Function.prototype.toString, sin copias), umbral de tamaño y respaldo síncrono.
+-   3) VigiaExport: exportación JSON (esquema vigia.report/1) e indicadores observados (IOC), local, sin red.
++   3) VigiaExport: exportación JSON (esquema vigia.report/2) e indicadores observados (IOC), local, sin red.
+    Nada de esto añade llamadas externas automáticas ni guarda datos nuevos. */
+ 
+ /* ---------- 1) Componentes de terceros: copia local primero, CDN solo como respaldo con consentimiento ---------- */
+diff --git a/js/core/utils-scoring.js b/js/core/utils-scoring.js
+index c88eb7d..97ad2a4 100644
+--- a/js/core/utils-scoring.js
++++ b/js/core/utils-scoring.js
+@@ -1,4 +1,4 @@
+-(self.__vigiaParts = self.__vigiaParts || []).push('core/utils-scoring@v226');
++(self.__vigiaParts = self.__vigiaParts || []).push('core/utils-scoring@v227');
+ /* =========================================================================
+    VIGÍA — utilidades compartidas
+    ========================================================================= */
+@@ -91,9 +91,49 @@ const LIMITING_STATES = new Set(['unavailable','partial','error','exceeded','ind
+ const NOT_A_LIMITATION_IDS = new Set(['sms.sender_identity_status','dns.tls_scope','file.nested_archive_duplicate',
+   'file.artifact_duplicate_or_cycle','file.iso_anomalies','file.pe_rich_header_corrupt','file.gzip_tolerant_read',
+   'file.svg_structure_limit','file.archive_entry_limit']);
++/* v227 (A05) — reglas de cobertura por ID. LIMITATION: no es riesgo, es algo que no se pudo comprobar.
++   FAILED: además la comprobación falló. PARTIAL_COVERAGE: el hallazgo se conserva (señal o dato), pero deja parte sin examinar. */
++const LIMITATION_IDS = new Set(['apk.signature_verification_scope','manifest.coverage_partial','url.too_long_truncated','qr.decode_partial',
++  'qr.analysis_failed','file.pe_imports_partial','image.dimensions_unverifiable','email.dkim_unverifiable','dns.query_unavailable',
++  'dns.rdap_unavailable','dns.resolution_unavailable','dns.cname_terminal_unavailable','ct.siblings_query_unavailable','reputation.dnsbl_error',
++  'file.archive_corrupt','file.zip_corrupt_entries','file.zip_decompression_errors','file.zip_unsupported_method_entries']);
++const FAILED_IDS = new Set(['qr.analysis_failed','dns.query_unavailable','dns.rdap_unavailable','dns.resolution_unavailable',
++  'ct.siblings_query_unavailable','reputation.dnsbl_error','file.archive_corrupt','file.zip_corrupt_entries','file.zip_decompression_errors']);
++const PARTIAL_COVERAGE_IDS = Object.freeze({
++  'file.pe_signature_verified':'Firma comprobada sin validar cadena de confianza ni revocación',
++  'file.pe_has_signature':'Firma presente, no verificada', 'file.macho_code_signature':'Firma de código presente, no verificada',
++  'ipa.macho_code_signature_present':'Firma de código presente, no verificada', 'apk.sig_block_detected':'Bloque de firma presente, no verificado',
++  'image.limit_exceeded':'El archivo supera un límite de seguridad y no se ha examinado' });
++const NOT_COVERAGE_IDS = new Set(['sms.sender_identity_status','dns.tls_scope','file.nested_archive_duplicate',
++  'file.artifact_duplicate_or_cycle','file.iso_anomalies','file.pe_rich_header_corrupt','file.gzip_tolerant_read']);
++function limitsCoverage(f){
++  if(!f) return false;
++  if(isLimitationFinding(f) || Object.prototype.hasOwnProperty.call(PARTIAL_COVERAGE_IDS, f.id)) return true;
++  const st = f.evidence && f.evidence.state;   // una señal grave también puede haber dejado contenido sin mirar
++  return !!st && LIMITING_STATES.has(st) && !NOT_COVERAGE_IDS.has(f.id);
++}
++function limitationTitle(f){ return PARTIAL_COVERAGE_IDS[f.id] || f.title || f.id || ''; }
++/* CheckRun: constancia de que una comprobación se ejecutó. Viaja como propiedad del array de hallazgos. */
++function noteCheck(findings, id, source){
++  if(!Array.isArray(findings)) return;
++  if(!findings.checkRuns) Object.defineProperty(findings, 'checkRuns', { value:{}, configurable:true });
++  if(!findings.checkRuns[id]) findings.checkRuns[id] = { state:'completed', source: source || 'análisis local' };
++}
++/* Consulta opcional hecha DESPUÉS del análisis: queda en el informe (JSON/PDF). No cambia la puntuación ni el veredicto ya pintado. */
++function recordExternalCheck(uid, id, state, note){
++  const r = typeof reportStore !== 'undefined' && uid ? reportStore[uid] : null;
++  if(!r || !Array.isArray(r.findings)) return;
++  noteCheck(r.findings, id, 'consulta externa pedida por ti');
++  Object.assign(r.findings.checkRuns[id], { state, note: note || null, source:'consulta externa pedida por ti' });
++}
++function noteModuleRun(findings, moduleType){
++  const key = ASSESS_MODULE_ALIAS[moduleType] || moduleType;
++  const c = (COVERAGE_CATALOG[key] || COVERAGE_GENERIC)[0];
++  noteCheck(findings, c.id, 'motor local de Vigía');
++}
+ function isLimitationFinding(f){
+   if(!f) return false;
+-  if(f.role === 'limitation') return true;
++  if(f.role === 'limitation' || LIMITATION_IDS.has(f.id)) return true;
+   if(f.role === 'signal') return false;
+   if(f.sev !== 'low' && f.sev !== 'ok') return false;   // una limitación con gravedad media/alta es, además, una señal
+   if(NOT_A_LIMITATION_IDS.has(f.id)) return false;
+@@ -224,7 +264,7 @@ function computePrivacyScore(findings){
+    3) Registro de comprobaciones por módulo con seis estados y cobertura local separada de la externa.
+    Las puntuaciones ordenan señales; no son probabilidades.
+    ====================================================================================== */
+-const RISK_RULES_VERSION = '2026.12.16-v226';
++const RISK_RULES_VERSION = '2026.12.17-v227';
+ // Dimensión por defecto de cada espacio de nombres de ID (prefijo antes del primer punto). Es la dimensión que ya tenían estos
+ // hallazgos por el valor por defecto de su módulo; ahora depende del ID y no del módulo ni del texto.
+ const RULE_DIM_BY_NAMESPACE = Object.freeze({
+@@ -302,14 +342,15 @@ function dimensionVerdict(dim, score, applies){
+    · «parcial/fallida/no soportada» solo salen de hallazgos de limitación reales con su estado. Una comprobación con hallazgos
+      no limitantes cuenta como completada.
+    La cobertura LOCAL (lo que Vigía mira en el dispositivo) y la EXTERNA (consultas opcionales a terceros) se informan por separado. */
+-const COVERAGE_STATES = Object.freeze(['completed','partial','not_requested','not_applicable','failed','unsupported']);
+-const COVERAGE_STATE_LABEL = Object.freeze({ completed:'Completada', partial:'Parcial', not_requested:'No solicitada', not_applicable:'No aplicable', failed:'Fallida', unsupported:'No soportada' });
++const COVERAGE_STATES = Object.freeze(['completed','partial','not_requested','not_applicable','failed','unsupported','not_run']);
++const COVERAGE_STATE_LABEL = Object.freeze({ completed:'Completada', partial:'Parcial', not_requested:'No solicitada', not_applicable:'No aplicable', failed:'Fallida', unsupported:'No soportada', not_run:'No ejecutada' });
+ const COVERAGE_CATALOG = Object.freeze({
+   url: [
+     { id:'url.local', label:'Estructura, dominio y marca de la URL', scope:'local', mode:'baseline', ids:/^(?:url|unicode|action_chain|correlation)\./ },
+     { id:'url.dns', label:'Resolución DNS', scope:'external', mode:'optin', ids:/^dns\.(?!tls_)/ },
+     { id:'url.tls', label:'Certificado TLS y transparencia (CT)', scope:'external', mode:'optin', ids:/^(?:dns\.tls_|ct\.)/ },
+     { id:'url.rdap', label:'RDAP / WHOIS', scope:'external', mode:'optin', ids:/^ip\.rdap_/ },
++    { id:'url.redirects', label:'Cadena de redirecciones', scope:'external', mode:'optin', ids:/^redirect\./ },
+     { id:'url.reputation', label:'Reputación de terceros', scope:'external', mode:'optin', ids:/^(?:reputation|external)\./ }
+   ],
+   ip: [
+@@ -342,27 +383,34 @@ const COVERAGE_CATALOG = Object.freeze({
+   ]
+ });
+ const COVERAGE_GENERIC = [{ id:'generic.local', label:'Análisis local', scope:'local', mode:'baseline', ids:/./ }];
+-function buildCoverageRegistry(list, moduleKey){
++function buildCoverageRegistry(list, moduleKey, runs){
++  runs = runs || list.checkRuns || {};
+   const cat = COVERAGE_CATALOG[moduleKey] || COVERAGE_GENERIC;
+   const claimed = new Set();
+   const checks = cat.map(c=>{
+     const matched = list.filter(f => f && typeof f.id === 'string' && c.ids.test(f.id));
+     matched.forEach(f => claimed.add(f));
+-    const lims = matched.filter(isLimitationFinding);
++    const lims = matched.filter(limitsCoverage), run = runs[c.id];
+     let state, basis, note = null;
+-    if(c.appliesRe && !list.some(f => f && typeof f.id === 'string' && c.appliesRe.test(f.id))){ state = 'not_applicable'; basis = 'sin elementos de este tipo'; }
+-    else if(lims.length){
++    if(lims.length){
+       const sts = lims.map(f => f.evidence && f.evidence.state);
+-      state = sts.indexOf('error') >= 0 ? 'failed' : (sts.every(x => x === 'unsupported') ? 'unsupported' : 'partial');
+-      basis = 'limitación declarada'; note = lims[0].title || null;
+-    } else if(matched.length){ state = 'completed'; basis = 'con resultados'; }
++      state = (sts.indexOf('error') >= 0 || lims.some(f => FAILED_IDS.has(f.id))) ? 'failed' : (sts.every(x => x === 'unsupported') ? 'unsupported' : 'partial');
++      basis = 'limitación declarada'; note = limitationTitle(lims[0]) || null;
++    }
++    else if(c.appliesRe && !run && !matched.length){ state = 'not_applicable'; basis = 'sin elementos de este tipo'; }
++    else if(matched.length){ state = 'completed'; basis = 'con resultados'; }
++    else if(run){ state = run.state; note = run.note || null; basis = c.mode === 'optin' ? 'consultada a petición' : 'ejecutada, sin hallazgos'; }
+     else if(c.mode === 'optin'){ state = 'not_requested'; basis = 'opcional, no consultada'; }
+-    else { state = 'completed'; basis = 'declarada por el módulo'; }
+-    return { id:c.id, label:c.label, scope:c.scope, mode:c.mode, state, basis, findings:matched.length, note };
++    else { state = 'not_run'; basis = 'sin constancia de ejecución'; }
++    const size = lims.map(f => f.evidence || {}).find(e => e.analyzed != null || e.analyzed_chars != null) || {};
++    return { id:c.id, label:c.label, scope:c.scope, mode:c.mode, state, basis, findings:matched.length, note,
++      source: run ? run.source : (matched.length ? 'hallazgos del análisis' : null),
++      examined: size.analyzed != null ? size.analyzed : (size.analyzed_chars != null ? size.analyzed_chars : null),
++      total: size.total != null ? size.total : (size.original_chars != null ? size.original_chars : null) };
+   });
+-  const orphan = list.filter(f => isLimitationFinding(f) && !claimed.has(f));
+-  if(orphan.length) checks.push({ id:'other_limitations', label:'Otras comprobaciones', scope:'local', mode:'baseline', state:'partial', basis:'limitación declarada', findings:orphan.length, note:orphan[0].title || null });
+-  const worst = (arr) => arr.some(c => c.state === 'failed' || c.state === 'unsupported' || c.state === 'partial');
++  const orphan = list.filter(f => limitsCoverage(f) && !claimed.has(f));
++  if(orphan.length) checks.push({ id:'other_limitations', label:'Otras comprobaciones', scope:'local', mode:'baseline', state:'partial', basis:'limitación declarada', findings:orphan.length, note:limitationTitle(orphan[0]) || null, source:'hallazgos del análisis', examined:null, total:null });
++  const worst = (arr) => arr.some(c => c.state === 'failed' || c.state === 'unsupported' || c.state === 'partial' || c.state === 'not_run');
+   const local = checks.filter(c => c.scope === 'local'), ext = checks.filter(c => c.scope === 'external');
+   return {
+     checks,
+@@ -376,20 +424,21 @@ const ASSESS_MODULE_ALIAS = { apps:'app', 'email-remitente':'email', netlog:'app
+ function assessFindings(findings, moduleType){
+   const list = Array.isArray(findings) ? findings.filter(Boolean) : [];
+   const moduleKey = ASSESS_MODULE_ALIAS[moduleType] || moduleType;
+-  const limitations = list.filter(isLimitationFinding);
++  const limitations = list.filter(limitsCoverage);
+   const signals = list.filter(f => f.sev !== 'ok' && !isLimitationFinding(f));
+   const dims = computeDimensionScores(list, moduleKey);
+   const combined = computeScore(list);   // suma de todas las dimensiones: solo informativa/compatibilidad; NO es el titular
+   const headline = dims.headlineScore;   // Amenaza + Autenticidad (+ Privacidad solo en módulos de red)
+   const basis = { local_heuristic:0, reputation:0, external_observation:0 };
+   list.forEach(f => { if(!isLimitationFinding(f)) basis[findingBasis(f)]++; });
+-  const registry = buildCoverageRegistry(list, moduleKey);
++  const registry = buildCoverageRegistry(list, moduleKey, findings && findings.checkRuns);
+   // La cobertura global sigue la regla de v210/v221 (hay limitaciones declaradas ⇒ parcial); el registro la desglosa en comprobaciones.
+-  const coverageState = !list.length ? 'unavailable' : (limitations.length ? 'partial' : 'complete');
++  const incomplete = limitations.length > 0 || registry.local === 'partial' || registry.external === 'partial';
++  const coverageState = !list.length ? 'unavailable' : (incomplete ? 'partial' : 'complete');
+   // Indeterminado: sin señales Y sin cobertura completa (o sin ningún dato). «Sin señales» exige haber podido mirar todo.
+   // v226: el estado del destino no depende del número; bajo el umbral de peligro un destino oculto es no concluyente.
+   const destination = list.some(f => f.id === 'url.destination_unknown') ? 'unknown' : null;
+-  const status = (destination && headline < 35) ? 'indeterminate' : (signals.length ? 'signals' : ((!list.length || limitations.length) ? 'indeterminate' : 'no_signals'));
++  const status = (destination && headline < 35) ? 'indeterminate' : (signals.length ? 'signals' : ((!list.length || incomplete) ? 'indeterminate' : 'no_signals'));
+   const verdicts = {
+     threat: dimensionVerdict('threat', dims.threatScore, dims.hasThreat),
+     authenticity: dimensionVerdict('authenticity', dims.authenticityScore, dims.hasAuthenticity),
+@@ -405,7 +454,7 @@ function assessFindings(findings, moduleType){
+     rulesVersion: RISK_RULES_VERSION, classification: dims.classification,
+     coverage: {
+       state: coverageState, local: registry.local, external: registry.external, checks: registry.checks,
+-      limitations: limitations.map(f => ({ id:f.id || null, title:f.title || '', state:(f.evidence && f.evidence.state) || null }))
++      limitations: limitations.map(f => ({ id:f.id || null, title:limitationTitle(f), state:(f.evidence && f.evidence.state) || null }))
+     },
+     evidence: { signals: signals.length, checks_ok: list.filter(f => f.sev === 'ok' && !isLimitationFinding(f)).length, basis }
+   };
+@@ -1236,7 +1285,7 @@ function redactSecretsForHistory(text){
+ }
+ // v226: una entrada con destino sin comprobar no se presenta como tranquilizadora.
+ function historyVerdict(h){
+-  return h.unresolved && h.score < 35 ? { label:'No concluyente', color:'var(--warn)' } : scoreLabel(h.score);
++  return (h.unresolved || h.coverage === 'partial') && h.score < 35 ? { label:'No concluyente', color:'var(--warn)' } : scoreLabel(h.score);
+ }
+ function hasUnknownDestination(findings){ return (findings||[]).some(f=>f && f.id==='url.destination_unknown'); }
+ function saveHistory(kind, subject, score, extra){ // v209: asunto saneado (sin tokens/tarjetas/IBAN), retención y máximo configurables
+@@ -1250,6 +1299,12 @@ function saveHistory(kind, subject, score, extra){ // v209: asunto saneado (sin
+     const entry = {kind, subject: sanitizeHistorySubject(kind, subject).slice(0,120), score, ts: Date.now()};
+     if(extra && extra.hash) entry.hash = extra.hash;
+     if(extra && extra.unresolved) entry.unresolved = true;
++    if(extra && Array.isArray(extra.findings)){   // v227: solo estado y número de limitaciones; nunca el contenido
++      const module = extra.module || (kind === 'archivo' ? 'documento' : kind);
++      noteModuleRun(extra.findings, module);
++      const cov = assessFindings(extra.findings, module).coverage;
++      entry.coverage = cov.state; entry.limitations = cov.limitations.length;
++    }
+     // "tags" son señales ligeras (dominio, marca imitada, editor sospechoso, trackers...)
+     // extraídas de los propios hallazgos ya generados por cada motor — no se guarda el
+     // informe completo, solo lo mínimo para que el Centro de Inteligencia pueda agregar
+@@ -1848,6 +1903,7 @@ async function ensureJsPDF(){
+ const reportStore = {};
+ function registerReport(uid, report){
+   if(typeof privSessionBlocked === 'function' && privSessionBlocked()) return;   // v216: sesión borrada, respuesta tardía
++  if(report && Array.isArray(report.findings)) noteModuleRun(report.findings, report.kind);
+   reportStore[uid] = Object.assign({ ts: Date.now() }, report);
+ }
+ function exportButtonHtml(uid){
+@@ -1893,6 +1949,11 @@ function renderHashBlock(hash, uid, opts){
+   </div>`;
+ }
+ 
++function pdfCoverageLines(asm){
++  return asm.coverage.checks.map(c => COVERAGE_STATE_LABEL[c.state] + ' · ' + (c.scope === 'external' ? 'externa' : 'local') + ' · ' + c.label
++      + (c.examined != null ? ' (' + c.examined + (c.total != null ? ' de ' + c.total : '') + ')' : '') + (c.note ? ': ' + c.note : ''))
++    .concat(asm.coverage.limitations.map(l => 'No comprobado: ' + l.title));
++}
+ function pdfSeverityMeta(sev){
+   return {
+     high: { label:'ALTO', color:[240,90,96] },
+@@ -1961,8 +2022,9 @@ function writeReportSection(doc, ctx, report, marginX, contentW, pageH){
+ 
+   let sm = pdfScoreMeta(report.score);
+   let smText = `${sm.label} (${report.score}/100)`;
+-  let asmPdf = null; try{ asmPdf = assessFindings(report.findings, report.kind); }catch(_){ asmPdf = null; }
++  let asmPdf = report.assessment || null; if(!asmPdf){ try{ asmPdf = assessFindings(report.findings, report.kind); }catch(_){ asmPdf = null; } }
+   if(asmPdf && asmPdf.status === 'indeterminate'){ sm = { label:'NO CONCLUYENTE', color:[110,120,140] }; smText = `NO CONCLUYENTE (${report.score}/100, cobertura parcial)`; }
++  else if(asmPdf && asmPdf.coverage.state === 'partial') smText = `${sm.label} (${report.score}/100, cobertura parcial)`;
+   ensureSpace(16);
+   doc.setFillColor(sm.color[0], sm.color[1], sm.color[2]);
+   doc.roundedRect(marginX, ctx.y, 96, 11, 2, 2, 'F');
+@@ -1976,6 +2038,14 @@ function writeReportSection(doc, ctx, report, marginX, contentW, pageH){
+   doc.text(asmLines, marginX, ctx.y); ctx.y += asmLines.length*4 + 4;
+   doc.setTextColor(15,20,30);
+ 
++  if(asmPdf){   // v227: registro de comprobaciones y limitaciones en el informe
++    const rows = pdfCoverageLines(asmPdf);
++    doc.setFont('helvetica','bold'); doc.setFontSize(11.5); ensureSpace(8); doc.text('Cobertura y comprobaciones', marginX, ctx.y); ctx.y += 6;
++    doc.setFont('helvetica','normal'); doc.setFontSize(8.5);
++    rows.forEach(r => { const l = doc.splitTextToSize(pdfSafeText(r), contentW - 2); ensureSpace(l.length*4.2 + 1); doc.text(l, marginX + 2, ctx.y); ctx.y += l.length*4.2 + 0.6; });
++    ctx.y += 4;
++  }
++
+   doc.setFont('helvetica','bold'); doc.setFontSize(11.5);
+   ensureSpace(8);
+   doc.text(`Hallazgos (${report.findings.length})`, marginX, ctx.y); ctx.y += 7;
+diff --git a/js/modules/export.js b/js/modules/export.js
+index 2029856..85c371a 100644
+--- a/js/modules/export.js
++++ b/js/modules/export.js
+@@ -1,12 +1,12 @@
+-/* Vigía v223 — módulo ES NATIVO: exportación JSON (esquema vigia.report/1) e indicadores observados (IOC).
++/* Vigía v223 — módulo ES NATIVO: exportación JSON (esquema vigia.report/2) e indicadores observados (IOC).
+    Primer paso de la modularización progresiva: antes vivía como sección 3 del bloque v213 (sin cambios de lógica). Es modo estricto y
+    ámbito propio; lo que necesita de la aplicación (reportStore, assessFindings, privAnonymizeReport…) lo lee de forma DIFERIDA como
+    enlaces globales y siempre con comprobación typeof, igual que antes. Publica globalThis.VigiaExport y exporta los nombres para pruebas. */
+-(globalThis.__vigiaParts = globalThis.__vigiaParts || []).push('modules/export@v226');
++(globalThis.__vigiaParts = globalThis.__vigiaParts || []).push('modules/export@v227');
+ 
+ /* ---------- 3) Exportación JSON e indicadores observados (IOC) ---------- */
+-const VIGIA_JSON_SCHEMA = 'vigia.report/1';
+-const VIGIA_JSON_BATCH_SCHEMA = 'vigia.batch/1';
++const VIGIA_JSON_SCHEMA = 'vigia.report/2';
++const VIGIA_JSON_BATCH_SCHEMA = 'vigia.batch/2';
+ const VIGIA_JSON_LIMITATIONS = Object.freeze([
+   'La puntuación resume señales heurísticas locales; no es una probabilidad ni un veredicto de seguridad.',
+   'Que no haya señales no significa que algo sea seguro: revisa la cobertura (assessment.coverage).',
+@@ -28,10 +28,13 @@ function vigiaIsDomain(v){
+   if(!labels.every(l => /^(?:xn--)?[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(l))) return false;
+   return /^(?:[a-z]{2,63}|xn--[a-z0-9-]{1,59})$/.test(labels[labels.length - 1]);
+ }
+-function vigiaIsPrivateIp(ip){
+-  if(vigiaIsIPv4(ip)){ const p = ip.split('.').map(Number); return p[0] === 10 || p[0] === 127 || p[0] === 0 || (p[0] === 169 && p[1] === 254) || (p[0] === 172 && p[1] >= 16 && p[1] <= 31) || (p[0] === 192 && p[1] === 168); }
+-  const l = String(ip).toLowerCase(); return l === '::1' || l === '::' || /^f[cd]/.test(l) || /^fe[89ab]/.test(l);
++/* v227 (A09): un único clasificador (classifyAddressScope, el mismo que usa el análisis). Sin él, el alcance es «unknown». */
++function vigiaIpScope(ip){
++  let c = null;
++  try{ c = typeof classifyAddressScope === 'function' ? classifyAddressScope(ip) : null; }catch(_){ c = null; }
++  return c ? c.scope : 'unknown';
+ }
++function vigiaIsPrivateIp(ip){ const s = vigiaIpScope(ip); return s !== 'public' && s !== 'unknown'; }
+ function vigiaDefang(type, value){
+   const v = String(value);
+   if(type === 'url') return v.replace(/^http/i, m => m[0] === 'H' ? 'Hxxp' : 'hxxp').replace(/^(\w+:\/\/[^\/?#]+)/, m => m.replace(/\./g, '[.]'));
+@@ -49,13 +52,13 @@ function vigiaExtractIocs(report, opts){
+     if(typeof value !== 'string') return;
+     let v = value.trim(); if(!v || v.length > 2000) return;
+     if(type === 'host'){ v = v.toLowerCase().replace(/\.$/, ''); if(vigiaIsIPv4(v) || vigiaIsIPv6(v)){ type = 'ip'; } else if(!vigiaIsDomain(v)) return; }
+-    if(type === 'ip'){ if(!(vigiaIsIPv4(v) || vigiaIsIPv6(v))) return; v = v.toLowerCase(); scope = vigiaIsPrivateIp(v) ? 'private' : 'public'; }
++    if(type === 'ip'){ if(!(vigiaIsIPv4(v) || vigiaIsIPv6(v))) return; v = v.toLowerCase(); scope = vigiaIpScope(v); }
+     if(type === 'sha256'){ if(!/^[0-9a-f]{64}$/i.test(v)) return; v = v.toLowerCase(); }
+     if(type === 'imphash'){ if(!/^[0-9a-f]{32}$/i.test(v)) return; v = v.toLowerCase(); }
+     if(type === 'url'){ if(!/^https?:\/\/[^\s]+$/i.test(v)) return; v = vigiaMaskUrlSafe(v); }
+     const key = type + '\u0000' + v;
+     let e = map.get(key);
+-    if(!e){ e = { type, value: v, defanged: vigiaDefang(type, v), sources: [] }; if(scope) e.scope = scope; map.set(key, e); }
++    if(!e){ e = { type, value: v, defanged: vigiaDefang(type, v), sources: [] }; if(scope){ e.scope = scope; e.public = scope === 'public'; } map.set(key, e); }
+     if(!e.sources.some(s => s.finding === source.finding)) e.sources.push(source);
+   };
+   const subjectSrc = { finding: null, dim: null, from: 'subject' };
+@@ -107,8 +110,8 @@ function vigiaBuildReportJson(report, opts){
+   try{
+     if(typeof assessFindings === 'function'){
+       const moduleType = (typeof ASSESS_MODULE_ALIAS === 'object' && ASSESS_MODULE_ALIAS[src.kind]) || src.kind;
+-      const x = assessFindings(findings, moduleType);
+-      assessment = { rules_version: x.rulesVersion, headline: x.headline, verdicts: { threat: x.verdicts.threat.applies ? { score: x.dims.threatScore, level: x.verdicts.threat.level } : null, authenticity: x.verdicts.authenticity.applies ? { score: x.dims.authenticityScore, level: x.verdicts.authenticity.level } : null, privacy: x.verdicts.privacy.applies ? { score: x.dims.privacyScore, level: x.verdicts.privacy.level } : null }, status: x.status, destination: x.destination, coverage: { state: x.coverage.state, local: x.coverage.local, external: x.coverage.external, limitations: x.coverage.limitations.length, checks: x.coverage.checks.map(c => ({ id: c.id, scope: c.scope, state: c.state })) }, signals: x.evidence.signals, checks_ok: x.evidence.checks_ok, dimensions: { threat: x.dims.hasThreat ? x.dims.threatScore : null, authenticity: x.dims.hasAuthenticity ? x.dims.authenticityScore : null, privacy: x.dims.hasPrivacy ? x.dims.privacyScore : null } };
++      const x = assessFindings(src.findings, moduleType);
++      assessment = { rules_version: x.rulesVersion, headline: x.headline, verdicts: { threat: x.verdicts.threat.applies ? { score: x.dims.threatScore, level: x.verdicts.threat.level } : null, authenticity: x.verdicts.authenticity.applies ? { score: x.dims.authenticityScore, level: x.verdicts.authenticity.level } : null, privacy: x.verdicts.privacy.applies ? { score: x.dims.privacyScore, level: x.verdicts.privacy.level } : null }, status: x.status, destination: x.destination, coverage: { state: x.coverage.state, local: x.coverage.local, external: x.coverage.external, limitations: x.coverage.limitations.length, limitation_list: x.coverage.limitations.map(l => ({ id: l.id, state: l.state, title: anon && typeof privAnonymizeText === 'function' ? privAnonymizeText(l.title, { maps:{ email:new Map(), phone:new Map(), ip:new Map(), mac:new Map() } }) : l.title })), checks: x.coverage.checks.map(c => ({ id: c.id, scope: c.scope, state: c.state, source: c.source, reason: c.basis, examined: c.examined, total: c.total })) }, signals: x.evidence.signals, checks_ok: x.evidence.checks_ok, dimensions: { threat: x.dims.hasThreat ? x.dims.threatScore : null, authenticity: x.dims.hasAuthenticity ? x.dims.authenticityScore : null, privacy: x.dims.hasPrivacy ? x.dims.privacyScore : null } };
+     }
+   }catch(_){ assessment = null; }
+   const outFindings = findings.map((f, i) => {
+diff --git a/js/privacy/privacy-center.js b/js/privacy/privacy-center.js
+index 005fbd0..e0abd24 100644
+--- a/js/privacy/privacy-center.js
++++ b/js/privacy/privacy-center.js
+@@ -1,4 +1,4 @@
+-(self.__vigiaParts = self.__vigiaParts || []).push('privacy/privacy-center@v226');
++(self.__vigiaParts = self.__vigiaParts || []).push('privacy/privacy-center@v227');
+ /* =========================================================================
+    v209 — CENTRO DE PRIVACIDAD (núcleo)
+    Un único punto de decisión para todo lo que puede salir del dispositivo y para lo que se guarda en él.
+@@ -768,10 +768,6 @@ async function privWipeAll(includeCaches){
+ }
+ 
+ /* ------------------------------ Exportación anonimizada ------------------------------ */
+-function privIsPrivateIPv4(ip){
+-  const p = ip.split('.').map(Number);
+-  return p[0] === 10 || p[0] === 127 || (p[0] === 172 && p[1] >= 16 && p[1] <= 31) || (p[0] === 192 && p[1] === 168) || (p[0] === 169 && p[1] === 254) || p[0] === 0;
+-}
+ function privAnonymizeText(input, ctx){
+   ctx = ctx || { maps: { email: new Map(), phone: new Map(), ip: new Map(), mac: new Map() } };
+   let s = String(input == null ? '' : input).slice(0, 50000);
+@@ -799,7 +795,7 @@ function privAnonymizeText(input, ctx){
+   s = s.replace(/\b(c[oó]digo|code|otp|pin|verificaci[oó]n|clave)(\D{0,20}?)(\d{4,8})\b/gi, (m, a, b, c) => a + b + '•'.repeat(c.length));
+   // 7) direcciones MAC e IP
+   s = s.replace(/\b[0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2}){5}\b/g, m => pseudo('mac', m.toLowerCase(), 'MAC'));
+-  s = s.replace(/\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b/g, m => privIsPrivateIPv4(m) ? '[IP-privada]' : pseudo('ip', m, 'IP'));
++  s = s.replace(/\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b/g, m => ['private','loopback','link-local'].includes((classifyAddressScope(m) || {}).scope) ? '[IP-privada]' : pseudo('ip', m, 'IP'));
+   s = s.replace(/\b(?:[0-9A-Fa-f]{1,4}:){2,7}[0-9A-Fa-f]{0,4}\b/g, m => (/::/.test(m) || /[A-Fa-f]/.test(m)) && m.split(':').length >= 4 ? pseudo('ip', m.toLowerCase(), 'IP') : m);
+   // 8) teléfonos (internacional con «+», o móvil/fijo español de 9 cifras)
+   s = s.replace(/\+\d{1,3}[\s.-]?(?:\(?\d{1,4}\)?[\s.-]?){2,5}\d/g, m => (m.replace(/\D/g, '').length >= 8 ? pseudo('phone', m.replace(/\D/g, ''), 'teléfono') : m));
+@@ -811,11 +807,18 @@ const PRIV_ANON_NOTE = 'Informe con datos enmascarados mediante reglas automáti
+ function privAnonymizeReport(r){
+   const ctx = { maps: { email: new Map(), phone: new Map(), ip: new Map(), mac: new Map() } };
+   const A = t => privAnonymizeText(t, ctx);
++  let assessment = null;
++  try{
++    const x = assessFindings(r.findings, r.kind);
++    assessment = { status: x.status, coverage: { state: x.coverage.state,
++      checks: x.coverage.checks.map(c => Object.assign({}, c, { note: c.note ? A(c.note) : c.note })),
++      limitations: x.coverage.limitations.map(l => Object.assign({}, l, { title: A(l.title) })) } };
++  }catch(_){ assessment = null; }
+   let subject = r.subject ? String(r.subject) : r.subject;
+   const fm = subject && !/^[a-z]+:\/\//i.test(subject) ? /^[^\/\\]{1,200}\.([A-Za-z0-9]{1,5})$/.exec(subject) : null;
+   if(fm && PRIV_FILE_EXTS.indexOf(fm[1].toLowerCase()) >= 0) subject = '[archivo].' + fm[1];
+   return {
+-    anonymized: true, kind: r.kind, ts: r.ts, score: r.score,
++    anonymized: true, assessment, kind: r.kind, ts: r.ts, score: r.score,
+     title: A(r.title), subject: subject ? A(subject) : subject,
+     findings: (r.findings || []).map(f => ({ sev: f.sev, title: A(f.title), desc: A(f.desc) })),
+     extraTitle: r.extraTitle ? A(r.extraTitle) : r.extraTitle, extraText: r.extraText ? A(r.extraText) : r.extraText,
+diff --git a/js/ui/contact.js b/js/ui/contact.js
+index f0d72c1..585f321 100644
+--- a/js/ui/contact.js
++++ b/js/ui/contact.js
+@@ -1,4 +1,4 @@
+-(self.__vigiaParts = self.__vigiaParts || []).push('ui/contact@v226');
++(self.__vigiaParts = self.__vigiaParts || []).push('ui/contact@v227');
+ /* =========================================================================
+    CONTACTO — formulario opt-in vía Formspree (sin backend propio, mismo
+    patrón que el resto de la app: nada sale del navegador salvo que el
+diff --git a/js/ui/guide.js b/js/ui/guide.js
+index d8d5154..dc76f7d 100644
+--- a/js/ui/guide.js
++++ b/js/ui/guide.js
+@@ -1,4 +1,4 @@
+-(self.__vigiaParts = self.__vigiaParts || []).push('ui/guide@v226');
++(self.__vigiaParts = self.__vigiaParts || []).push('ui/guide@v227');
+ /* =========================================================================
+    GUÍA — Glosario, preguntas frecuentes y explicación de niveles de riesgo.
+    Contenido de referencia estático (no depende del historial de análisis),
+diff --git a/js/ui/incident-response.js b/js/ui/incident-response.js
+index a055e56..528b580 100644
+--- a/js/ui/incident-response.js
++++ b/js/ui/incident-response.js
+@@ -1,4 +1,4 @@
+-(self.__vigiaParts = self.__vigiaParts || []).push('ui/incident-response@v226');
++(self.__vigiaParts = self.__vigiaParts || []).push('ui/incident-response@v227');
+ /* =========================================================================
+    v213 — Technical Consolidation: ver el bloque «v213» (VIGIA_VENDOR, VigiaWorkers, exportación JSON/IOC) y docs/.
+    v212 — Incident Response (VIGIA_ROADMAP.md): asistente para quien YA ha hecho clic, dado datos,
+diff --git a/js/ui/install-guide.js b/js/ui/install-guide.js
+index f802cf4..3a5b041 100644
+--- a/js/ui/install-guide.js
++++ b/js/ui/install-guide.js
+@@ -1,4 +1,4 @@
+-(self.__vigiaParts = self.__vigiaParts || []).push('ui/install-guide@v226');
++(self.__vigiaParts = self.__vigiaParts || []).push('ui/install-guide@v227');
+ /* =========================================================================
+    INSTALACIÓN GUIADA — ayuda al usuario a instalar la PWA desde dentro de la
+    propia app, en cualquier dispositivo. Filosofía igual que el resto de Vigía:
+diff --git a/js/ui/keyboard.js b/js/ui/keyboard.js
+index cc8c6fc..4abcd62 100644
+--- a/js/ui/keyboard.js
++++ b/js/ui/keyboard.js
+@@ -1,4 +1,4 @@
+-(self.__vigiaParts = self.__vigiaParts || []).push('ui/keyboard@v226');
++(self.__vigiaParts = self.__vigiaParts || []).push('ui/keyboard@v227');
+ /* Enviar con Enter en modo escritorio (petición del usuario): fuera de los inputs de
+    texto sencillos (número de teléfono, remitente, nombre de la app...), pulsar Enter no
+    hacía nada — solo el clic en "Analizar X" funcionaba. En los campos de varias líneas
+diff --git a/js/ui/navigation.js b/js/ui/navigation.js
+index b30efd5..b3642b6 100644
+--- a/js/ui/navigation.js
++++ b/js/ui/navigation.js
+@@ -1,4 +1,4 @@
+-(self.__vigiaParts = self.__vigiaParts || []).push('ui/navigation@v226');
++(self.__vigiaParts = self.__vigiaParts || []).push('ui/navigation@v227');
+ /* ============ Navegación de pestañas ============ */
+ const tabButtons = document.querySelectorAll('nav.tabs button');
+ // Módulos que ya no tienen su propio botón en la barra principal (son "hijos" de Analizar o de
+diff --git a/js/ui/pwa.js b/js/ui/pwa.js
+index ee4f3d4..5959962 100644
+--- a/js/ui/pwa.js
++++ b/js/ui/pwa.js
+@@ -1,4 +1,4 @@
+-(self.__vigiaParts = self.__vigiaParts || []).push('ui/pwa@v226');
++(self.__vigiaParts = self.__vigiaParts || []).push('ui/pwa@v227');
+ /* =========================================================================
+    PWA — manifest.json y sw.js son archivos reales (ver más abajo), no
+    generados por blob: en tiempo de ejecución. Un blob: no es un recurso
+diff --git a/sbom.cdx.json b/sbom.cdx.json
+index e99d612..7e6e09d 100644
+--- a/sbom.cdx.json
++++ b/sbom.cdx.json
+@@ -6,7 +6,7 @@
+     "component": {
+       "type": "application",
+       "name": "vigia",
+-      "version": "v226"
++      "version": "v227"
+     }
+   },
+   "components": [
+diff --git a/sw.js b/sw.js
+index 46409c1..330a665 100644
+--- a/sw.js
++++ b/sw.js
+@@ -1,4 +1,4 @@
+-/* Service Worker de Vigía — v226 (integridad y actualización; motor de enlaces).
++/* Service Worker de Vigía — v227 (cobertura, evidencia e informes coherentes).
+ 
+    Cambios de v225 respecto a v224 (hallazgo A01):
+    - El documento se sirve SIEMPRE de la copia de esta compilación (cache-first). Ya no se descarga HTML nuevo mientras js/ y css/ salen
+@@ -101,14 +101,14 @@
+      consulta, peticiones a otros orígenes, ni respuestas con Cache-Control: no-store.
+    - Cada ámbito (scope) usa su propia caché; limpiar una no toca las de otras apps del
+      mismo origen. */
+-const CACHE_VERSION = 'vigia-shell-v226';
++const CACHE_VERSION = 'vigia-shell-v227';
+ const CACHE_PREFIX  = 'vigia-shell-';
+ 
+ const SCOPE_URL  = new URL(self.registration.scope);      // p. ej. https://host/vigia-pwa/
+ const SCOPE_PATH = SCOPE_URL.pathname;                    // p. ej. /vigia-pwa/
+ 
+ /* BEGIN INTEGRITY (generado por tools/build.mjs --write; no editar a mano). '' es el documento (index.html). */
+-const BUILD_ID = '2505a4171b3d';
++const BUILD_ID = 'bc42f598d07c';
+ const INTEGRITY = {
+   '': 'sha384-SOSoZNdoFf+rZ3s71kAPpHiPSLUh+FHupg+2A3y3fHN7kFlNmbYsRO/K2UCizIW8',
+   'css/vigia.css': 'sha384-FHdCBSjo0HdbaBucXMfoYrtVGYxIhfaAHR0S+HyEo/BJPBiZTSL4sUSifwt3VYtx',
+@@ -122,23 +122,23 @@ const INTEGRITY = {
+   'icons/favicon.svg': 'sha384-18BTvXYCdVtkGXRpj0U0LysAguAs8sl7xKXeesk8g/lj9Lflq3BTVt5RN6QlrIZm',
+   'icons/icon-192.png': 'sha384-hvDTE+3MCMlNK7W5H7cQEMCKkrwoGCKzEg/2oiR5XfSRzLfVPHUWC4l6E2fiYlpk',
+   'icons/icon-512.png': 'sha384-5/Z8U95BSFH7AeZcxf5l6XSkq0DAIwnI9HFTdNDcrc1L+FeIMJ3vJ9nvvOdb9n8N',
+-  'js/analyzers/app.js': 'sha384-zHg8FB2jGPWZC9RhKtjWAN9HgYNKDbyFEbKPZ7u9zgv+m8L3OT77JTV0NPmfETW4',
+-  'js/analyzers/email.js': 'sha384-BC+FQ+p0dsR9xUe+5U0KGVghT/WhSFK/Wil1E6cOViI8DO+h1mjQGlDs6T67Ii8K',
+-  'js/analyzers/files.js': 'sha384-335ap7ulFGg3D4huKQ0IWyqM5G+f6XamocrEktWgSUVCaRbMJR3mYFtUwD2akmpa',
+-  'js/analyzers/sms.js': 'sha384-MnIOtTXRpKLB04fy0tzHddlTeHGvEibiLSNx2Q+43h0s3VQAd20IbtJb5RXJlF6M',
+-  'js/analyzers/url.js': 'sha384-KK1kW4HJuLxBwoVby01ZF9LGiXa9V5NgdNDyZynqEdMrpn632zAaJSwC32nQ8gpG',
+-  'js/boot/antiframe.js': 'sha384-mgQm37Ve9MypVgEVcuLkeidzMBlRyb6TviOqpY9mZ6Mb4DVZ68GAfRfPbxWjljue',
+-  'js/core/platform.js': 'sha384-DbbXuFP2Q6eaXIKq5AEex12/czErEUX5CEMXH3PyLb0eP4Qjiwa3LRPTCmm8CvXc',
+-  'js/core/utils-scoring.js': 'sha384-K195MZzfhMz3A1UOfNOx5xr7gRpzzU/i93T8CGTTuoramoSckOpo4ezujvHJ5CzU',
+-  'js/modules/export.js': 'sha384-P+g2k4mfgsTvlc/B5GTKgxNyq/f5PQDeQftTfKAS8gt+44GK/sjjSmtr+W7eixSq',
+-  'js/privacy/privacy-center.js': 'sha384-fShKmAnfUki5RJ2hqSHC2hjQkZbGpkr7/Vbn8uVEklak87L6XaBKGjDybzFqtQla',
+-  'js/ui/contact.js': 'sha384-J1I/VTLirbxsvItRAyjDfiPYty6k+BABSrVSYNj/r7krYOetP9sy+h0BE7nlWk+i',
+-  'js/ui/guide.js': 'sha384-nubXLUTjw1aGbd56Kn2pbcEWco66UMUsAyAS0iTvr0PY+YU3rf2PYJRZQzkTESMY',
+-  'js/ui/incident-response.js': 'sha384-zR1YM5pBO+RYEi4Slqfa6CE0bJO7UZEEcPSc/VFcVKhIQRPHYXrscoW8t5v/xsmq',
+-  'js/ui/install-guide.js': 'sha384-D4bgCjR46es91o3nYgxp28p+qbjacaBa8rUV9FIgySD98P42vwxUjC2dvGuJoR9e',
+-  'js/ui/keyboard.js': 'sha384-5ggFFYQVTi12ywOJVqAamGv8sRhVQAyfV4R81qFcdRG9vcJSMCDE6lN5gO8GLLyP',
+-  'js/ui/navigation.js': 'sha384-tLHKelb/5gT6wBh8jsb4Jj42G8sXizZkD+87Ov/5HlBNm255G9pnbD4fmx3ydtIC',
+-  'js/ui/pwa.js': 'sha384-KLWL0wRO9wDx5yFBEZYN937X158JclMGYSsRG5XsXrwE1r8pyV7CjJZDnA0y0Qii',
++  'js/analyzers/app.js': 'sha384-Wu6dSwwfDnokuPOnmQGUrr+PpopbyhqPRQmEXUW+80gLn6pdrW66qw4QBGdivPUx',
++  'js/analyzers/email.js': 'sha384-rDt68eze254Kym/48FpIGu0Iq3xNO5eOAqDVXzShjIStvtLe/+KyNRX9ZNNAem8l',
++  'js/analyzers/files.js': 'sha384-+2G0rlzCYzIsdJ3VUEKD/QuulSmeoamq3tQIJJy+lUltHixCDMuL9XoAgsG96zw2',
++  'js/analyzers/sms.js': 'sha384-EeV40jG1JQutl+hjkGncnpzG9hbVbepGC81N4ExEE9/P5cNnHab0vwpXVtdg/02F',
++  'js/analyzers/url.js': 'sha384-rD/2xvdDftg8b4rzGEU9ZR2Fovpq1aHwIhEoTBP1U5yF+dOefsaCdfuVB762zlOx',
++  'js/boot/antiframe.js': 'sha384-gBEvSuLzoWyUsSOgnBdlCxMtKfbxqYGdb/MHGgGf3KjIWjL898sYFqrhGo/0OUEk',
++  'js/core/platform.js': 'sha384-E0QJBIx83HR7j7n29KNfdbG9cMYdrmsE8QYTzevnHUMEHvMgDaJP5Rxwam7MSvqs',
++  'js/core/utils-scoring.js': 'sha384-fsqruBkMVrEtfF9kmJwlO4dQZ3JlalSOq9U4czgJdM9XMBf3s/C/BiymnrZTwM2+',
++  'js/modules/export.js': 'sha384-bvF9tqtER/bZDtyAT6SKQ1AWCfGoulx4QnJ4UEuZaUy3k/COdE1j94AZrhvZGOYn',
++  'js/privacy/privacy-center.js': 'sha384-RDyufofgS+LOhWx+z2Ciz/cBc1QVymF9kOcAwHkVP5D8ueEqIHcrk0E/yUGtsXz6',
++  'js/ui/contact.js': 'sha384-EEz01oVIcaazCs3VZ+RXlPBi45pq0YAEhGT1O68acV8iYB/AF1DpVi1X2E/A/XLz',
++  'js/ui/guide.js': 'sha384-RjNFo3VBADTzVfxYUH7cYygitrt5xdLl7DcbZCXk45lAV294LMDc5hi02GWrIa/X',
++  'js/ui/incident-response.js': 'sha384-nNPSk9/6tZTyGHeRZ7C4li6PXVx6Z9/EvHk5SG5YcaowyXFoSUsP9DxTHptFCe/X',
++  'js/ui/install-guide.js': 'sha384-bpZkpmcEQPqt+IHLPhrIh2UMoOUsurKS+w3CNe4qp1i1h1LjuRe+6CEqTIsHyFdS',
++  'js/ui/keyboard.js': 'sha384-Cc/jFpsGLxNPKFwgST3W4y2Arm7v0INTaKF4FJmw7+AfNnZ6h7jJIuM7KbMqT5FO',
++  'js/ui/navigation.js': 'sha384-53PXYmKY00z4eN1vqfS3WknnjJqzteKpUdw2RN7oexrW+14YEUgePE4GTz/WPvXA',
++  'js/ui/pwa.js': 'sha384-Yrx2pNG/KVJqczoLAHbNbsU7A+vIqi8hjiy64mVCtZG+cB9SqcmnOQYvtOJ3OuFS',
+   'manifest.json': 'sha384-lSD8eVXrEyfNgXJ50/5wkGGOllHBX0SYbgyHm38oYfvMdTUattG6KdOhAvnLlkT/',
+   'vendor/jsQR.js': 'sha384-b5Ya4Bq3qCyz39m2ISh+4DxjAIljdeFwK/BsXLuj9gugaNwAcj/ia15fxNZL9Nlx',
+   'vendor/jspdf-4.2.1.umd.min.js': 'sha384-qovJwSBbRDPP5cEjCp8S0UP66wrvnjaa60XMOGzTNanrThcrGfXfnZkvgY8N1KT3',
+diff --git a/tests/e2e_v227.mjs b/tests/e2e_v227.mjs
+new file mode 100644
+index 0000000..63be3cf
+--- /dev/null
++++ b/tests/e2e_v227.mjs
+@@ -0,0 +1,84 @@
++// v227 (A05, A09): cobertura, CheckRun, historial, informes y alcance de IP. Sin red externa.
++import { chromium } from 'playwright';
++import fs from 'node:fs';
++import { startServer } from './static-server.mjs';
++const srv = await startServer(process.argv[2] || '.');
++const b = await chromium.launch(process.env.CHROME ? { executablePath:process.env.CHROME } : {});
++const p = await b.newPage({ acceptDownloads:true }); const errs = [], outside = [];
++p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.dismiss());
++const base = 'http://127.0.0.1:' + srv.address().port;
++await p.route('**/*', r => r.request().url().startsWith(base) ? r.continue() : (outside.push(r.request().url()), r.abort()));
++await p.goto(base + '/'); await p.waitForFunction(() => typeof noteCheck === 'function' && typeof VigiaExport === 'object' && typeof analyzeSmsText === 'function');
++let n = 0, bad = 0; const ok = (name, c, x) => { n++; if(!c){ bad++; console.log('FAIL ' + name + (x !== undefined ? ' ' + JSON.stringify(x) : '')); } else console.log('PASS ' + name); };
++const ev = (f, a) => p.evaluate(f, a);
++
++// URL normal: completa y sin solicitar lo opcional
++let r = await ev(() => { const a = assessFindings(analyzeSingleUrl('https://example.com/pagina').findings, 'url'); return { s:a.coverage.state, c:a.coverage.checks.map(c => [c.id, c.state]) }; });
++ok('URL normal completa', r.s === 'complete' && r.c[0][1] === 'completed', r);
++ok('consultas externas no solicitadas', r.c.slice(1).every(c => c[1] === 'not_requested'), r.c);
++// Sin constancia de ejecución no hay «completada»
++r = await ev(() => assessFindings([{ sev:'ok', id:'zzz.x', title:'x' }], 'url').coverage);
++ok('sin CheckRun = no ejecutada y parcial', r.checks[0].state === 'not_run' && r.state === 'partial', r.checks[0]);
++// URL truncada
++r = await ev(() => { const f = analyzeSingleUrl('https://example.com/' + 'a'.repeat(9000)).findings; const a = assessFindings(f, 'url'); const c = a.coverage.checks[0]; return { s:a.coverage.state, c:[c.state, c.examined, c.total], sig:f.some(x => x.id === 'url.excessive_length' && !isLimitationFinding(x)), score:a.headline }; });
++ok('URL >8192: parcial con examinados/total', r.s === 'partial' && r.c[0] === 'partial' && r.c[1] === 8192 && r.c[2] > 9000, r);
++ok('alerta de longitud separada de la limitación', r.sig && r.score > 0, r);
++
++// Correo: el 9.º enlace ya se analiza; más de 100 declara omitidos
++const mail = links => 'From: a@example.com\nSubject: prueba\n\nHola\n' + links.join('\n') + '\n';
++const nine = Array.from({ length:8 }, (_, i) => 'https://example.com/p' + i).concat('https://spoo.me/Correos10');
++r = await ev(src => { const f = analyzeEmailSource(src).findings; return { d:f.some(x => x.id === 'url.destination_unknown'), c:assessFindings(f, 'email').coverage.state }; }, mail(nine));
++ok('correo: acortador en 9.º lugar detectado y parcial', r.d && r.c === 'partial', r);
++r = await ev(src => { const f = analyzeEmailSource(src).findings; const o = f.find(x => x.id === 'email.links_omitted'); const c = assessFindings(f, 'email').coverage.checks.find(c => c.id === 'email.links' || c.state === 'partial'); return { o:o && o.evidence, c }; }, mail(Array.from({ length:105 }, (_, i) => 'https://example.com/p' + i)));
++ok('correo: 105 enlaces declara 5 sin analizar', r.o && r.o.analyzed === 100 && r.o.total === 105, r);
++
++// QR vCard y documentos
++r = await ev(() => { const f = []; analyzeEmbeddedQrUrls(Array.from({ length:12 }, (_, i) => 'URL:https://example.com/' + i).concat('URL:https://spoo.me/x1').join('\n'), f, 'la tarjeta', 'qr.vcard'); return f.some(x => x.id === 'url.destination_unknown'); });
++ok('QR: enlace posterior al 8.º llega a los hallazgos', r);
++r = await ev(() => { const f = [{ sev:'ok', id:'file.x', title:'x' }]; noteFileLinks(f, Array.from({ length:13 }, (_, i) => 'https://example.com/' + i).concat('https://spoo.me/x1')); noteModuleRun(f, 'documento'); const a = assessFindings(f, 'documento'); return { d:f.some(x => x.id === 'url.destination_unknown'), c:a.coverage.state }; });
++ok('documento: hipervínculo oculto llega al veredicto', r.d && r.c === 'partial', r);
++
++// Firmas
++r = await ev(() => ['apk.signature_verification_scope','file.pe_signature_verified','file.macho_code_signature','ipa.macho_code_signature_present'].map(id => { const f = [{ sev:id.startsWith('apk') ? 'low' : 'ok', id, title:id }]; noteModuleRun(f, id.startsWith('file') ? 'ejecutable' : 'app'); const a = assessFindings(f, id.startsWith('file') ? 'documento' : 'app'); return [id, a.coverage.state, a.status, a.headline]; }));
++ok('firma no verificada: parcial, no concluyente, sin puntuar', r.every(x => x[1] === 'partial' && x[2] === 'indeterminate' && x[3] === 0), r);
++// Fallos
++r = await ev(() => ['qr.analysis_failed','file.archive_corrupt','dns.query_unavailable'].map(id => { const m = id.startsWith('dns') ? 'url' : 'documento'; const f = [{ sev:'low', id, title:id }]; noteModuleRun(f, m); return assessFindings(f, m).coverage.checks.filter(c => c.state === 'failed').length; }));
++ok('parsers y consultas fallidas = fallida', r.every(x => x === 1), r);
++
++// Consultas opcionales posteriores: quedan registradas en el informe
++r = await ev(() => { const f = analyzeSingleUrl('https://example.com/').findings; registerReport('t1', { kind:'url', findings:f });
++  recordExternalCheck('t1', 'url.dns', 'completed'); recordExternalCheck('t1', 'url.rdap', 'failed', 'RDAP no respondió');
++  const c = assessFindings(f, 'url').coverage; return { ext:c.external, st:c.state, s:Object.fromEntries(c.checks.map(x => [x.id, x.state])) }; });
++ok('consulta posterior completada/fallida registrada', r.s['url.dns'] === 'completed' && r.s['url.rdap'] === 'failed' && r.s['url.reputation'] === 'not_requested' && r.ext === 'partial' && r.st === 'partial', r);
++
++// IP: mismo alcance en análisis e IOC
++const ips = ['100.64.0.1','192.0.2.1','2001:db8::1','224.0.0.1','::ffff:192.168.1.1','8.8.8.8','10.0.0.1'];
++r = await ev(list => list.map(ip => [ip, classifyAddressScope(ip).scope, VigiaExport.extractIocs({ kind:'ip', subject:ip, findings:[] })[0]]), ips);
++ok('IOC usa el alcance del analizador', r.every(x => x[2].scope === x[1] && x[2].public === (x[1] === 'public')), r.map(x => [x[0], x[1], x[2].scope]));
++ok('CGNAT/documentación/multicast/mapeada no son públicas', r.filter(x => x[2].public).map(x => x[0]).join() === '8.8.8.8');
++
++// SMS y teléfono normales no quedan parciales por defecto
++r = await ev(() => { const f = analyzeSmsText('', 'Hola, nos vemos a las 5').findings; noteModuleRun(f, 'sms'); return assessFindings(f, 'sms').coverage; });
++ok('SMS normal completo', r.state === 'complete', r);
++r = await ev(() => { const f = analyzePhoneNumber('912345678'); noteModuleRun(f, 'telefono'); return assessFindings(f, 'telefono').coverage; });
++ok('teléfono español normal completo', r.state === 'complete', r);
++
++// Interfaz real: veredicto, historial, JSON y PDF
++await ev(() => { localStorage.clear(); document.getElementById('url-input').value = 'https://example.com/' + 'a'.repeat(9000); document.getElementById('url-analyze-btn').click(); });
++const txt = await p.locator('#url-results').textContent();
++ok('veredicto declara parte sin comprobar', /no se pudo completar|No es concluyente/.test(txt));
++r = await ev(() => JSON.parse(localStorage.getItem('vigia_history'))[0]);
++ok('historial guarda cobertura sin contenido', r.coverage === 'partial' && r.limitations >= 1 && !('findings' in r), r);
++r = await ev(() => historyVerdict({ score:6, coverage:'partial' }).label);
++ok('historial parcial y puntuación baja = No concluyente', r === 'No concluyente', r);
++r = await ev(() => { const uid = document.querySelector('#url-results .export-pdf-btn').dataset.uid; return [false, true].map(anonymize => VigiaExport.buildReport(reportStore[uid], { anonymize })); });
++ok('JSON v2 con registro y limitaciones (normal y enmascarado)', r.every(j => j.schema === 'vigia.report/2' && j.assessment.coverage.state === 'partial' && j.assessment.coverage.limitation_list.length && j.assessment.coverage.checks[0].examined === 8192), r[0].assessment);
++for(const anon of ['0', '1']){
++  const sel = anon === '1' ? '#url-results .export-pdf-btn[data-anon="1"]' : '#url-results .export-pdf-btn:not([data-anon])';
++  let pdf = '';
++  try{ await ev(() => setResultMode('avanzado')); const [d] = await Promise.all([p.waitForEvent('download', { timeout:15000 }), ev(s => document.querySelector(s).click(), sel)]); pdf = fs.readFileSync(await d.path(), 'latin1'); }catch(e){ console.log(e.message.split('\n')[0]); }
++  ok('PDF ' + (anon === '1' ? 'enmascarado' : 'completo') + ' incluye cobertura', pdf.startsWith('%PDF') && pdf.includes('Cobertura y comprobaciones') && pdf.includes('No comprobado'), pdf.length);
++}
++ok('sin errores de página', !errs.length, errs);
++ok('sin peticiones externas', !outside.length, outside);
++console.log(`${n} casos, ${bad} fallos`); await b.close(); srv.close(); process.exit(bad ? 1 : 0);
+diff --git a/tests/run-all.mjs b/tests/run-all.mjs
+index ff078a8..3b3d88a 100644
+--- a/tests/run-all.mjs
++++ b/tests/run-all.mjs
+@@ -2,7 +2,7 @@
+ import path from 'node:path'; import { fileURLToPath } from 'node:url'; import { spawnSync } from 'node:child_process';
+ const here = path.dirname(fileURLToPath(import.meta.url)); const root = path.resolve(process.argv[2] || '.');
+ let bad = 0;
+-for(const f of ['unit_export.mjs', 'e2e_shorteners.mjs', 'e2e_v226.mjs', 'e2e_update.mjs']){
++for(const f of ['unit_export.mjs', 'e2e_shorteners.mjs', 'e2e_v226.mjs', 'e2e_v227.mjs', 'e2e_update.mjs']){
+   console.log('\n== ' + f);
+   const r = spawnSync(process.execPath, [path.join(here, f), root], { stdio:'inherit', timeout: 240000 });
+   if(r.status !== 0) bad++;
+diff --git a/tests/unit_export.mjs b/tests/unit_export.mjs
+index 9c8f726..8e61293 100644
+--- a/tests/unit_export.mjs
++++ b/tests/unit_export.mjs
+@@ -7,7 +7,7 @@ t('validadores IPv4/IPv6/dominio', () => { assert.ok(x.vigiaIsIPv4('8.8.8.8'));
+ t('defang de URL y host', () => { assert.equal(x.vigiaDefang('url', 'https://a.example.com/x.y'), 'hxxps://a[.]example[.]com/x.y'); assert.equal(x.vigiaDefang('host', 'a.b.com'), 'a[.]b[.]com'); });
+ t('IOC sin duplicados y con procedencia', () => {
+   const iocs = x.vigiaExtractIocs({ kind:'url', rawUrl:'https://example.com/a', findings:[{ id:'url.x', evidence:{ host:'EXAMPLE.com.', ip:'10.0.0.1' } }] });
+-  assert.equal(iocs.filter(i => i.type === 'host').length, 1); assert.equal(iocs.find(i => i.type === 'ip').scope, 'private');
++  assert.equal(iocs.filter(i => i.type === 'host').length, 1); assert.equal(iocs.find(i => i.type === 'ip').scope, 'unknown'); /* sin clasificador en Node; el alcance real se prueba en e2e_v227 */
+ });
+ t('modo anonimizado omite IP y URL', () => { const l = x.vigiaExtractIocs({ kind:'url', rawUrl:'https://example.com/a', findings:[{ evidence:{ ip:'8.8.8.8' } }] }, { anonymize:true }); assert.deepEqual([...new Set(l.map(i => i.type))], ['host']); });
+ t('claves con aspecto de credencial se ocultan', () => { assert.deepEqual(x.vigiaJsonSafe({ password:'a', api_key:'b', n:1 }), { password:'[oculto]', api_key:'[oculto]', n:1 }); });

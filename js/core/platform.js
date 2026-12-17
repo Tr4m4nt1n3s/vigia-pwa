@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('core/platform@v226');
+(self.__vigiaParts = self.__vigiaParts || []).push('core/platform@v227');
 /* =========================================================================
    v213 — Technical Consolidation (VIGIA_ROADMAP.md). Bloque aislado: si algo aquí fallara, el resto de la app sigue
    funcionando (cada <script> es independiente). Contiene, en un único sitio y con una API pequeña y congelada:
@@ -8,7 +8,7 @@
       se autohospeda en esta versión (worker + núcleo WebAssembly + datos de idioma: decenas de MB); sigue por CDN, opt-in.
    2) VigiaWorkers: ejecución de funciones PURAS pesadas en un Web Worker creado desde blob: (worker-src ya lo permite) con
       el MISMO código de producción (Function.prototype.toString, sin copias), umbral de tamaño y respaldo síncrono.
-   3) VigiaExport: exportación JSON (esquema vigia.report/1) e indicadores observados (IOC), local, sin red.
+   3) VigiaExport: exportación JSON (esquema vigia.report/2) e indicadores observados (IOC), local, sin red.
    Nada de esto añade llamadas externas automáticas ni guarda datos nuevos. */
 
 /* ---------- 1) Componentes de terceros: copia local primero, CDN solo como respaldo con consentimiento ---------- */

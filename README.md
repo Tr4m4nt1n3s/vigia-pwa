@@ -31,7 +31,11 @@ Todo el análisis ocurre en tu propio navegador. Es un único archivo HTML: no h
 
 ---
 
-## 🧪 Desarrollo y publicación (v226)
+## 🧾 Cobertura e informes (v227)
+
+Vigía registra qué comprobaciones ha ejecutado y cuáles quedan incompletas, y lo refleja en el veredicto, el historial y los informes JSON/PDF. Detalle en `docs/V227_COBERTURA_INFORMES.md`.
+
+## 🧪 Desarrollo y publicación (v227)
 
 ```
 npm ci

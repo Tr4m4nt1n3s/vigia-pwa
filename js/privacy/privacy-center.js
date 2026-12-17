@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('privacy/privacy-center@v226');
+(self.__vigiaParts = self.__vigiaParts || []).push('privacy/privacy-center@v227');
 /* =========================================================================
    v209 — CENTRO DE PRIVACIDAD (núcleo)
    Un único punto de decisión para todo lo que puede salir del dispositivo y para lo que se guarda en él.
@@ -768,10 +768,6 @@ async function privWipeAll(includeCaches){
 }
 
 /* ------------------------------ Exportación anonimizada ------------------------------ */
-function privIsPrivateIPv4(ip){
-  const p = ip.split('.').map(Number);
-  return p[0] === 10 || p[0] === 127 || (p[0] === 172 && p[1] >= 16 && p[1] <= 31) || (p[0] === 192 && p[1] === 168) || (p[0] === 169 && p[1] === 254) || p[0] === 0;
-}
 function privAnonymizeText(input, ctx){
   ctx = ctx || { maps: { email: new Map(), phone: new Map(), ip: new Map(), mac: new Map() } };
   let s = String(input == null ? '' : input).slice(0, 50000);
@@ -799,7 +795,7 @@ function privAnonymizeText(input, ctx){
   s = s.replace(/\b(c[oó]digo|code|otp|pin|verificaci[oó]n|clave)(\D{0,20}?)(\d{4,8})\b/gi, (m, a, b, c) => a + b + '•'.repeat(c.length));
   // 7) direcciones MAC e IP
   s = s.replace(/\b[0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2}){5}\b/g, m => pseudo('mac', m.toLowerCase(), 'MAC'));
-  s = s.replace(/\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b/g, m => privIsPrivateIPv4(m) ? '[IP-privada]' : pseudo('ip', m, 'IP'));
+  s = s.replace(/\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b/g, m => ['private','loopback','link-local'].includes((classifyAddressScope(m) || {}).scope) ? '[IP-privada]' : pseudo('ip', m, 'IP'));
   s = s.replace(/\b(?:[0-9A-Fa-f]{1,4}:){2,7}[0-9A-Fa-f]{0,4}\b/g, m => (/::/.test(m) || /[A-Fa-f]/.test(m)) && m.split(':').length >= 4 ? pseudo('ip', m.toLowerCase(), 'IP') : m);
   // 8) teléfonos (internacional con «+», o móvil/fijo español de 9 cifras)
   s = s.replace(/\+\d{1,3}[\s.-]?(?:\(?\d{1,4}\)?[\s.-]?){2,5}\d/g, m => (m.replace(/\D/g, '').length >= 8 ? pseudo('phone', m.replace(/\D/g, ''), 'teléfono') : m));
@@ -811,11 +807,18 @@ const PRIV_ANON_NOTE = 'Informe con datos enmascarados mediante reglas automáti
 function privAnonymizeReport(r){
   const ctx = { maps: { email: new Map(), phone: new Map(), ip: new Map(), mac: new Map() } };
   const A = t => privAnonymizeText(t, ctx);
+  let assessment = null;
+  try{
+    const x = assessFindings(r.findings, r.kind);
+    assessment = { status: x.status, coverage: { state: x.coverage.state,
+      checks: x.coverage.checks.map(c => Object.assign({}, c, { note: c.note ? A(c.note) : c.note })),
+      limitations: x.coverage.limitations.map(l => Object.assign({}, l, { title: A(l.title) })) } };
+  }catch(_){ assessment = null; }
   let subject = r.subject ? String(r.subject) : r.subject;
   const fm = subject && !/^[a-z]+:\/\//i.test(subject) ? /^[^\/\\]{1,200}\.([A-Za-z0-9]{1,5})$/.exec(subject) : null;
   if(fm && PRIV_FILE_EXTS.indexOf(fm[1].toLowerCase()) >= 0) subject = '[archivo].' + fm[1];
   return {
-    anonymized: true, kind: r.kind, ts: r.ts, score: r.score,
+    anonymized: true, assessment, kind: r.kind, ts: r.ts, score: r.score,
     title: A(r.title), subject: subject ? A(subject) : subject,
     findings: (r.findings || []).map(f => ({ sev: f.sev, title: A(f.title), desc: A(f.desc) })),
     extraTitle: r.extraTitle ? A(r.extraTitle) : r.extraTitle, extraText: r.extraText ? A(r.extraText) : r.extraText,

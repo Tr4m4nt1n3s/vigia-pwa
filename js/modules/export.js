@@ -1,12 +1,12 @@
-/* Vigía v223 — módulo ES NATIVO: exportación JSON (esquema vigia.report/1) e indicadores observados (IOC).
+/* Vigía v223 — módulo ES NATIVO: exportación JSON (esquema vigia.report/2) e indicadores observados (IOC).
    Primer paso de la modularización progresiva: antes vivía como sección 3 del bloque v213 (sin cambios de lógica). Es modo estricto y
    ámbito propio; lo que necesita de la aplicación (reportStore, assessFindings, privAnonymizeReport…) lo lee de forma DIFERIDA como
    enlaces globales y siempre con comprobación typeof, igual que antes. Publica globalThis.VigiaExport y exporta los nombres para pruebas. */
-(globalThis.__vigiaParts = globalThis.__vigiaParts || []).push('modules/export@v226');
+(globalThis.__vigiaParts = globalThis.__vigiaParts || []).push('modules/export@v227');
 
 /* ---------- 3) Exportación JSON e indicadores observados (IOC) ---------- */
-const VIGIA_JSON_SCHEMA = 'vigia.report/1';
-const VIGIA_JSON_BATCH_SCHEMA = 'vigia.batch/1';
+const VIGIA_JSON_SCHEMA = 'vigia.report/2';
+const VIGIA_JSON_BATCH_SCHEMA = 'vigia.batch/2';
 const VIGIA_JSON_LIMITATIONS = Object.freeze([
   'La puntuación resume señales heurísticas locales; no es una probabilidad ni un veredicto de seguridad.',
   'Que no haya señales no significa que algo sea seguro: revisa la cobertura (assessment.coverage).',
@@ -28,10 +28,13 @@ function vigiaIsDomain(v){
   if(!labels.every(l => /^(?:xn--)?[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(l))) return false;
   return /^(?:[a-z]{2,63}|xn--[a-z0-9-]{1,59})$/.test(labels[labels.length - 1]);
 }
-function vigiaIsPrivateIp(ip){
-  if(vigiaIsIPv4(ip)){ const p = ip.split('.').map(Number); return p[0] === 10 || p[0] === 127 || p[0] === 0 || (p[0] === 169 && p[1] === 254) || (p[0] === 172 && p[1] >= 16 && p[1] <= 31) || (p[0] === 192 && p[1] === 168); }
-  const l = String(ip).toLowerCase(); return l === '::1' || l === '::' || /^f[cd]/.test(l) || /^fe[89ab]/.test(l);
+/* v227 (A09): un único clasificador (classifyAddressScope, el mismo que usa el análisis). Sin él, el alcance es «unknown». */
+function vigiaIpScope(ip){
+  let c = null;
+  try{ c = typeof classifyAddressScope === 'function' ? classifyAddressScope(ip) : null; }catch(_){ c = null; }
+  return c ? c.scope : 'unknown';
 }
+function vigiaIsPrivateIp(ip){ const s = vigiaIpScope(ip); return s !== 'public' && s !== 'unknown'; }
 function vigiaDefang(type, value){
   const v = String(value);
   if(type === 'url') return v.replace(/^http/i, m => m[0] === 'H' ? 'Hxxp' : 'hxxp').replace(/^(\w+:\/\/[^\/?#]+)/, m => m.replace(/\./g, '[.]'));
@@ -49,13 +52,13 @@ function vigiaExtractIocs(report, opts){
     if(typeof value !== 'string') return;
     let v = value.trim(); if(!v || v.length > 2000) return;
     if(type === 'host'){ v = v.toLowerCase().replace(/\.$/, ''); if(vigiaIsIPv4(v) || vigiaIsIPv6(v)){ type = 'ip'; } else if(!vigiaIsDomain(v)) return; }
-    if(type === 'ip'){ if(!(vigiaIsIPv4(v) || vigiaIsIPv6(v))) return; v = v.toLowerCase(); scope = vigiaIsPrivateIp(v) ? 'private' : 'public'; }
+    if(type === 'ip'){ if(!(vigiaIsIPv4(v) || vigiaIsIPv6(v))) return; v = v.toLowerCase(); scope = vigiaIpScope(v); }
     if(type === 'sha256'){ if(!/^[0-9a-f]{64}$/i.test(v)) return; v = v.toLowerCase(); }
     if(type === 'imphash'){ if(!/^[0-9a-f]{32}$/i.test(v)) return; v = v.toLowerCase(); }
     if(type === 'url'){ if(!/^https?:\/\/[^\s]+$/i.test(v)) return; v = vigiaMaskUrlSafe(v); }
     const key = type + '\u0000' + v;
     let e = map.get(key);
-    if(!e){ e = { type, value: v, defanged: vigiaDefang(type, v), sources: [] }; if(scope) e.scope = scope; map.set(key, e); }
+    if(!e){ e = { type, value: v, defanged: vigiaDefang(type, v), sources: [] }; if(scope){ e.scope = scope; e.public = scope === 'public'; } map.set(key, e); }
     if(!e.sources.some(s => s.finding === source.finding)) e.sources.push(source);
   };
   const subjectSrc = { finding: null, dim: null, from: 'subject' };
@@ -107,8 +110,8 @@ function vigiaBuildReportJson(report, opts){
   try{
     if(typeof assessFindings === 'function'){
       const moduleType = (typeof ASSESS_MODULE_ALIAS === 'object' && ASSESS_MODULE_ALIAS[src.kind]) || src.kind;
-      const x = assessFindings(findings, moduleType);
-      assessment = { rules_version: x.rulesVersion, headline: x.headline, verdicts: { threat: x.verdicts.threat.applies ? { score: x.dims.threatScore, level: x.verdicts.threat.level } : null, authenticity: x.verdicts.authenticity.applies ? { score: x.dims.authenticityScore, level: x.verdicts.authenticity.level } : null, privacy: x.verdicts.privacy.applies ? { score: x.dims.privacyScore, level: x.verdicts.privacy.level } : null }, status: x.status, destination: x.destination, coverage: { state: x.coverage.state, local: x.coverage.local, external: x.coverage.external, limitations: x.coverage.limitations.length, checks: x.coverage.checks.map(c => ({ id: c.id, scope: c.scope, state: c.state })) }, signals: x.evidence.signals, checks_ok: x.evidence.checks_ok, dimensions: { threat: x.dims.hasThreat ? x.dims.threatScore : null, authenticity: x.dims.hasAuthenticity ? x.dims.authenticityScore : null, privacy: x.dims.hasPrivacy ? x.dims.privacyScore : null } };
+      const x = assessFindings(src.findings, moduleType);
+      assessment = { rules_version: x.rulesVersion, headline: x.headline, verdicts: { threat: x.verdicts.threat.applies ? { score: x.dims.threatScore, level: x.verdicts.threat.level } : null, authenticity: x.verdicts.authenticity.applies ? { score: x.dims.authenticityScore, level: x.verdicts.authenticity.level } : null, privacy: x.verdicts.privacy.applies ? { score: x.dims.privacyScore, level: x.verdicts.privacy.level } : null }, status: x.status, destination: x.destination, coverage: { state: x.coverage.state, local: x.coverage.local, external: x.coverage.external, limitations: x.coverage.limitations.length, limitation_list: x.coverage.limitations.map(l => ({ id: l.id, state: l.state, title: anon && typeof privAnonymizeText === 'function' ? privAnonymizeText(l.title, { maps:{ email:new Map(), phone:new Map(), ip:new Map(), mac:new Map() } }) : l.title })), checks: x.coverage.checks.map(c => ({ id: c.id, scope: c.scope, state: c.state, source: c.source, reason: c.basis, examined: c.examined, total: c.total })) }, signals: x.evidence.signals, checks_ok: x.evidence.checks_ok, dimensions: { threat: x.dims.hasThreat ? x.dims.threatScore : null, authenticity: x.dims.hasAuthenticity ? x.dims.authenticityScore : null, privacy: x.dims.hasPrivacy ? x.dims.privacyScore : null } };
     }
   }catch(_){ assessment = null; }
   const outFindings = findings.map((f, i) => {

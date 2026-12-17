@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('ui/pwa@v226');
+(self.__vigiaParts = self.__vigiaParts || []).push('ui/pwa@v227');
 /* =========================================================================
    PWA — manifest.json y sw.js son archivos reales (ver más abajo), no
    generados por blob: en tiempo de ejecución. Un blob: no es un recurso

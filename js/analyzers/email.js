@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/email@v226');
+(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/email@v227');
 /* =========================================================================
    MÓDULO 2 — Análisis de correo electrónico
    ========================================================================= */
@@ -910,6 +910,7 @@ document.addEventListener('click', async (e)=>{
     const _op = privOpBegin('Autenticidad del remitente (SPF, DKIM, DMARC)');
     try{
       const res = await runFullEmailAuthCheck(uid);
+      recordExternalCheck(emailAuthCache[uid] && emailAuthCache[uid].reportUid, 'email.auth', res && res.findings.length && !res.findings.some(limitsCoverage) ? 'completed' : 'partial');
       box.innerHTML = (res && res.findings.length ? renderFindings(res.findings, 'email') : '<p class="hint">No se pudo determinar nada adicional (sin dominio de remitente reconocible).</p>') + ((res && res.extraHtml) || '');
       const layersBox = document.getElementById('auth-layers-' + uid);
       if(layersBox && res && res.layersHtml) layersBox.innerHTML = res.layersHtml; // v197: la tabla de 3 capas se actualiza con lo que Vigía SÍ ha verificado
@@ -917,6 +918,7 @@ document.addEventListener('click', async (e)=>{
       const ctx = emailAuthCache[uid];
       if(authFail.length && ctx && ctx.historyTs) augmentHistoryEntry(ctx.historyTs, {authFail});
     }catch(err){
+      if(!isPrivacyBlockError(err)) recordExternalCheck(emailAuthCache[uid] && emailAuthCache[uid].reportUid, 'email.auth', 'failed', 'La verificación SPF/DKIM/DMARC falló');
       if(isPrivacyBlockError(err)) box.innerHTML = '<p class="hint">' + escapeHtml(err.message) + '.</p>'; else box.innerHTML = `<p class="hint">No se pudo completar la verificación (${escapeHtml(err.message||'error de red')}). No es una señal sobre el correo: el servicio DNS consultado no ha respondido aquí. El análisis del cuerpo y remitente de más arriba no depende de esto y sigue siendo válido.</p>`;
     } finally {
       privOpEnd(_op);
@@ -1541,6 +1543,7 @@ function extractEmailUrlsFromText(text, schemeOnly){
 // HTML: href de <a>/<area> (con entidades decodificadas: &amp; → &) + cualquier URL con esquema en atributos o texto
 // visible. Se descartan DOCTYPE y xmlns=..., que son identificadores y no enlaces.
 function extractEmailUrlsFromHtml(html){
+  if(String(html || '').length > 2000000) linkCapHits++;
   let h = String(html || '').slice(0, 2000000); // tope de seguridad: un HTML gigante no debe bloquear el análisis
   h = h.replace(/<!DOCTYPE[^>]{0,300}>/gi, ' ').replace(/\bxmlns(?::[\w-]{1,30})?\s*=\s*(?:"[^"]{0,300}"|'[^']{0,300}')/gi, ' ');
   const out = [], pieces = [];
@@ -1889,12 +1892,16 @@ function analyzeEmailSource(source){
   // antigua sobre el bruto por si el mensaje no trae una estructura MIME reconocible.
   // v197: extracción con PROCEDENCIA (cuerpo, HTML, cabecera, adjunto, mensaje anidado), normalización conservadora y
   // deduplicación DESPUÉS de normalizar. Las apariciones se conservan en urlEntries[i].occurrences.
+  const capsBefore = linkCapHits;
   const urlOccurrences = collectEmailUrlOccurrences(headers, mimeFlat, source);
   const urlEntries = dedupeUrlOccurrences(urlOccurrences);
   const urls = urlEntries.map(e=>e.url);
   let urlSection = '';
+  if(linkCapHits > capsBefore) findings.push(omittedLinksFinding('email', urls.length, null));
   if(urls.length){
-    const analyzed = urls.slice(0,8).map(u=>analyzeSingleUrl(u));
+    noteCheck(findings, 'email.links', 'extractor de enlaces del correo');
+    const analyzed = urls.slice(0,LINK_MAX_ANALYZED).map(u=>analyzeSingleUrl(u));
+    if(urls.length > LINK_MAX_ANALYZED) findings.push(omittedLinksFinding('email', LINK_MAX_ANALYZED, urls.length));
     const anyHigh = analyzed.some(r=>!r.error && r.findings.some(f=>f.sev==='high'));
     findings.push(...correlateLinkContext(analyzed, String(source).slice(0,100000)));
     const linkWeighs = linkPressureCues(String(source).slice(0,100000)).length || analyzed.some(r=>r.findings.some(f=>f.sev==='med' && f.id!=='url.known_shortener'));
@@ -1907,7 +1914,7 @@ function analyzeEmailSource(source){
     // "Explícamelo de forma sencilla"): el veredicto del correo es lo único que se lee de
     // corrido: el enlace queda un clic más allá, como pide el documento.
     const linkWord = analyzed.length>1 ? 'enlaces encontrados' : 'enlace encontrado';
-    urlSection = `<div class="result-block"><details class="eli5-details"><summary class="eli5-summary">Ver análisis del ${linkWord} en el correo</summary><p class="hint" style="margin:8px 0 10px;">El resultado de arriba ya tiene en cuenta ${analyzed.length>1?'estos enlaces':'este enlace'}. Esto es el análisis completo por separado, con el mismo motor que el módulo de Enlaces.</p>${analyzed.map((r,i)=>`<p class="hint" style="margin:8px 0 2px;">Aparece en: ${escapeHtml(describeUrlProvenance(urlEntries[i]))}${urlEntries[i].occurrences.length>1?` (${urlEntries[i].occurrences.length} apariciones)`:''}</p>`+renderUrlResult(r)).join('')}</details></div>`;
+    urlSection = `<div class="result-block"><details class="eli5-details"><summary class="eli5-summary">Ver análisis del ${linkWord} en el correo</summary><p class="hint" style="margin:8px 0 10px;">El resultado de arriba ya tiene en cuenta ${analyzed.length>1?'estos enlaces':'este enlace'}. Esto es el análisis completo por separado, con el mismo motor que el módulo de Enlaces.</p>${analyzed.slice(0,LINK_MAX_CARDS).map((r,i)=>`<p class="hint" style="margin:8px 0 2px;">Aparece en: ${escapeHtml(describeUrlProvenance(urlEntries[i]))}${urlEntries[i].occurrences.length>1?` (${urlEntries[i].occurrences.length} apariciones)`:''}</p>`+renderUrlResult(r)).join('')}</details></div>`;
   }
 
   // Auditoría del experto (Correo, punto B): el TEXTO VISIBLE de un enlace HTML puede decir
@@ -2206,9 +2213,10 @@ document.getElementById('eml-analyze-btn').addEventListener('click', ()=>{
   const brand = extractBrandTag(res.findings);
   checkDomainBrandCorrelation(res.fromDomain, brand, 'email', res.findings);
   const score = computeHeadlineScore(res.findings, 'email');
-  const historyTs = saveHistory('email', res.subject, score, {unresolved: hasUnknownDestination(res.findings), tags: Object.assign(res.fromDomain?{domain:res.fromDomain}:{}, brand?{brand}:{})});
+  const historyTs = saveHistory('email', res.subject, score, {unresolved: hasUnknownDestination(res.findings), tags: Object.assign(res.fromDomain?{domain:res.fromDomain}:{}, brand?{brand}:{}), findings: res.findings});
   if(res.authUid && emailAuthCache[res.authUid]) emailAuthCache[res.authUid].historyTs = historyTs;
   const uid = 'e' + Math.random().toString(36).slice(2,10);
+  if(res.authUid && emailAuthCache[res.authUid]) emailAuthCache[res.authUid].reportUid = uid;
   registerReport(uid, {
     kind: 'email', title: 'Informe de análisis de correo electrónico',
     subject: res.subject, score, findings: res.findings,
@@ -2291,7 +2299,7 @@ document.getElementById('sender-analyze-btn').addEventListener('click', ()=>{
   const brand = extractBrandTag(findings);
   checkDomainBrandCorrelation(domain, brand, 'email', findings);
   const score = computeHeadlineScore(findings, 'email-remitente');
-  saveHistory('email', addr, score, {tags: Object.assign(domain?{domain}:{}, brand?{brand}:{})});
+  saveHistory('email', addr, score, {tags: Object.assign(domain?{domain}:{}, brand?{brand}:{}), findings, module: 'email-remitente'});
   const uid = 's' + Math.random().toString(36).slice(2,10);
   const pdfUid = 'sp' + Math.random().toString(36).slice(2,10);
   registerReport(pdfUid, {
@@ -2536,7 +2544,7 @@ document.getElementById('shot-analyze-btn').addEventListener('click', async ()=>
     const brand = extractBrandTag(res.findings);
     checkDomainBrandCorrelation(res.fromDomain, brand, 'email', res.findings);
     const score = computeHeadlineScore(res.findings, 'email');
-    saveHistory('email', 'captura: '+(res.subject||'sin asunto'), score, {unresolved: hasUnknownDestination(res.findings), tags: Object.assign(res.fromDomain?{domain:res.fromDomain}:{}, brand?{brand}:{})});
+    saveHistory('email', 'captura: '+(res.subject||'sin asunto'), score, {unresolved: hasUnknownDestination(res.findings), tags: Object.assign(res.fromDomain?{domain:res.fromDomain}:{}, brand?{brand}:{}), findings: res.findings});
     const uid = 'c' + Math.random().toString(36).slice(2,10);
     registerReport(uid, {
       kind: 'email-captura', title: 'Informe de análisis de correo (captura de pantalla, vía OCR)',

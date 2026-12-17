@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/files@v226');
+(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/files@v227');
 /* =========================================================================
    MÓDULO 5 — Análisis de archivos: imágenes y documentos ofimáticos/PDF
    ========================================================================= */
@@ -1122,6 +1122,7 @@ const OCR_ACTIONS = [
 const OCR_URGENCY = /\b(urgente|inmediat\w+|ahora mismo|hoy mismo|[uú]ltimo aviso|en las pr[oó]ximas \d+ horas|24 ?h(?:oras)?|48 ?h(?:oras)?|suspendid\w+|bloquead\w+|cancelad\w+|caduca|expira\w*|immediately|within \d+ hours|final notice|suspended|blocked|expires)\b/i;
 function analyzeOcrText(text, meta){
   meta = meta || {}; const F = []; const t = String(text || '').slice(0, 20000); const conf = meta.confidence;
+  if(String(text || '').length > 20000) F.push({ sev:'low', role:'limitation', dim:'threat', id:'ocr.text_truncated', confidence:1, evidence:{ state:'partial', analyzed_chars:20000, original_chars:String(text).length }, title:'Texto OCR recortado: solo se ha revisado el principio', desc:'El resto del texto reconocido no se ha examinado.' });
   const tag = f => { f.evidence = Object.assign({}, f.evidence, { source:'ocr' }); if(typeof conf === 'number' && conf < 60 && f.confidence !== undefined) f.confidence = Math.min(f.confidence, 0.4); return f; };
   // 1) Motores existentes: SMS (URLs, premium, tarjeta, cadenas de acción, Unicode…) + correlación de marca
   const sms = analyzeSmsText('', t); const smsF = sms.findings.filter(f => !(f.sev === 'ok' && !f.id)); F.push(...smsF.map(f => tag(Object.assign({}, f))));
@@ -1617,6 +1618,7 @@ async function analyzeOoxmlRelationships(zip, names){
   const relFiles = names.filter(n=>/_rels\/[^/]+\.rels$/i.test(n));
   const cov = { filesTotal: relFiles.length, filesParsedDom:0, filesFallback:0, filesSkippedLimit:0, filesTooLarge:0, state:'unavailable', notes:[] };
   const cap = relFiles.slice(0, OOXML_LIMITS.maxRelsFiles);
+  if(relFiles.length > cap.length) findings.push({ sev:'low', role:'limitation', dim:'threat', id:'ooxml.relationships_omitted', confidence:1, evidence:{ state:'exceeded', analyzed:cap.length, total:relFiles.length }, title:'Relaciones del documento revisadas solo en parte', desc:'El resto no se ha examinado.' });
   if(relFiles.length > OOXML_LIMITS.maxRelsFiles) cov.filesSkippedLimit = relFiles.length - OOXML_LIMITS.maxRelsFiles;
   const seenExternal = []; // {relFile,id,type,target,externalDeclared}
   for(const relFile of cap){
@@ -1948,6 +1950,7 @@ async function analyzeOoxmlDeep(zip, names, ctx){
   const docParts = names.filter(n => /^word\/(document|header\d*|footer\d*|footnotes|endnotes)\.xml$/i.test(n)); const fields = [];
   for(const n of docParts.slice(0, 12)){ const x = await readStr(n); if(!x) continue; for(const m of x.matchAll(/<w:fldSimple\b[^>]*w:instr\s*=\s*"([^"]*)"/gi)) fields.push([n, m[1]]); const instr = [...x.matchAll(/<w:instrText\b[^>]*>([\s\S]*?)<\/w:instrText>/gi)].map(m => m[1]).join(''); // los campos pueden partirse en varias runs: se concatenan y se separan por «fldChar begin»
     const frags = x.split(/<w:fldChar\b[^>]*w:fldCharType\s*=\s*"begin"/i).slice(1); for(const fr of frags.slice(0, 400)){ const end = fr.search(/<w:fldChar\b[^>]*w:fldCharType\s*=\s*"(?:separate|end)"/i); const seg = end >= 0 ? fr.slice(0, end) : fr; const t = [...seg.matchAll(/<w:instrText\b[^>]*>([\s\S]*?)<\/w:instrText>/gi)].map(m => m[1]).join('').trim(); if(t) fields.push([n, t]); } }
+  if(macroSheets.length > 10 || axXml.length > 30 || ext.length > 40 || docParts.length > 12) F.push({ sev:'low', role:'limitation', dim:'threat', id:'ooxml.parts_omitted', confidence:1, evidence:{ state:'exceeded' }, title:'Documento con más partes de las que se revisan', desc:'Parte de las hojas de macros, controles, vínculos o secciones no se ha examinado.' });
   const fieldHits = fields.map(([n, t]) => ({ part:n, instr:t.replace(/&quot;/g, '"').replace(/&amp;/g, '&').slice(0, 160), kw: (/^\s*(DDEAUTO|DDE|INCLUDEPICTURE|INCLUDETEXT|MACROBUTTON|AUTOTEXT|LINK)\b/i.exec(t) || [])[1] })).filter(f => f.kw);
   const ddeAuto = fieldHits.filter(f => /^DDEAUTO$/i.test(f.kw)), ddeSimple = fieldHits.filter(f => /^DDE$/i.test(f.kw)), remoteInc = fieldHits.filter(f => /^(INCLUDEPICTURE|INCLUDETEXT|LINK)$/i.test(f.kw) && /https?:|\\\\|file:/i.test(f.instr)), macrobtn = fieldHits.filter(f => /^MACROBUTTON$/i.test(f.kw));
   if(dde.length || ddeAuto.length || ddeSimple.length){ out.state.dde.presence = true; const strong = dde.some(d => /^(cmd|powershell|mshta|wscript|cscript|regsvr32)/i.test(d.service || '') || /\/c\s|powershell|mshta/i.test(d.topic || '')) || ddeAuto.length;
@@ -2168,9 +2171,16 @@ async function analyzeDocumentFile(file){
 
 /* ---------------- Interfaz: botones y renderizado ---------------- */
 
+/* v227: las limitaciones y destinos ocultos de los hipervínculos llegan al veredicto del archivo. */
+function noteFileLinks(findings, links){
+  if(!links || !links.length) return;
+  const analyzed = links.slice(0,LINK_MAX_ANALYZED).map(u=>analyzeSingleUrl(u));
+  correlateLinkContext(analyzed, '').forEach(f=>{ if(!findings.some(o=>o.id===f.id)) findings.push(f); });
+  if(links.length > LINK_MAX_ANALYZED) findings.push(omittedLinksFinding('file', LINK_MAX_ANALYZED, links.length));
+}
 function renderFileHyperlinks(hyperlinks){
   if(!hyperlinks || !hyperlinks.length) return '';
-  const analyzed = hyperlinks.slice(0,12).map(u=>analyzeSingleUrl(u));
+  const analyzed = hyperlinks.slice(0,LINK_MAX_CARDS).map(u=>analyzeSingleUrl(u));
   return `<div class="result-block"><h3>Hipervínculos encontrados en el documento (${hyperlinks.length})</h3>${analyzed.map(renderUrlResult).join('')}</div>`;
 }
 
@@ -2202,9 +2212,10 @@ document.getElementById('image-analyze-btn').addEventListener('click', async ()=
     }
     const hash = await computeFileHash(f);
     checkHashCorrelation(hash, res.findings);
+    noteFileLinks(res.findings, res.urls);
     status.textContent = 'listo';
     const score = computeHeadlineScore(res.findings, 'archivos');
-    saveHistory('archivo', f.name, score, {hash});
+    saveHistory('archivo', f.name, score, {hash, findings: res.findings});
     const uid = 'im' + Math.random().toString(36).slice(2,10);
     registerReport(uid, {
       kind:'imagen', title:'Informe de análisis de imagen', subject:`${f.name} (${res.sig.label}, ${res.sizeKB} KB)`,
@@ -2247,9 +2258,10 @@ document.getElementById('doc-analyze-btn').addEventListener('click', async ()=>{
     const res = await analyzeDocumentFile(f);
     const hash = await computeFileHash(f);
     checkHashCorrelation(hash, res.findings);
+    noteFileLinks(res.findings, res.hyperlinks);
     status.textContent = 'listo';
     const score = computeHeadlineScore(res.findings, 'archivos');
-    saveHistory('archivo', f.name, score, {hash});
+    saveHistory('archivo', f.name, score, {hash, findings: res.findings});
     const uid = 'doc' + Math.random().toString(36).slice(2,10);
     registerReport(uid, {
       kind:'documento', title:'Informe de análisis de documento', subject:`${f.name} (${res.sig.label}, ${res.sizeKB} KB)`,
@@ -2359,16 +2371,19 @@ async function decodeQrFromFile(file){
 // pero siguen totalmente visibles en la tarjeta de detalle de cada enlace, renderizada más abajo.
 function analyzeEmbeddedQrUrls(text, findings, contextLabel, idPrefix){
   const structured = /^qr\.(vcard|mecard|calendar|matmsg)$/.test(idPrefix);
-  const urls = extractLinks(text, { structured, semicolon: idPrefix==='qr.mecard' }).map(l=>l.url).slice(0,8);
+  const capsBefore = linkCapHits;
+  const urls = extractLinks(text, { structured, semicolon: idPrefix==='qr.mecard' }).map(l=>l.url);
+  if(linkCapHits > capsBefore) findings.push(omittedLinksFinding('qr', urls.length, null));
   if(!urls.length) return '';
-  const analyzed = urls.map(u=>analyzeSingleUrl(u));
+  if(urls.length > LINK_MAX_ANALYZED) findings.push(omittedLinksFinding('qr', LINK_MAX_ANALYZED, urls.length));
+  const analyzed = urls.slice(0,LINK_MAX_ANALYZED).map(u=>analyzeSingleUrl(u));
   const capLabel = contextLabel.charAt(0).toUpperCase() + contextLabel.slice(1);
   // renderUrlResult() dispara checkDomainBrandCorrelation(), que AÑADE hallazgos a r.findings (si
   // la correlación entre módulos está activada). Se renderiza ANTES de heredar los hallazgos para
   // no perder ninguno — el mismo motivo por el que la rama "QR = URL" de más abajo también se
   // reordenó en esta corrección.
-  const renderedCards = analyzed.map(renderUrlResult);
-  analyzed.forEach(r => findings.push(...r.findings.filter(f=>f.sev!=='ok')));
+  const renderedCards = analyzed.slice(0,LINK_MAX_CARDS).map(renderUrlResult);
+  analyzed.forEach(r => findings.push(...r.findings.filter(f=>f.sev!=='ok' || limitsCoverage(f))));
   findings.push({sev:'ok', id:`${idPrefix}.links_found`, confidence:1, evidence:{count:urls.length}, title:`${urls.length} enlace(s) detectado(s) en ${contextLabel}`, basic:`${capLabel} incluye enlaces; están analizados por separado más abajo, con el mismo criterio de puntuación que si se hubieran analizado sueltos.`, eli5:'Se han revisado los enlaces con el mismo detector que usa Vigía para direcciones web, uno por uno — el resultado de arriba ya tiene en cuenta lo que hayan encontrado.', desc:'Se listan y analizan por separado abajo con el mismo motor de URLs. Este aviso es solo informativo (no puntúa): son los hallazgos propios de cada enlace, mostrados arriba en este mismo listado, los que contribuyen a la puntuación de este QR.'});
   return `<div class="result-block"><h3>Enlace(s) dentro de ${contextLabel} (${urls.length})</h3>${renderedCards.join('')}</div>`;
 }
@@ -2938,7 +2953,7 @@ function renderQrOutcome(decodedText, imgLabel){
   const { findings, subType, extraHtml } = classifyAndAnalyzeQrContent(decodedText);
   const score = computeHeadlineScore(findings, 'archivos');
   const shownText = qrDisplaySafe(decodedText); // v206: secretos 2FA / ID de eSIM nunca en pantalla, historial ni informe
-  saveHistory('archivo', 'QR: ' + shownText.slice(0,50), score, {unresolved: hasUnknownDestination(findings)});
+  saveHistory('archivo', 'QR: ' + shownText.slice(0,50), score, {unresolved: hasUnknownDestination(findings), findings});
   const uid = 'qr' + Math.random().toString(36).slice(2,10);
   registerReport(uid, {
     kind:'qr', title:'Informe de análisis de código QR', subject:`${subType}: ${shownText.slice(0,100)}`,
@@ -4219,7 +4234,7 @@ document.getElementById('exe-analyze-btn').addEventListener('click', async ()=>{
     checkHashCorrelation(hash, res.findings);
     status.textContent = 'listo';
     const score = computeHeadlineScore(res.findings, 'archivos');
-    saveHistory('archivo', f.name, score, {hash});
+    saveHistory('archivo', f.name, score, {hash, findings: res.findings});
     const uid = 'ex' + Math.random().toString(36).slice(2,10);
     const pdfExtraTitle = res.extraTitle || (hash ? 'Hash SHA-256' : '');
     const pdfExtraText = [res.extraText, hash ? ('SHA-256: '+hash) : ''].filter(Boolean).join('\n\n');
@@ -5063,7 +5078,7 @@ async function analyzeArchiveFile(file){
    liberación de datos temporales (URLs blob:, informes, cachés de correo) y PDF con datos enmascarados. Ver el bloque «v209» al inicio de los scripts. */
 /* v213 — Technical Consolidation: componentes de terceros autohospedados (vendor/) con respaldo a CDN bajo consentimiento, extracción de cadenas
    en Web Worker para binarios grandes, exportación JSON + indicadores observados (IOC) y pruebas/documentación en tests/ y docs/. Ver el bloque «v213». */
-const VIGIA_BUILD = 'v226'; // versión de esta compilación; el nombre de caché del Service Worker (vigia-shell-v225) debe coincidir
+const VIGIA_BUILD = 'v227'; // versión de esta compilación; el nombre de caché del Service Worker (vigia-shell-v227) debe coincidir
 try{ const vEl = document.getElementById('vigia-version'); if(vEl) vEl.textContent = 'Vigía ' + VIGIA_BUILD; }catch(_){ /* sin pie */ }
 const ARTIFACT_EXT_KINDS = Object.freeze({
   png:'image', jpg:'image', jpeg:'image', gif:'image', bmp:'image', webp:'image', svg:'image',
@@ -5322,7 +5337,7 @@ document.getElementById('archive-analyze-btn').addEventListener('click', async (
     checkHashCorrelation(hash, res.findings);
     status.textContent = 'listo';
     const score = computeHeadlineScore(res.findings, 'archivos');
-    saveHistory('archivo', f.name, score, {hash});
+    saveHistory('archivo', f.name, score, {hash, findings: res.findings});
     const uid = 'zp' + Math.random().toString(36).slice(2,10);
     const listingText = res.listing.length ? res.listing.map(e=>e.name).join('\n') : '';
     registerReport(uid, {

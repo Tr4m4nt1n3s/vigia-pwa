@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/app@v226');
+(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/app@v227');
 /* =========================================================================
    MÓDULO 3 — Análisis de apps móviles (complemento a MTD)
    ========================================================================= */
@@ -144,7 +144,7 @@ document.getElementById('app-analyze-btn').addEventListener('click', ()=>{
   checkDomainBrandCorrelation(null, brand, 'app', findings);
   const score = computeHeadlineScore(findings, 'apps');
   const editorTags = extractEditorTag(findings, publisher);
-  saveHistory('app', name || id, score, {tags: Object.assign({}, brand?{brand}:{}, editorTags)});
+  saveHistory('app', name || id, score, {tags: Object.assign({}, brand?{brand}:{}, editorTags), findings});
   const uid = 'a' + Math.random().toString(36).slice(2,10);
   registerReport(uid, {
     kind: 'app', title: 'Informe de análisis de app móvil (formulario manual)',
@@ -3243,7 +3243,7 @@ document.getElementById('appfile-analyze-btn').addEventListener('click', async (
     const score = computeHeadlineScore(res.findings, 'apps');
     const editorTags = extractEditorTag(res.findings, res.certSubjectCN || res.certSubjectO);
     const trackers = extractTrackerTags(res.findings);
-    saveHistory('app', res.subject, score, {hash, tags: Object.assign({}, brand?{brand}:{}, editorTags, trackers.length?{trackers}:{})});
+    saveHistory('app', res.subject, score, {hash, tags: Object.assign({}, brand?{brand}:{}, editorTags, trackers.length?{trackers}:{}), findings: res.findings});
     const uid = 'af' + Math.random().toString(36).slice(2,10);
     registerReport(uid, {
       kind: 'app-paquete', title: `Informe de análisis de app móvil (${isApk?'APK':'IPA'})`,
@@ -3687,7 +3687,7 @@ function renderIosResult(app){
   checkDomainBrandCorrelation(null, brand, 'app', findings);
   const score = computeHeadlineScore(findings, 'apps');
   const editorTags = extractEditorTag(findings, app.sellerName);
-  saveHistory('app', app.trackName || bundleId, score, {tags: Object.assign({}, brand?{brand}:{}, editorTags)});
+  saveHistory('app', app.trackName || bundleId, score, {tags: Object.assign({}, brand?{brand}:{}, editorTags), findings});
   const uid = 'st' + Math.random().toString(36).slice(2,10);
   registerReport(uid, {
     kind:'app-tienda', title:'Informe de verificación de app (App Store)',
@@ -3729,7 +3729,7 @@ function renderAndroidResult(parsed){
   const brand = extractBrandTag(findings);
   checkDomainBrandCorrelation(null, brand, 'app', findings);
   const score = computeHeadlineScore(findings, 'apps');
-  saveHistory('app', pkg || parsed.term || 'búsqueda Android', score, {tags: brand?{brand}:{}});
+  saveHistory('app', pkg || parsed.term || 'búsqueda Android', score, {tags: brand?{brand}:{}, findings});
   const uid = 'st' + Math.random().toString(36).slice(2,10);
   registerReport(uid, {
     kind:'app-tienda', title:'Informe de verificación de app (Google Play)',
@@ -4058,7 +4058,7 @@ document.getElementById('netlog-analyze-btn').addEventListener('click', ()=>{
   const allFindings = results.flatMap(r=>r.findings);
   const score = computeHeadlineScore(allFindings, 'netlog');
   const trackers = Object.keys(categoryCounts);
-  saveHistory('app', (appName?appName+' · ':'')+`${summary.uniqueConnections} conexiones únicas`, score, {tags: trackers.length?{trackers}:{}});
+  saveHistory('app', (appName?appName+' · ':'')+`${summary.uniqueConnections} conexiones únicas`, score, {tags: trackers.length?{trackers}:{}, findings: allFindings});
 
   const uid = 'nl' + Math.random().toString(36).slice(2,10);
   // Resumen agregado en el formato pedido por el experto: "32 conexiones / 18 first-party / 9

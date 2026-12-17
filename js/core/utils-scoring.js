@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('core/utils-scoring@v226');
+(self.__vigiaParts = self.__vigiaParts || []).push('core/utils-scoring@v227');
 /* =========================================================================
    VIGÍA — utilidades compartidas
    ========================================================================= */
@@ -91,9 +91,49 @@ const LIMITING_STATES = new Set(['unavailable','partial','error','exceeded','ind
 const NOT_A_LIMITATION_IDS = new Set(['sms.sender_identity_status','dns.tls_scope','file.nested_archive_duplicate',
   'file.artifact_duplicate_or_cycle','file.iso_anomalies','file.pe_rich_header_corrupt','file.gzip_tolerant_read',
   'file.svg_structure_limit','file.archive_entry_limit']);
+/* v227 (A05) — reglas de cobertura por ID. LIMITATION: no es riesgo, es algo que no se pudo comprobar.
+   FAILED: además la comprobación falló. PARTIAL_COVERAGE: el hallazgo se conserva (señal o dato), pero deja parte sin examinar. */
+const LIMITATION_IDS = new Set(['apk.signature_verification_scope','manifest.coverage_partial','url.too_long_truncated','qr.decode_partial',
+  'qr.analysis_failed','file.pe_imports_partial','image.dimensions_unverifiable','email.dkim_unverifiable','dns.query_unavailable',
+  'dns.rdap_unavailable','dns.resolution_unavailable','dns.cname_terminal_unavailable','ct.siblings_query_unavailable','reputation.dnsbl_error',
+  'file.archive_corrupt','file.zip_corrupt_entries','file.zip_decompression_errors','file.zip_unsupported_method_entries']);
+const FAILED_IDS = new Set(['qr.analysis_failed','dns.query_unavailable','dns.rdap_unavailable','dns.resolution_unavailable',
+  'ct.siblings_query_unavailable','reputation.dnsbl_error','file.archive_corrupt','file.zip_corrupt_entries','file.zip_decompression_errors']);
+const PARTIAL_COVERAGE_IDS = Object.freeze({
+  'file.pe_signature_verified':'Firma comprobada sin validar cadena de confianza ni revocación',
+  'file.pe_has_signature':'Firma presente, no verificada', 'file.macho_code_signature':'Firma de código presente, no verificada',
+  'ipa.macho_code_signature_present':'Firma de código presente, no verificada', 'apk.sig_block_detected':'Bloque de firma presente, no verificado',
+  'image.limit_exceeded':'El archivo supera un límite de seguridad y no se ha examinado' });
+const NOT_COVERAGE_IDS = new Set(['sms.sender_identity_status','dns.tls_scope','file.nested_archive_duplicate',
+  'file.artifact_duplicate_or_cycle','file.iso_anomalies','file.pe_rich_header_corrupt','file.gzip_tolerant_read']);
+function limitsCoverage(f){
+  if(!f) return false;
+  if(isLimitationFinding(f) || Object.prototype.hasOwnProperty.call(PARTIAL_COVERAGE_IDS, f.id)) return true;
+  const st = f.evidence && f.evidence.state;   // una señal grave también puede haber dejado contenido sin mirar
+  return !!st && LIMITING_STATES.has(st) && !NOT_COVERAGE_IDS.has(f.id);
+}
+function limitationTitle(f){ return PARTIAL_COVERAGE_IDS[f.id] || f.title || f.id || ''; }
+/* CheckRun: constancia de que una comprobación se ejecutó. Viaja como propiedad del array de hallazgos. */
+function noteCheck(findings, id, source){
+  if(!Array.isArray(findings)) return;
+  if(!findings.checkRuns) Object.defineProperty(findings, 'checkRuns', { value:{}, configurable:true });
+  if(!findings.checkRuns[id]) findings.checkRuns[id] = { state:'completed', source: source || 'análisis local' };
+}
+/* Consulta opcional hecha DESPUÉS del análisis: queda en el informe (JSON/PDF). No cambia la puntuación ni el veredicto ya pintado. */
+function recordExternalCheck(uid, id, state, note){
+  const r = typeof reportStore !== 'undefined' && uid ? reportStore[uid] : null;
+  if(!r || !Array.isArray(r.findings)) return;
+  noteCheck(r.findings, id, 'consulta externa pedida por ti');
+  Object.assign(r.findings.checkRuns[id], { state, note: note || null, source:'consulta externa pedida por ti' });
+}
+function noteModuleRun(findings, moduleType){
+  const key = ASSESS_MODULE_ALIAS[moduleType] || moduleType;
+  const c = (COVERAGE_CATALOG[key] || COVERAGE_GENERIC)[0];
+  noteCheck(findings, c.id, 'motor local de Vigía');
+}
 function isLimitationFinding(f){
   if(!f) return false;
-  if(f.role === 'limitation') return true;
+  if(f.role === 'limitation' || LIMITATION_IDS.has(f.id)) return true;
   if(f.role === 'signal') return false;
   if(f.sev !== 'low' && f.sev !== 'ok') return false;   // una limitación con gravedad media/alta es, además, una señal
   if(NOT_A_LIMITATION_IDS.has(f.id)) return false;
@@ -224,7 +264,7 @@ function computePrivacyScore(findings){
    3) Registro de comprobaciones por módulo con seis estados y cobertura local separada de la externa.
    Las puntuaciones ordenan señales; no son probabilidades.
    ====================================================================================== */
-const RISK_RULES_VERSION = '2026.12.16-v226';
+const RISK_RULES_VERSION = '2026.12.17-v227';
 // Dimensión por defecto de cada espacio de nombres de ID (prefijo antes del primer punto). Es la dimensión que ya tenían estos
 // hallazgos por el valor por defecto de su módulo; ahora depende del ID y no del módulo ni del texto.
 const RULE_DIM_BY_NAMESPACE = Object.freeze({
@@ -302,14 +342,15 @@ function dimensionVerdict(dim, score, applies){
    · «parcial/fallida/no soportada» solo salen de hallazgos de limitación reales con su estado. Una comprobación con hallazgos
      no limitantes cuenta como completada.
    La cobertura LOCAL (lo que Vigía mira en el dispositivo) y la EXTERNA (consultas opcionales a terceros) se informan por separado. */
-const COVERAGE_STATES = Object.freeze(['completed','partial','not_requested','not_applicable','failed','unsupported']);
-const COVERAGE_STATE_LABEL = Object.freeze({ completed:'Completada', partial:'Parcial', not_requested:'No solicitada', not_applicable:'No aplicable', failed:'Fallida', unsupported:'No soportada' });
+const COVERAGE_STATES = Object.freeze(['completed','partial','not_requested','not_applicable','failed','unsupported','not_run']);
+const COVERAGE_STATE_LABEL = Object.freeze({ completed:'Completada', partial:'Parcial', not_requested:'No solicitada', not_applicable:'No aplicable', failed:'Fallida', unsupported:'No soportada', not_run:'No ejecutada' });
 const COVERAGE_CATALOG = Object.freeze({
   url: [
     { id:'url.local', label:'Estructura, dominio y marca de la URL', scope:'local', mode:'baseline', ids:/^(?:url|unicode|action_chain|correlation)\./ },
     { id:'url.dns', label:'Resolución DNS', scope:'external', mode:'optin', ids:/^dns\.(?!tls_)/ },
     { id:'url.tls', label:'Certificado TLS y transparencia (CT)', scope:'external', mode:'optin', ids:/^(?:dns\.tls_|ct\.)/ },
     { id:'url.rdap', label:'RDAP / WHOIS', scope:'external', mode:'optin', ids:/^ip\.rdap_/ },
+    { id:'url.redirects', label:'Cadena de redirecciones', scope:'external', mode:'optin', ids:/^redirect\./ },
     { id:'url.reputation', label:'Reputación de terceros', scope:'external', mode:'optin', ids:/^(?:reputation|external)\./ }
   ],
   ip: [
@@ -342,27 +383,34 @@ const COVERAGE_CATALOG = Object.freeze({
   ]
 });
 const COVERAGE_GENERIC = [{ id:'generic.local', label:'Análisis local', scope:'local', mode:'baseline', ids:/./ }];
-function buildCoverageRegistry(list, moduleKey){
+function buildCoverageRegistry(list, moduleKey, runs){
+  runs = runs || list.checkRuns || {};
   const cat = COVERAGE_CATALOG[moduleKey] || COVERAGE_GENERIC;
   const claimed = new Set();
   const checks = cat.map(c=>{
     const matched = list.filter(f => f && typeof f.id === 'string' && c.ids.test(f.id));
     matched.forEach(f => claimed.add(f));
-    const lims = matched.filter(isLimitationFinding);
+    const lims = matched.filter(limitsCoverage), run = runs[c.id];
     let state, basis, note = null;
-    if(c.appliesRe && !list.some(f => f && typeof f.id === 'string' && c.appliesRe.test(f.id))){ state = 'not_applicable'; basis = 'sin elementos de este tipo'; }
-    else if(lims.length){
+    if(lims.length){
       const sts = lims.map(f => f.evidence && f.evidence.state);
-      state = sts.indexOf('error') >= 0 ? 'failed' : (sts.every(x => x === 'unsupported') ? 'unsupported' : 'partial');
-      basis = 'limitación declarada'; note = lims[0].title || null;
-    } else if(matched.length){ state = 'completed'; basis = 'con resultados'; }
+      state = (sts.indexOf('error') >= 0 || lims.some(f => FAILED_IDS.has(f.id))) ? 'failed' : (sts.every(x => x === 'unsupported') ? 'unsupported' : 'partial');
+      basis = 'limitación declarada'; note = limitationTitle(lims[0]) || null;
+    }
+    else if(c.appliesRe && !run && !matched.length){ state = 'not_applicable'; basis = 'sin elementos de este tipo'; }
+    else if(matched.length){ state = 'completed'; basis = 'con resultados'; }
+    else if(run){ state = run.state; note = run.note || null; basis = c.mode === 'optin' ? 'consultada a petición' : 'ejecutada, sin hallazgos'; }
     else if(c.mode === 'optin'){ state = 'not_requested'; basis = 'opcional, no consultada'; }
-    else { state = 'completed'; basis = 'declarada por el módulo'; }
-    return { id:c.id, label:c.label, scope:c.scope, mode:c.mode, state, basis, findings:matched.length, note };
+    else { state = 'not_run'; basis = 'sin constancia de ejecución'; }
+    const size = lims.map(f => f.evidence || {}).find(e => e.analyzed != null || e.analyzed_chars != null) || {};
+    return { id:c.id, label:c.label, scope:c.scope, mode:c.mode, state, basis, findings:matched.length, note,
+      source: run ? run.source : (matched.length ? 'hallazgos del análisis' : null),
+      examined: size.analyzed != null ? size.analyzed : (size.analyzed_chars != null ? size.analyzed_chars : null),
+      total: size.total != null ? size.total : (size.original_chars != null ? size.original_chars : null) };
   });
-  const orphan = list.filter(f => isLimitationFinding(f) && !claimed.has(f));
-  if(orphan.length) checks.push({ id:'other_limitations', label:'Otras comprobaciones', scope:'local', mode:'baseline', state:'partial', basis:'limitación declarada', findings:orphan.length, note:orphan[0].title || null });
-  const worst = (arr) => arr.some(c => c.state === 'failed' || c.state === 'unsupported' || c.state === 'partial');
+  const orphan = list.filter(f => limitsCoverage(f) && !claimed.has(f));
+  if(orphan.length) checks.push({ id:'other_limitations', label:'Otras comprobaciones', scope:'local', mode:'baseline', state:'partial', basis:'limitación declarada', findings:orphan.length, note:limitationTitle(orphan[0]) || null, source:'hallazgos del análisis', examined:null, total:null });
+  const worst = (arr) => arr.some(c => c.state === 'failed' || c.state === 'unsupported' || c.state === 'partial' || c.state === 'not_run');
   const local = checks.filter(c => c.scope === 'local'), ext = checks.filter(c => c.scope === 'external');
   return {
     checks,
@@ -376,20 +424,21 @@ const ASSESS_MODULE_ALIAS = { apps:'app', 'email-remitente':'email', netlog:'app
 function assessFindings(findings, moduleType){
   const list = Array.isArray(findings) ? findings.filter(Boolean) : [];
   const moduleKey = ASSESS_MODULE_ALIAS[moduleType] || moduleType;
-  const limitations = list.filter(isLimitationFinding);
+  const limitations = list.filter(limitsCoverage);
   const signals = list.filter(f => f.sev !== 'ok' && !isLimitationFinding(f));
   const dims = computeDimensionScores(list, moduleKey);
   const combined = computeScore(list);   // suma de todas las dimensiones: solo informativa/compatibilidad; NO es el titular
   const headline = dims.headlineScore;   // Amenaza + Autenticidad (+ Privacidad solo en módulos de red)
   const basis = { local_heuristic:0, reputation:0, external_observation:0 };
   list.forEach(f => { if(!isLimitationFinding(f)) basis[findingBasis(f)]++; });
-  const registry = buildCoverageRegistry(list, moduleKey);
+  const registry = buildCoverageRegistry(list, moduleKey, findings && findings.checkRuns);
   // La cobertura global sigue la regla de v210/v221 (hay limitaciones declaradas ⇒ parcial); el registro la desglosa en comprobaciones.
-  const coverageState = !list.length ? 'unavailable' : (limitations.length ? 'partial' : 'complete');
+  const incomplete = limitations.length > 0 || registry.local === 'partial' || registry.external === 'partial';
+  const coverageState = !list.length ? 'unavailable' : (incomplete ? 'partial' : 'complete');
   // Indeterminado: sin señales Y sin cobertura completa (o sin ningún dato). «Sin señales» exige haber podido mirar todo.
   // v226: el estado del destino no depende del número; bajo el umbral de peligro un destino oculto es no concluyente.
   const destination = list.some(f => f.id === 'url.destination_unknown') ? 'unknown' : null;
-  const status = (destination && headline < 35) ? 'indeterminate' : (signals.length ? 'signals' : ((!list.length || limitations.length) ? 'indeterminate' : 'no_signals'));
+  const status = (destination && headline < 35) ? 'indeterminate' : (signals.length ? 'signals' : ((!list.length || incomplete) ? 'indeterminate' : 'no_signals'));
   const verdicts = {
     threat: dimensionVerdict('threat', dims.threatScore, dims.hasThreat),
     authenticity: dimensionVerdict('authenticity', dims.authenticityScore, dims.hasAuthenticity),
@@ -405,7 +454,7 @@ function assessFindings(findings, moduleType){
     rulesVersion: RISK_RULES_VERSION, classification: dims.classification,
     coverage: {
       state: coverageState, local: registry.local, external: registry.external, checks: registry.checks,
-      limitations: limitations.map(f => ({ id:f.id || null, title:f.title || '', state:(f.evidence && f.evidence.state) || null }))
+      limitations: limitations.map(f => ({ id:f.id || null, title:limitationTitle(f), state:(f.evidence && f.evidence.state) || null }))
     },
     evidence: { signals: signals.length, checks_ok: list.filter(f => f.sev === 'ok' && !isLimitationFinding(f)).length, basis }
   };
@@ -1236,7 +1285,7 @@ function redactSecretsForHistory(text){
 }
 // v226: una entrada con destino sin comprobar no se presenta como tranquilizadora.
 function historyVerdict(h){
-  return h.unresolved && h.score < 35 ? { label:'No concluyente', color:'var(--warn)' } : scoreLabel(h.score);
+  return (h.unresolved || h.coverage === 'partial') && h.score < 35 ? { label:'No concluyente', color:'var(--warn)' } : scoreLabel(h.score);
 }
 function hasUnknownDestination(findings){ return (findings||[]).some(f=>f && f.id==='url.destination_unknown'); }
 function saveHistory(kind, subject, score, extra){ // v209: asunto saneado (sin tokens/tarjetas/IBAN), retención y máximo configurables
@@ -1250,6 +1299,12 @@ function saveHistory(kind, subject, score, extra){ // v209: asunto saneado (sin 
     const entry = {kind, subject: sanitizeHistorySubject(kind, subject).slice(0,120), score, ts: Date.now()};
     if(extra && extra.hash) entry.hash = extra.hash;
     if(extra && extra.unresolved) entry.unresolved = true;
+    if(extra && Array.isArray(extra.findings)){   // v227: solo estado y número de limitaciones; nunca el contenido
+      const module = extra.module || (kind === 'archivo' ? 'documento' : kind);
+      noteModuleRun(extra.findings, module);
+      const cov = assessFindings(extra.findings, module).coverage;
+      entry.coverage = cov.state; entry.limitations = cov.limitations.length;
+    }
     // "tags" son señales ligeras (dominio, marca imitada, editor sospechoso, trackers...)
     // extraídas de los propios hallazgos ya generados por cada motor — no se guarda el
     // informe completo, solo lo mínimo para que el Centro de Inteligencia pueda agregar
@@ -1848,6 +1903,7 @@ async function ensureJsPDF(){
 const reportStore = {};
 function registerReport(uid, report){
   if(typeof privSessionBlocked === 'function' && privSessionBlocked()) return;   // v216: sesión borrada, respuesta tardía
+  if(report && Array.isArray(report.findings)) noteModuleRun(report.findings, report.kind);
   reportStore[uid] = Object.assign({ ts: Date.now() }, report);
 }
 function exportButtonHtml(uid){
@@ -1893,6 +1949,11 @@ function renderHashBlock(hash, uid, opts){
   </div>`;
 }
 
+function pdfCoverageLines(asm){
+  return asm.coverage.checks.map(c => COVERAGE_STATE_LABEL[c.state] + ' · ' + (c.scope === 'external' ? 'externa' : 'local') + ' · ' + c.label
+      + (c.examined != null ? ' (' + c.examined + (c.total != null ? ' de ' + c.total : '') + ')' : '') + (c.note ? ': ' + c.note : ''))
+    .concat(asm.coverage.limitations.map(l => 'No comprobado: ' + l.title));
+}
 function pdfSeverityMeta(sev){
   return {
     high: { label:'ALTO', color:[240,90,96] },
@@ -1961,8 +2022,9 @@ function writeReportSection(doc, ctx, report, marginX, contentW, pageH){
 
   let sm = pdfScoreMeta(report.score);
   let smText = `${sm.label} (${report.score}/100)`;
-  let asmPdf = null; try{ asmPdf = assessFindings(report.findings, report.kind); }catch(_){ asmPdf = null; }
+  let asmPdf = report.assessment || null; if(!asmPdf){ try{ asmPdf = assessFindings(report.findings, report.kind); }catch(_){ asmPdf = null; } }
   if(asmPdf && asmPdf.status === 'indeterminate'){ sm = { label:'NO CONCLUYENTE', color:[110,120,140] }; smText = `NO CONCLUYENTE (${report.score}/100, cobertura parcial)`; }
+  else if(asmPdf && asmPdf.coverage.state === 'partial') smText = `${sm.label} (${report.score}/100, cobertura parcial)`;
   ensureSpace(16);
   doc.setFillColor(sm.color[0], sm.color[1], sm.color[2]);
   doc.roundedRect(marginX, ctx.y, 96, 11, 2, 2, 'F');
@@ -1975,6 +2037,14 @@ function writeReportSection(doc, ctx, report, marginX, contentW, pageH){
   ensureSpace(asmLines.length*4+4);
   doc.text(asmLines, marginX, ctx.y); ctx.y += asmLines.length*4 + 4;
   doc.setTextColor(15,20,30);
+
+  if(asmPdf){   // v227: registro de comprobaciones y limitaciones en el informe
+    const rows = pdfCoverageLines(asmPdf);
+    doc.setFont('helvetica','bold'); doc.setFontSize(11.5); ensureSpace(8); doc.text('Cobertura y comprobaciones', marginX, ctx.y); ctx.y += 6;
+    doc.setFont('helvetica','normal'); doc.setFontSize(8.5);
+    rows.forEach(r => { const l = doc.splitTextToSize(pdfSafeText(r), contentW - 2); ensureSpace(l.length*4.2 + 1); doc.text(l, marginX + 2, ctx.y); ctx.y += l.length*4.2 + 0.6; });
+    ctx.y += 4;
+  }
 
   doc.setFont('helvetica','bold'); doc.setFontSize(11.5);
   ensureSpace(8);

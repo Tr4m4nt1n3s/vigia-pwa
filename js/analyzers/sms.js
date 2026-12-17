@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/sms@v226');
+(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/sms@v227');
 /* =========================================================================
    MÓDULO 4 — Análisis de SMS (smishing) y números de teléfono
    ========================================================================= */
@@ -454,7 +454,7 @@ document.getElementById('sms-analyze-btn').addEventListener('click', ()=>{
   saveHistory('sms', (sender?sender+': ':'') + redactSecretsForHistory(text).slice(0,60), score, {unresolved: hasUnknownDestination(res.findings), tags: Object.assign(
     {}, brand?{brand}:{}, premium?{premium:true}:{}, spoofed?{spoofed:true}:{}, senderNonNumeric?{sender:senderNonNumeric}:{},
     chainIds.length?{chains:chainIds.join(',')}:{}
-  )});
+  ), findings: res.findings});
   const uid = 'sm' + Math.random().toString(36).slice(2,10);
   registerReport(uid, {
     kind: 'sms', title: 'Informe de análisis de SMS',
@@ -652,7 +652,7 @@ document.getElementById('phone-analyze-btn').addEventListener('click', ()=>{
   const score = computeHeadlineScore(findings, 'telefono');
   const premium = findings.some(f=>/^Prefijo español de tarificación especial/.test(f.title));
   const wangiri = findings.some(f=>/^Prefijo internacional de riesgo/.test(f.title));
-  saveHistory('sms', 'tel: '+raw.trim(), score, {tags: Object.assign({}, premium?{premium:true}:{}, wangiri?{wangiri:true}:{})});
+  saveHistory('sms', 'tel: '+raw.trim(), score, {tags: Object.assign({}, premium?{premium:true}:{}, wangiri?{wangiri:true}:{}), findings, module: 'telefono'});
   const googleQ = 'https://www.google.com/search?q=' + encodeURIComponent(raw.trim());
   const uid = 'ph' + Math.random().toString(36).slice(2,10);
   registerReport(uid, {
