@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/files@v227');
+(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/files@v228');
 /* =========================================================================
    MÓDULO 5 — Análisis de archivos: imágenes y documentos ofimáticos/PDF
    ========================================================================= */
@@ -1972,7 +1972,7 @@ async function analyzeOoxmlDeep(zip, names, ctx){
 async function analyzeOoxmlZip(file, bytes){
   const findings = [];
   await ensureJSZip();
-  const zip = await JSZip.loadAsync(bytes);
+  const zip = vigiaBoundZip(await JSZip.loadAsync(bytes));
   const names = Object.keys(zip.files);
   const ext = getExt(file.name);
   let hyperlinks = new Set();
@@ -5078,7 +5078,7 @@ async function analyzeArchiveFile(file){
    liberación de datos temporales (URLs blob:, informes, cachés de correo) y PDF con datos enmascarados. Ver el bloque «v209» al inicio de los scripts. */
 /* v213 — Technical Consolidation: componentes de terceros autohospedados (vendor/) con respaldo a CDN bajo consentimiento, extracción de cadenas
    en Web Worker para binarios grandes, exportación JSON + indicadores observados (IOC) y pruebas/documentación en tests/ y docs/. Ver el bloque «v213». */
-const VIGIA_BUILD = 'v227'; // versión de esta compilación; el nombre de caché del Service Worker (vigia-shell-v227) debe coincidir
+const VIGIA_BUILD = 'v228'; // versión de esta compilación; el nombre de caché del Service Worker (vigia-shell-v228) debe coincidir
 try{ const vEl = document.getElementById('vigia-version'); if(vEl) vEl.textContent = 'Vigía ' + VIGIA_BUILD; }catch(_){ /* sin pie */ }
 const ARTIFACT_EXT_KINDS = Object.freeze({
   png:'image', jpg:'image', jpeg:'image', gif:'image', bmp:'image', webp:'image', svg:'image',
@@ -5368,3 +5368,5 @@ document.getElementById('archive-clear-btn').addEventListener('click', ()=>{
   document.getElementById('archive-status').textContent='';
   document.getElementById('archivos-results').innerHTML='';
 });
+
+analyzeOoxmlZip = vigiaWithZipLimits(analyzeOoxmlZip);

@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/email@v227');
+(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/email@v228');
 /* =========================================================================
    MÓDULO 2 — Análisis de correo electrónico
    ========================================================================= */
@@ -573,8 +573,8 @@ function parseArcChain(headers){
 }
 
 /* ---------------- Verificación SPF/DKIM/DMARC bajo petición (consulta DNS real vía DoH + criptografía real para DKIM) ---------------- */
-async function fetchTxtRecords(name){
-  const data = await lookupDnsRecordType(name, 'TXT'); // v208: respuesta validada (validateDohResponse) con tiempo y tamaño máximos
+async function fetchTxtRecords(name, op){
+  const data = await lookupDnsRecordType(name, 'TXT', op); // v208: respuesta validada (validateDohResponse) con tiempo y tamaño máximos
   // v197: NXDOMAIN (3) = "no hay registro"; cualquier otro fallo del resolutor (SERVFAIL, REFUSED...) NO es "no existe": se propaga como error.
   if(data.Status === 3) return [];
   if(typeof data.Status === 'number' && data.Status !== 0) throw new Error('el resolutor DNS respondió con el código ' + data.Status);
@@ -607,9 +607,9 @@ function canonHeaderRelaxed(name, value){
   return name.toLowerCase() + ':' + value.replace(/[ \t]+/g,' ').trim();
 }
 
-async function verifySpfRecord(fromDomain){
+async function verifySpfRecord(fromDomain, op){
   try{
-    const txts = await fetchTxtRecords(fromDomain);
+    const txts = await fetchTxtRecords(fromDomain, op);
     const spf = txts.find(t=>/^v=spf1/i.test(t.trim()));
     if(!spf) return { found:false };
     const all = (spf.match(/([+\-~?]?all)\b/i)||[])[1] || null;
@@ -621,8 +621,8 @@ async function verifySpfRecord(fromDomain){
 // v197: DMARC busca el registro en el dominio del From y, si no existe, en su DOMINIO ORGANIZATIVO (registrable, PSL de v196),
 // como exige RFC 7489 §6.6.3. Antes solo se miraba el dominio exacto: un From en un subdominio sin registro propio
 // (mail.example.com) daba "no publica DMARC" aunque example.com sí lo tuviera. Sigue sin ser una evaluación de política.
-async function verifyDmarcRecord(fromDomain){
-  const query = async (d)=>{ const txts = await fetchTxtRecords('_dmarc.' + d); return txts.find(t=>/^v=dmarc1/i.test(t.trim())) || null; };
+async function verifyDmarcRecord(fromDomain, op){
+  const query = async (d)=>{ const txts = await fetchTxtRecords('_dmarc.' + d, op); return txts.find(t=>/^v=dmarc1/i.test(t.trim())) || null; };
   try{
     let domainQueried = fromDomain, orgFallback = false;
     let rec = await query(fromDomain);
@@ -700,7 +700,7 @@ async function verifyDkimSignature(headers, bodyTextRaw, dkimHeaderValue, opts){
   try{
     const dnsName = `${tags.s}._domainkey.${tags.d}`;
     let txts;
-    try{ txts = await fetchTxtRecords(dnsName); }
+    try{ txts = await fetchTxtRecords(dnsName, opts && opts.op); }
     catch(err){ keyProblem = ['dns_unavailable', 'No se pudo consultar el DNS para obtener la clave pública (' + (err.message || 'error') + '). No es una señal sobre el correo.']; }
     if(!keyProblem){
       const keyTxt = txts.find(t=>/(^|;)\s*p\s*=/.test(t));
@@ -741,7 +741,7 @@ async function verifyDkimSignature(headers, bodyTextRaw, dkimHeaderValue, opts){
 }
 
 const emailAuthCache = {};
-async function runFullEmailAuthCheck(uid){
+async function runFullEmailAuthCheck(uid, op){
   const ctx = emailAuthCache[uid];
   if(!ctx) return null;
   const { headers, bodyText, fromDomain, returnDomain } = ctx;
@@ -779,7 +779,7 @@ async function runFullEmailAuthCheck(uid){
   // en este mismo archivo); aquí se reutiliza en vez de reescribirla. Para eso hace falta el registro DMARC
   // ANTES de esta comparación — se adelanta su consulta (antes se pedía más abajo, al mismo dominio; no se
   // duplica la petición: dmarcRec se reutiliza también para el hallazgo "registro DMARC publicado").
-  if(fromDomain) dmarcRec = await verifyDmarcRecord(fromDomain);
+  if(fromDomain) dmarcRec = await verifyDmarcRecord(fromDomain, op);
   if(ar && fromDomain && (ar.spfDomain || ar.dkimDomain)){
     // v197: comparación por DOMINIO REGISTRABLE (PSL de v196, vía evaluateDomainAlignment); v204-09: el modo
     // (strict/relaxed) ya NO se asume "relaxed" por defecto, se resuelve según adkim/aspf del DMARC real.
@@ -830,7 +830,7 @@ async function runFullEmailAuthCheck(uid){
   }
 
   if(fromDomain){
-    const spf = await verifySpfRecord(fromDomain);
+    const spf = await verifySpfRecord(fromDomain, op);
     if(spf.found){
       const strength = spf.all==='-all' ? 'estricta (-all, rechaza todo lo no listado)' : spf.all==='~all' ? 'permisiva (~all, marca como sospechoso lo no listado)' : spf.all==='?all' ? 'neutra (?all, no toma postura)' : spf.all==='+all' ? 'sin restricción (+all, permite cualquier origen, muy inusual y arriesgado)' : 'sin mecanismo "all" explícito';
       out.findings.push({sev: spf.all==='+all'?'high':'ok', dim:'authenticity', id:'email.spf_published', confidence:1, evidence:{domain:fromDomain, policy:spf.all, strength}, title:`Registro SPF publicado por "${fromDomain}"`, desc:`Política: ${strength}. Esto confirma que el dominio ha definido qué servidores pueden enviar en su nombre. No confirma por sí solo que este mensaje concreto proceda de uno de ellos (para eso hace falta la IP real de conexión, normalmente solo visible para el servidor receptor).`});
@@ -854,7 +854,7 @@ async function runFullEmailAuthCheck(uid){
   } else {
     for(const [idx, dkimVal] of dkimHeaders.entries()){
       if(idx >= 3){ dkimVerifications.push(undefined); continue; } // se verifican las 3 primeras firmas; el resto queda "no verificada"
-      const dk = await verifyDkimSignature(headers, bodyText, dkimVal);
+      const dk = await verifyDkimSignature(headers, bodyText, dkimVal, { op });
       dkimVerifications.push(dk);
       const dom = dk.domain || dk.tags.d || null;
       const al = evaluateDomainAlignment(fromDomain, dom);
@@ -909,7 +909,7 @@ document.addEventListener('click', async (e)=>{
     btn.innerHTML = '<span class="spinner"></span> consultando DNS y verificando…';
     const _op = privOpBegin('Autenticidad del remitente (SPF, DKIM, DMARC)');
     try{
-      const res = await runFullEmailAuthCheck(uid);
+      const res = await runFullEmailAuthCheck(uid, _op);
       recordExternalCheck(emailAuthCache[uid] && emailAuthCache[uid].reportUid, 'email.auth', res && res.findings.length && !res.findings.some(limitsCoverage) ? 'completed' : 'partial');
       box.innerHTML = (res && res.findings.length ? renderFindings(res.findings, 'email') : '<p class="hint">No se pudo determinar nada adicional (sin dominio de remitente reconocible).</p>') + ((res && res.extraHtml) || '');
       const layersBox = document.getElementById('auth-layers-' + uid);
@@ -2379,13 +2379,28 @@ const VIGIA_OCR_LOCAL = Object.freeze({
 let _ocrLocalProbe = null;   // Promise<boolean>
 let _ocrUsingLocal = false;
 function ocrLocalUrl(rel){ return new URL(VIGIA_OCR_LOCAL.base + rel, document.baseURI).href; }
+/* v228 (A07): la inicialización también tiene plazo; un worker que llegue tarde se cierra. */
+function vigiaOcrInit(promise, ms){
+  return new Promise((resolve, reject) => {
+    let late = false;
+    const t = setTimeout(() => { late = true; reject(new Error('El motor OCR no ha arrancado a tiempo')); }, ms || 60000);
+    promise.then(w => { clearTimeout(t); if(late) w.terminate().catch(()=>{}); else resolve(w); }, e => { clearTimeout(t); reject(e); });
+  });
+}
 function ocrLocalAvailable(){
   if(!_ocrLocalProbe){
     _ocrLocalProbe = (async () => {
-      try{
-        const rs = await Promise.all(VIGIA_OCR_LOCAL.required.map(rel => fetch(ocrLocalUrl(rel), { method: 'HEAD', credentials: 'omit', cache: 'no-cache' })));
-        return rs.every(r => r.ok && !/text\/html/i.test(r.headers.get('Content-Type') || ''));   // un 200 con HTML (página de error/«SPA») no cuenta
-      }catch(_){ return false; }
+      const has = async rel => {
+        const url = ocrLocalUrl(rel);
+        let r = typeof caches !== 'undefined' ? await caches.match(url) : null;
+        if(!r){   // v228 (A07): GET (el SW no intercepta HEAD), acotado en tiempo y sin leer el cuerpo aquí
+          const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 30000);
+          try{ r = await fetch(url, { credentials:'omit', signal: ctl.signal }); await r.arrayBuffer(); } finally{ clearTimeout(t); }
+        }
+        return r.ok && !/text\/html/i.test(r.headers.get('Content-Type') || '');
+      };
+      try{ for(const rel of VIGIA_OCR_LOCAL.required){ if(!await has(rel)) throw new Error('ausente'); } return true; }
+      catch(_){ _ocrLocalProbe = null; return false; }   // v228: un fallo no se memoriza
     })();
   }
   return _ocrLocalProbe;
@@ -2513,7 +2528,7 @@ document.getElementById('shot-analyze-btn').addEventListener('click', async ()=>
     status.innerHTML = '<span class="spinner"></span> cargando motor OCR…';
     await ensureTesseract();
 
-    worker = await Tesseract.createWorker('spa+eng', Tesseract.OEM.LSTM_ONLY, {
+    worker = await vigiaOcrInit(Tesseract.createWorker('spa+eng', Tesseract.OEM.LSTM_ONLY, {
       ...ocrWorkerOptions(),   // v223: copia local si existe
       logger: (m)=>{
         if(!m || !m.status) return;
@@ -2525,7 +2540,7 @@ document.getElementById('shot-analyze-btn').addEventListener('click', async ()=>
           status.innerHTML = '<span class="spinner"></span> preparando motor…';
         }
       }
-    });
+    }));
     activeOcrWorker = worker;
     timeoutId = setTimeout(()=>{ run.timedOut = true; if(worker) worker.terminate().catch(()=>{}); }, OCR_TIMEOUT_MS);
 

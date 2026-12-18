@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/app@v227');
+(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/app@v228');
 /* =========================================================================
    MÓDULO 3 — Análisis de apps móviles (complemento a MTD)
    ========================================================================= */
@@ -877,6 +877,43 @@ window.buildBackupExfiltrationFindings = buildBackupExfiltrationFindings;
 const MAX_SINGLE_ZIP_ENTRY_BYTES = 100 * 1024 * 1024; // 100 MB
 function zipEntryTooLarge(entry){
   return !!(entry && entry._data && typeof entry._data.uncompressedSize === 'number' && entry._data.uncompressedSize > MAX_SINGLE_ZIP_ENTRY_BYTES);
+}
+
+/* v228 (A11): tope por bytes REALES y tiempo al leer entradas; no se confía en el tamaño declarado. */
+let vigiaZipLimits = [];
+function vigiaBoundZip(zip, lim){
+  lim = Object.assign({ entry: MAX_SINGLE_ZIP_ENTRY_BYTES, total: 400*1024*1024, ms: 60000 }, lim);
+  if(Object.keys(zip.files).length > 20000) throw new Error('Paquete con demasiadas entradas: no se analiza');
+  let total = 0, spent = 0;
+  Object.values(zip.files).forEach(e => {
+    e.async = type => new Promise((resolve, reject) => {
+      const parts = []; let n = 0, done = false; const t0 = Date.now(); const h = e.internalStream('uint8array');
+      const end = () => { done = true; spent += Date.now() - t0; };
+      const stop = why => { h.pause(); end(); parts.length = 0; vigiaZipLimits.push(e.name + ': ' + why); reject(new Error('Límite de descompresión: ' + why)); };
+      h.on('data', c => {
+        if(done) return;
+        n += c.length; total += c.length;
+        if(n > lim.entry) return stop('entrada demasiado grande');
+        if(total > lim.total) return stop('total acumulado superado');
+        if(spent + Date.now() - t0 > lim.ms) return stop('tiempo superado');
+        parts.push(c);
+      }).on('error', err => { end(); reject(err); }).on('end', () => {
+        if(done) return; end();
+        const out = new Uint8Array(n); let o = 0; parts.forEach(p => { out.set(p, o); o += p.length; });
+        resolve(type === 'string' ? new TextDecoder().decode(out) : type === 'arraybuffer' ? out.buffer : out);
+      }).resume();
+    });
+  });
+  return zip;
+}
+function vigiaWithZipLimits(fn){
+  return async function(){
+    vigiaZipLimits = [];
+    const limitation = () => ({ id:'file.zip_budget_exceeded', role:'limitation', sev:'low', title:'Contenido no examinado por completo', desc:'Se superó un límite de memoria o tiempo al descomprimir (' + vigiaZipLimits.length + ' lecturas). El resultado es parcial.', evidence:{ state:'partial' } });
+    const res = await fn.apply(this, arguments);
+    if(vigiaZipLimits.length) res.findings.push(limitation());
+    return res;
+  };
 }
 
 // Extrae subcadenas legibles (ASCII y UTF-16LE) de un buffer binario, útil para AndroidManifest.xml compilado
@@ -1828,7 +1865,7 @@ async function analyzeApkFile(file, opts){
   opts = opts || {};   // v221: { skipExternal } (comparación local: nada sale del dispositivo) · { checkAppLinks } (opt-in: assetlinks.json)
   await ensureJSZip();
   const fileBytes = new Uint8Array(await file.arrayBuffer());
-  const zip = await JSZip.loadAsync(fileBytes);
+  const zip = vigiaBoundZip(await JSZip.loadAsync(fileBytes));
   const findings = [];
   const names = Object.keys(zip.files);
   let packageName = '', permissions = new Set(), manifestStrings = [], manifestInfo = null;
@@ -3038,7 +3075,7 @@ function buildPlistCoverageInfo(parsed, plistPresent, tooLarge){
 async function analyzeIpaFile(file){
   await ensureJSZip();
   const fileBytes = new Uint8Array(await file.arrayBuffer());
-  const zip = await JSZip.loadAsync(fileBytes);
+  const zip = vigiaBoundZip(await JSZip.loadAsync(fileBytes));
   const findings = [];
   const names = Object.keys(zip.files);
   const plistEntry = names.find(n=>/^Payload\/[^\/]+\.app\/Info\.plist$/.test(n));
@@ -4152,3 +4189,6 @@ document.getElementById('netlog-clear-btn').addEventListener('click', ()=>{
   document.getElementById('netlog-text').value='';
   document.getElementById('apps-results').innerHTML='';
 });
+
+analyzeApkFile = vigiaWithZipLimits(analyzeApkFile);
+analyzeIpaFile = vigiaWithZipLimits(analyzeIpaFile);

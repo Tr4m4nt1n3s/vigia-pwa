@@ -4,7 +4,7 @@
 
 Vigía es una aplicación web (PWA) que analiza heurísticamente URLs, correos electrónicos, apps móviles, SMS, imágenes, códigos QR, documentos y archivos ejecutables en busca de señales de phishing y malware — **sin backend, sin registro y sin enviar tus datos a ningún sitio salvo que tú lo pidas expresamente**.
 
-Todo el análisis ocurre en tu propio navegador. Es un único archivo HTML: no hay servidor, no hay base de datos, no hay cuenta que crear.
+Todo el análisis ocurre en tu propio navegador. Es una PWA estática (HTML, CSS y JavaScript): no hay servidor, no hay base de datos, no hay cuenta que crear.
 
 > Creado por [Jorge Bayán Escobar](https://jorgebayanescobar.es), con ayuda de IA.
 
@@ -155,10 +155,10 @@ Cuando una función no es técnicamente posible desde una web, Vigía te lo expl
 
 ## 🛠️ Tecnología
 
-- **HTML, CSS y JavaScript puro** — sin frameworks, sin build, sin `node_modules`. Todo cabe en un único archivo.
+- **HTML, CSS y JavaScript puro** — sin frameworks, sin build, sin `node_modules`. La aplicación se reparte en `index.html`, `css/` y `js/`.
 - **Sin backend**: no hay servidor propio; todo se ejecuta en el navegador del usuario.
-- Librerías externas cargadas **solo bajo demanda** desde CDN, únicamente cuando el módulo correspondiente las necesita: JSZip (comprimidos), Tesseract.js (OCR), jsPDF (exportar a PDF), jsQR (lectura de códigos QR). Todas verificadas con **Subresource Integrity** (hash `sha384-...`), para que el navegador rechace el script si el CDN sirviera alguna vez un archivo distinto al esperado.
-- Servicios externos gratuitos y sin necesidad de clave de API, siempre bajo acción explícita del usuario: DNS-over-HTTPS de Cloudflare, RDAP, ipapi.co, binlist.net, iTunes API. La búsqueda en App Store pasa además por `allorigins.win`, un servicio-puente público de solo lectura, ya que la API de Apple no admite llamadas directas desde un navegador; Vigía lo indica explícitamente junto al propio buscador.
+- Librerías incluidas en `vendor/` y verificadas con **Subresource Integrity**; el CDN es solo un respaldo con consentimiento. El OCR funciona sin red si se autohospeda (`npm run ocr:fetch`) y ya se ha usado una vez.
+- Servicios externos gratuitos y sin necesidad de clave de API, siempre bajo acción explícita del usuario: DNS-over-HTTPS de Cloudflare, RDAP, ipapi.co, binlist.net, iTunes API. Los archivos analizados nunca se ejecutan.
 - **Content-Security-Policy** activa como capa adicional de seguridad: limita desde qué dominios puede cargarse código, bloquea la inyección de plugins y de etiquetas `<base>`, y restringe dónde puede enviarse un formulario.
 - **Protección contra archivos comprimidos maliciosos** ("bombas de descompresión"): antes de descomprimir cualquier entrada de un `.zip`/`.apk`/`.ipa`/documento ofimático, Vigía comprueba el tamaño real que declara sin necesidad de descomprimirla, y se detiene si es anómalamente grande, en vez de intentar procesarla y arriesgarse a agotar la memoria del navegador.
 - **Service Worker real** (`sw.js`, archivo propio, no generado en tiempo de ejecución): cachea el cascarón de la app para que sea instalable y usable offline tras la primera visita, con una caché versionada que se renueva sola en cada actualización — así nunca te quedas atrapado en una versión antigua sin darte cuenta.
@@ -166,7 +166,7 @@ Cuando una función no es técnicamente posible desde una web, Vigía te lo expl
 ## 📂 Estructura del repositorio
 
 ```
-index.html                     ← la aplicación completa (un único archivo)
+index.html                     ← estructura de la aplicación (código en `js/` y `css/`)
 sw.js                          ← Service Worker (instalación + caché offline versionada)
 manifest.json                  ← manifiesto de la PWA
 favicon.ico
@@ -205,3 +205,10 @@ Vigía es un proyecto personal de **[Jorge Bayán Escobar](https://jorgebayanesc
 ---
 
 <p align="center">👁️ Vigía — analiza antes de confiar</p>
+
+## Límites y riesgo residual
+
+- APK, IPA y Office: máximo 100 MB por entrada, 400 MB acumulados, 60 s y 20 000 entradas.
+- Share Target: sin Service Worker activo, lo compartido por POST puede llegar al alojamiento; usa copiar y pegar.
+- `connect-src` admite `https:` porque RDAP redirige a registros que no se pueden enumerar.
+- Las cabeceras de `hosting/_headers` solo actúan si el alojamiento las sirve: `node tools/check-headers.mjs https://TU-DOMINIO/`.

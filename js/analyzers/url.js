@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/url@v227');
+(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/url@v228');
 /* =========================================================================
    MÓDULO 1 — Análisis de URLs, dominios e IPs
    ========================================================================= */
@@ -773,19 +773,19 @@ function analyzeTlsCertificates(derList, hostname, now){
 async function dnsAdvQuery(name, type, o){
   o = o || {}; const q = `https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(name)}&type=${type}&do=1${o.cd ? '&cd=1' : ''}`; const entry = { host:DNS_ADV.resolver, name, type, cd:!!o.cd, purpose:o.purpose || '', ok:false, status:null };
   if(o.log) o.log.push(entry); const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), DNS_ADV.timeoutMs);
-  try{ const j = validateDohResponse(await fetchExternalJson(q, { headers:{ accept:'application/dns-json' }, signal:ctl.signal, timeoutMs: DNS_ADV.timeoutMs })); entry.ok = true; entry.status = j.Status; return j; }
+  try{ const j = validateDohResponse(await fetchExternalJson(q, { headers:{ accept:'application/dns-json' }, signal:ctl.signal, op: o.op, timeoutMs: DNS_ADV.timeoutMs })); entry.ok = true; entry.status = j.Status; return j; }
   catch(e){ if(isPrivacyBlockError(e)) throw e; entry.error = String(e && e.message || e).slice(0, 60); return null; } finally { clearTimeout(tm); }
 }
 async function runDnsAdvanced(domain, opts){
   opts = opts || {}; const log = []; const F = []; const d = String(domain).toLowerCase().replace(/\.$/, '');
   // --- DNSSEC ---
-  const plain = await dnsAdvQuery(d, 'A', { log, purpose:'DNSSEC: respuesta con validación (bandera AD)' }); let cdRes = null; if(plain && plain.Status === 2) cdRes = await dnsAdvQuery(d, 'A', { log, cd:true, purpose:'DNSSEC: misma consulta con la validación desactivada (distinguir «bogus»)' });
-  const ds = await dnsAdvQuery(d, 'DS', { log, purpose:'DNSSEC: registro DS en la zona padre' }); const dnskey = await dnsAdvQuery(d, 'DNSKEY', { log, purpose:'DNSSEC: claves públicas de la zona' });
+  const plain = await dnsAdvQuery(d, 'A', { op: (opts||{}).op, log, purpose:'DNSSEC: respuesta con validación (bandera AD)' }); let cdRes = null; if(plain && plain.Status === 2) cdRes = await dnsAdvQuery(d, 'A', { log, cd:true, purpose:'DNSSEC: misma consulta con la validación desactivada (distinguir «bogus»)' });
+  const ds = await dnsAdvQuery(d, 'DS', { op: (opts||{}).op, log, purpose:'DNSSEC: registro DS en la zona padre' }); const dnskey = await dnsAdvQuery(d, 'DNSKEY', { op: (opts||{}).op, log, purpose:'DNSSEC: claves públicas de la zona' });
   F.push(...buildDnssecFindings(d, classifyDnssecState(plain, cdRes, ds, dnskey)));
   // --- cadena CNAME ---
   const hops = []; let cur = d; const seen = new Set([d]); let loop = false;
-  for(let i = 0; i < DNS_ADV.maxCnameHops; i++){ const r = await dnsAdvQuery(cur, 'CNAME', { log, purpose:'CNAME: siguiente salto de la cadena' }); const rec = r && r.Answer ? r.Answer.find(a => a.type === 5) : null; if(!rec) break; const target = rec.data.replace(/\.$/, '').toLowerCase(); hops.push({ name:cur, target, ttl:rec.TTL }); if(seen.has(target)){ loop = true; break; } seen.add(target); cur = target; }
-  if(hops.length){ const t = await dnsAdvQuery(cur, 'A', { log, purpose:'CNAME: estado del destino final' }); const term = { name:cur, status: !t ? 'unknown' : (t.Status === 3 ? 'NXDOMAIN' : (t.Status === 2 ? 'SERVFAIL' : 'NOERROR')), hasAddress: !!(t && t.Answer && t.Answer.some(a => a.type === 1 || a.type === 28)) }; F.push(...analyzeCnameChain(d, hops, term)); }
+  for(let i = 0; i < DNS_ADV.maxCnameHops; i++){ const r = await dnsAdvQuery(cur, 'CNAME', { op: (opts||{}).op, log, purpose:'CNAME: siguiente salto de la cadena' }); const rec = r && r.Answer ? r.Answer.find(a => a.type === 5) : null; if(!rec) break; const target = rec.data.replace(/\.$/, '').toLowerCase(); hops.push({ name:cur, target, ttl:rec.TTL }); if(seen.has(target)){ loop = true; break; } seen.add(target); cur = target; }
+  if(hops.length){ const t = await dnsAdvQuery(cur, 'A', { op: (opts||{}).op, log, purpose:'CNAME: estado del destino final' }); const term = { name:cur, status: !t ? 'unknown' : (t.Status === 3 ? 'NXDOMAIN' : (t.Status === 2 ? 'SERVFAIL' : 'NOERROR')), hasAddress: !!(t && t.Answer && t.Answer.some(a => a.type === 1 || a.type === 28)) }; F.push(...analyzeCnameChain(d, hops, term)); }
   else F.push({ sev:'ok', id:'dns.cname_chain', confidence:0.9, evidence:{ domain:d, hops:0 }, title:'Sin cadena CNAME: el nombre no es un alias', desc:'No se encontró un registro CNAME para este nombre.' });
   // --- TLS: solo con certificado aportado ---
   if(opts.pem && String(opts.pem).trim()){ const ders = pemToDerList(opts.pem); F.push(...analyzeTlsCertificates(ders, d, opts.now)); }
@@ -842,7 +842,6 @@ async function fetchExternalText(url, opts){
   let u; try{ u = new URL(url); }catch(_){ throw extError('invalid_url', 'URL de consulta no válida'); }
   if(u.protocol !== 'https:') throw extError('insecure_protocol', 'Solo se permiten consultas HTTPS');
   if(u.username || u.password) throw extError('invalid_url', 'URL de consulta con credenciales no permitida');
-  if(!opts.op){ const cur = privCurrentOp(); if(cur) opts = Object.assign({}, opts, { op: cur }); }
   const provId = await guardExternalRequest(u.href, opts); // v209: Centro de privacidad — proveedor del registro + consentimiento (o error con extCode)
   const followRedirects = !!(EXTERNAL_PROVIDERS[provId] && EXTERNAL_PROVIDERS[provId].followRedirects === true);
   const max = opts.maxBytes || EXT_LIMITS.maxBytes;
@@ -918,19 +917,19 @@ function validateDohResponse(j){
   if(typeof j.Comment === 'string') out.Comment = j.Comment.slice(0, 500); else if(Array.isArray(j.Comment)) out.Comment = j.Comment.filter(x => typeof x === 'string').slice(0, 10).map(x => x.slice(0, 500));
   return out;
 }
-async function lookupDnsRecordType(domain, type){
-  return validateDohResponse(await fetchExternalJson(`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(domain)}&type=${type}`, { headers:{ accept:'application/dns-json' } }));
+async function lookupDnsRecordType(domain, type, op){
+  return validateDohResponse(await fetchExternalJson(`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(domain)}&type=${type}`, { headers:{ op, accept:'application/dns-json' } }));
 }
-async function lookupRdap(domain){
-  return fetchExternalJson(`https://rdap.org/domain/${encodeURIComponent(domain)}`, { statusHints:{ 404:' (dominio no encontrado en RDAP)' } });
+async function lookupRdap(domain, op){
+  return fetchExternalJson(`https://rdap.org/domain/${encodeURIComponent(domain)}`, { op, statusHints:{ 404:' (dominio no encontrado en RDAP)' } });
 }
 /* Auditoría del experto (IP, punto D): "abuse contact / WHOIS de IP" como enriquecimiento real, no
    solo enlaces manuales. RDAP para bloques de IP funciona igual que para dominios: rdap.org hace de
    bootstrap y redirige automáticamente al registro regional correcto (ARIN/RIPE/APNIC/LACNIC/
    AFRINIC) según a quién pertenezca el bloque — mismo mecanismo keyless ya usado para RDAP de
    dominios, sin necesidad de saber de antemano qué RIR consultar. */
-async function lookupIpRdap(ip){
-  return fetchExternalJson(`https://rdap.org/ip/${encodeURIComponent(ip)}`, { statusHints:{ 404:' (bloque no encontrado en RDAP)' } });
+async function lookupIpRdap(ip, op){
+  return fetchExternalJson(`https://rdap.org/ip/${encodeURIComponent(ip)}`, { op, statusHints:{ 404:' (bloque no encontrado en RDAP)' } });
 }
 function extractVcardNameEmail(entity){
   if(!entity) return null;
@@ -1007,7 +1006,7 @@ function parseRdapResponse(data){
    algún nombre descubierto imita a una marca conocida. */
 async function lookupCrtSh(query, signal){
   // v208: lectura acotada (25 MB; crt.sh devuelve respuestas grandes para marcas populares) y con tiempo máximo.
-  const text = await fetchExternalText(`https://crt.sh/?q=${encodeURIComponent(query)}&output=json`, { signal, maxBytes: 25*1024*1024, timeoutMs: 60000 });
+  const text = await fetchExternalText(`https://crt.sh/?q=${encodeURIComponent(query)}&output=json`, { op, signal, maxBytes: 25*1024*1024, timeoutMs: 60000 });
   // crt.sh puede devolver el cuerpo vacío cuando no hay resultados, y en respuestas muy grandes a
   // veces concatena objetos sin el separador de array — se parsea de forma tolerante en ambos casos.
   if(!text.trim()) return [];
@@ -1097,7 +1096,7 @@ function analyzeCtProfile(domain, certs){
 // paypal-verification.example descubiertos a partir de analizar solo uno de ellos. Consulta
 // deliberadamente más pesada (comodín amplio "%marca%"), así que se limita el volumen procesado y
 // se aplica un timeout defensivo para marcas muy populares.
-async function findBrandSiblingDomains(brand, excludeDomain, signal){
+async function findBrandSiblingDomains(brand, excludeDomain, signal, op){
   const raw = await lookupCrtSh('%'+brand+'%', signal);
   const certs = parseCrtShEntries(raw.slice(0, 3000));
   const allNames = [...new Set(certs.flatMap(c=>c.names))];
@@ -1181,7 +1180,7 @@ function interpretDnsblResponse(list, res){
   if(refused.length) return { state:'indeterminate', codes, reason:'código operativo del proveedor (' + refused.join(', ') + '), no un listado: el proveedor rechazó la consulta (resolutor público, límite de consultas o consulta mal formada)' };
   return { state:'listed', codes, reason:'' };
 }
-async function checkDnsblLists(host){
+async function checkDnsblLists(host, op){
   const h = String(host || '').trim().toLowerCase().replace(/\.$/, '').replace(/^\[|\]$/g, '');
   const skip = reason => [{ list:'Listas DNSBL', listType:'none', state:'indeterminate', codes:[], reason, queried:null }];
   if(!h) return skip('no hay nombre ni IP que consultar');
@@ -1199,11 +1198,11 @@ async function checkDnsblLists(host){
     const queried = list.type === 'ip' ? target.split('.').reverse().join('.') + '.' + list.suffix : target + '.' + list.suffix;
     const base = { list:list.name, listType:list.type, queried, target };
     try{
-      let v = interpretDnsblResponse(list, await lookupDnsRecordType(queried, 'A'));
+      let v = interpretDnsblResponse(list, await lookupDnsRecordType(queried, 'A', op));
       if(v.state === 'not_listed'){
         if(list.canary){
           let alive = false, why = '';
-          try{ const cr = await lookupDnsRecordType(list.canary.name, 'A'); const ca = cr.Status === 0 ? cr.Answer.filter(a => a.type === 1).map(a => a.data) : []; alive = ca.some(c => list.canary.expect.test(c)); if(!alive) why = ca.length ? 'respondió ' + ca.slice(0,2).join(', ') : 'no respondió'; }
+          try{ const cr = await lookupDnsRecordType(list.canary.name, 'A', op); const ca = cr.Status === 0 ? cr.Answer.filter(a => a.type === 1).map(a => a.data) : []; alive = ca.some(c => list.canary.expect.test(c)); if(!alive) why = ca.length ? 'respondió ' + ca.slice(0,2).join(', ') : 'no respondió'; }
           catch(e){ why = 'falló la consulta de prueba'; }
           v = alive ? Object.assign(v, { providerVerified:true }) : { state:'indeterminate', codes:[], providerVerified:false, reason:'un «no listado» no es fiable: la lista ' + why + ' en su entrada de prueba, así que no se puede confirmar que esté activa ni que acepte esta consulta' };
         } else { v.providerVerified = false; }
@@ -1215,8 +1214,8 @@ async function checkDnsblLists(host){
     }
   }));
 }
-async function lookupUrlscanHistory(domain){
-  const data = await fetchExternalJson(`https://urlscan.io/api/v1/search/?q=domain:${encodeURIComponent(domain)}`, { maxBytes: 4*1024*1024 });
+async function lookupUrlscanHistory(domain, op){
+  const data = await fetchExternalJson(`https://urlscan.io/api/v1/search/?q=domain:${encodeURIComponent(domain)}`, { op, maxBytes: 4*1024*1024 });
   /* v217: una respuesta sin «results» NO es «sin resultados»: es una forma inesperada (antes se leía como lista vacía → «sin escaneos previos»). */
   if(!data || Array.isArray(data) || !Array.isArray(data.results)) throw extError('bad_urlscan_shape', 'Respuesta de urlscan.io con forma inesperada');
   /* v208: forma validada — solo se conservan, como cadenas acotadas, la fecha de la tarea y el enlace del informe. */
@@ -1270,7 +1269,7 @@ document.addEventListener('click', async (e)=>{
   const controller = new AbortController();
   const timeoutId = setTimeout(()=>controller.abort(), 20000);
   try{
-    const siblings = await findBrandSiblingDomains(brand, domain, controller.signal);
+    const siblings = await findBrandSiblingDomains(brand, domain, controller.signal, _op);
     recordExternalCheck(btn.closest('.card')?.querySelector('.url-intel-btn')?.dataset.reportUid, 'url.tls', 'partial', 'Solo se buscaron dominios similares en CT; el detalle está en pantalla');
     box.innerHTML = renderFindings(analyzeSiblingDomains(brand, siblings), 'url');
   }catch(err){
@@ -1379,15 +1378,15 @@ function validateScanMalwareSummary(data, expectedId, nowMs){
     when: smParseDate(data.completed_at, nowMs)
   };
 }
-async function lookupScanMalwareScans(domain, nowMs){
+async function lookupScanMalwareScans(domain, nowMs, op){
   const data = await fetchExternalJson(SM_API + 'domains/' + encodeURIComponent(domain) + '/scans?status=completed&limit=' + SM_LIST_LIMIT,
-    { maxBytes: SM_LIMITS.maxBytes, timeoutMs: SM_LIMITS.timeoutMs, headers:{ accept:'application/json' }, statusHints:{ 404:' (el servicio respondió «no encontrado»)', 429:' (límite de peticiones del servicio)' } });
+    { op, maxBytes: SM_LIMITS.maxBytes, timeoutMs: SM_LIMITS.timeoutMs, headers:{ accept:'application/json' }, statusHints:{ 404:' (el servicio respondió «no encontrado»)', 429:' (límite de peticiones del servicio)' } });
   return validateScanMalwareScanList(data, nowMs);
 }
-async function lookupScanMalwareSummary(id, nowMs){
+async function lookupScanMalwareSummary(id, nowMs, op){
   if(!SM_UUID_RE.test(id)) throw extError('bad_scanmalware_shape', 'Identificador de análisis no válido');
   const data = await fetchExternalJson(SM_API + 'scan/' + id.toLowerCase() + '/summary',
-    { maxBytes: SM_LIMITS.maxBytes, timeoutMs: SM_LIMITS.timeoutMs, headers:{ accept:'application/json' }, statusHints:{ 429:' (límite de peticiones del servicio)' } });
+    { op, maxBytes: SM_LIMITS.maxBytes, timeoutMs: SM_LIMITS.timeoutMs, headers:{ accept:'application/json' }, statusHints:{ 429:' (límite de peticiones del servicio)' } });
   return validateScanMalwareSummary(data, id.toLowerCase(), nowMs);
 }
 function smErrorText(err){
@@ -1465,16 +1464,17 @@ async function runScanMalwareLookup(host, nowMs){
   const warnings = ['Solo se envía el dominio registrable' + (q.host !== q.domain ? ' («' + q.domain + '», no «' + q.host + '»)' : '') + ': nunca la ruta, los parámetros, el fragmento ni credenciales de la URL.',
     'Es una consulta de solo lectura: Vigía no envía ninguna URL para que la escaneen.',
     'ScanMalware registra tu IP y la consulta durante unos 14-30 días y puede usar el dominio consultado para decidir qué analiza su propio escáner.'];
-  await requestExternalConsent(['scanmalware'], { preview: 'Dominio «' + q.domain + '»: lista de análisis públicos previos y resumen del más reciente (ScanMalware)', warnings });
+  const _op = privOpBegin('ScanMalware · ' + q.domain);   // la operación caduca sola (PRIV_OP_MAX_MS) si algo la interrumpe
+  await requestExternalConsent(['scanmalware'], { op: _op, preview: 'Dominio «' + q.domain + '»: lista de análisis públicos previos y resumen del más reciente (ScanMalware)', warnings });
   try{
-    const r = await lookupScanMalwareScans(q.domain, nowMs);
+    const r = await lookupScanMalwareScans(q.domain, nowMs, _op);
     ctx.scans = r.scans; ctx.ignored = r.ignored; ctx.mayBeIncomplete = r.mayBeIncomplete;
   }catch(err){
     if(isPrivacyBlockError(err)) throw err;
     ctx.error = err;
   }
   if(!ctx.error && ctx.scans.length){
-    try{ ctx.summary = await lookupScanMalwareSummary(ctx.scans[0].id, nowMs); }
+    try{ ctx.summary = await lookupScanMalwareSummary(ctx.scans[0].id, nowMs, _op); }
     catch(err){ if(isPrivacyBlockError(err)) throw err; ctx.summaryError = err; }
   }
   return { ctx, findings: analyzeScanMalwareEvidence(ctx) };
@@ -1650,7 +1650,7 @@ ceRegisterAdapter({
   eligibility: host => ceHostEligibility(host, { allowIp:true }),
   preview: el => 'Dominio o IP «' + el.target + '»: listas DNSBL (vía Cloudflare DoH)',
   warnings: () => ['Cloudflare ve también tu dirección IP.'],
-  run: async el => checkDnsblLists(el.target),
+  run: async (el, rc) => checkDnsblLists(el.target, rc.op),
   interpret(results, el){
     const list = Array.isArray(results) ? results : [];
     const listed = list.filter(r => r.state === 'listed'), clean = list.filter(r => r.state === 'not_listed'), errs = list.filter(r => r.state === 'error'), ind = list.filter(r => r.state === 'indeterminate');
@@ -1677,7 +1677,7 @@ ceRegisterAdapter({
   eligibility: host => ceHostEligibility(host),
   preview: el => 'Dominio «' + el.target + '»: búsqueda en urlscan.io',
   warnings: () => [CE_WARN_PUBLIC_SCANS],
-  run: async el => lookupUrlscanHistory(el.target),
+  run: async (el, rc) => lookupUrlscanHistory(el.target, rc.op),
   interpret(data, el, nowMs){
     const rows = (data && Array.isArray(data.results)) ? data.results : [];
     const dated = rows.map(r => ({ t: ceSafeIso(r.task && r.task.time, nowMs), url: r.result })).filter(x => x.t).sort((a, b) => Date.parse(b.t) - Date.parse(a.t));
@@ -2426,23 +2426,23 @@ document.addEventListener('click', async (e)=>{
   const findings = [];
   let nxdomain = false, notRegistered = false, privacyStop = false, relatedIps = [];
   try{
-    await requestExternalConsent(['cloudflare_doh', 'rdap', 'ipapi'], { preview: 'Dominio «' + domain + '»: registros DNS (Cloudflare), WHOIS/RDAP y, si resuelve, organización de su primera IP (ipapi.co)' }); // v209: un solo diálogo
+    await requestExternalConsent(['cloudflare_doh', 'rdap', 'ipapi'], { op: _op, preview: 'Dominio «' + domain + '»: registros DNS (Cloudflare), WHOIS/RDAP y, si resuelve, organización de su primera IP (ipapi.co)' }); // v209: un solo diálogo
     // Auditoría del experto (URL, punto E): "perfil DNS" más rico — antes solo A/NS/TXT. Se añaden
     // AAAA, CNAME, MX, SOA, CAA, DS/DNSKEY (DNSSEC) y una consulta TXT específica a _dmarc.<dominio>
     // (el registro DMARC vive en un nombre distinto al dominio, nunca aparece en el TXT del apex).
     // Todo en un único lote de peticiones paralelas, detrás del mismo botón opt-in de siempre.
     const [aRes, nsRes, txtRes, aaaaRes, cnameRes, mxRes, soaRes, caaRes, dsRes, dnskeyRes, dmarcRes] = await Promise.all([
-      lookupDnsRecordType(domain,'A').catch(extSwallow(null)),
-      lookupDnsRecordType(domain,'NS').catch(extSwallow(null)),
-      lookupDnsRecordType(domain,'TXT').catch(extSwallow(null)),
-      lookupDnsRecordType(domain,'AAAA').catch(extSwallow(null)),
-      lookupDnsRecordType(domain,'CNAME').catch(extSwallow(null)),
-      lookupDnsRecordType(domain,'MX').catch(extSwallow(null)),
-      lookupDnsRecordType(domain,'SOA').catch(extSwallow(null)),
-      lookupDnsRecordType(domain,'CAA').catch(extSwallow(null)),
-      lookupDnsRecordType(domain,'DS').catch(extSwallow(null)),
-      lookupDnsRecordType(domain,'DNSKEY').catch(extSwallow(null)),
-      lookupDnsRecordType('_dmarc.'+domain,'TXT').catch(extSwallow(null)),
+      lookupDnsRecordType(domain,'A',_op).catch(extSwallow(null)),
+      lookupDnsRecordType(domain,'NS',_op).catch(extSwallow(null)),
+      lookupDnsRecordType(domain,'TXT',_op).catch(extSwallow(null)),
+      lookupDnsRecordType(domain,'AAAA',_op).catch(extSwallow(null)),
+      lookupDnsRecordType(domain,'CNAME',_op).catch(extSwallow(null)),
+      lookupDnsRecordType(domain,'MX',_op).catch(extSwallow(null)),
+      lookupDnsRecordType(domain,'SOA',_op).catch(extSwallow(null)),
+      lookupDnsRecordType(domain,'CAA',_op).catch(extSwallow(null)),
+      lookupDnsRecordType(domain,'DS',_op).catch(extSwallow(null)),
+      lookupDnsRecordType(domain,'DNSKEY',_op).catch(extSwallow(null)),
+      lookupDnsRecordType('_dmarc.'+domain,'TXT',_op).catch(extSwallow(null)),
     ]);
     // Status es el código de respuesta DNS estándar (RFC 1035): 0 = NOERROR, 3 = NXDOMAIN
     // ("este nombre no existe", la respuesta más inequívoca posible). Antes solo se miraba si
@@ -2466,7 +2466,7 @@ document.addEventListener('click', async (e)=>{
     } else if(aAnswers.length){
       findings.push({sev:'ok', dim:'authenticity', id:'dns.a_records', confidence:1, evidence:{domain, records:aAnswers}, title:`Registros A: ${aAnswers.join(', ')}`, desc:'Direcciones IPv4 a las que resuelve el dominio en este momento.'});
       try{
-        const geo = await lookupIpGeoInfo(aAnswers[0]);
+        const geo = await lookupIpGeoInfo(aAnswers[0], _op);
         const netType = classifyNetworkType(geo.asn, geo.org);
         findings.push({sev:'ok', dim:'authenticity', id:'dns.asn_org', confidence:1, evidence:{asn:geo.asn||null, org:geo.org||null, city:geo.city||null, country:geo.country_name||null, networkType:netType.type, networkProvider:netType.provider}, title:`ASN / organización: ${geo.asn||'desconocido'}${netType.type!=='unknown'?` (${netType.label})`:''}`, basic: netType.type!=='unknown' ? `Esta web está alojada en infraestructura de tipo "${netType.label}"${netType.provider?` (${netType.provider})`:''}. No es lo mismo, por defecto, que una IP de un proveedor de hosting pequeño y desconocido — aunque tampoco es una garantía de nada por sí sola, ambos tipos pueden alojar tanto servicios legítimos como maliciosos.` : undefined, desc:`${geo.org||'Organización desconocida'}${(geo.city||geo.country_name) ? `, ${[geo.city,geo.country_name].filter(Boolean).join(', ')}` : ''}.${netType.type!=='unknown'?` Clasificación heurística del tipo de red a partir del ASN/organización conocidos (no un dato oficial de ipapi.co): ${netType.label}.`:''}`});
       }catch(err){}
@@ -2542,7 +2542,7 @@ document.addEventListener('click', async (e)=>{
     findings.push({sev:'low', dim:'authenticity', id:'dns.query_unavailable', confidence:1, evidence:{errorMessage:err.message||null}, title:'Consulta externa no disponible: registros DNS', desc:isPrivacyBlockError(err) ? (privBlockLead(err) + err.message + '). Esto no es una señal sobre el dominio.') : `No es una señal sobre el dominio: es que el servicio DNS público consultado no ha respondido aquí (${err.message||'error de red'}). El análisis de patrones de la URL, más arriba, no depende de esto y sigue siendo válido.`});
   }
   if(!privacyStop) try{
-    const data = await lookupRdap(domain);
+    const data = await lookupRdap(domain, _op);
     const rdap = parseRdapResponse(data);
     if(rdap.registrationDate){
       const days = Math.floor((Date.now()-new Date(rdap.registrationDate).getTime())/86400000);
@@ -3745,9 +3745,9 @@ function sanitizeIpifyResponse(d){
   if(!(isValidIPv4(ip) || (ip.length <= 45 && isPlausibleIPv6(ip)))) throw extError('unexpected_shape', 'respuesta de ipify no válida');
   return { ip };
 }
-async function lookupIpGeoInfo(ip){
+async function lookupIpGeoInfo(ip, op){
   // v208: solo se conservan los campos escalares (cadenas acotadas a 200, números, booleanos); ningún objeto anidado.
-  const data = pickScalars(await fetchExternalJson(`https://ipapi.co/${encodeURIComponent(ip)}/json/`, { maxBytes: 64 * 1024 }), 200);
+  const data = pickScalars(await fetchExternalJson(`https://ipapi.co/${encodeURIComponent(ip)}/json/`, { op, maxBytes: 64 * 1024 }), 200);
   if(data.error) throw new Error(typeof data.reason === 'string' && data.reason ? data.reason : 'la IP no admite geolocalización');
   return data;
 }
@@ -3841,7 +3841,7 @@ document.addEventListener('click', async (e)=>{
   const _op = privOpBegin('Geolocalización de IP · ' + ip);
   btn.innerHTML = '<span class="spinner"></span> consultando…';
   try{
-    const geo = await lookupIpGeoInfo(ip);
+    const geo = await lookupIpGeoInfo(ip, _op);
     const parts = [geo.city, geo.region, geo.country_name].filter(Boolean).join(', ');
     const netType = classifyNetworkType(geo.asn, geo.org);
     const netTypeLine = netType.type==='unknown' ? '' : `<p class="hint" style="margin-top:6px;"><b style="color:var(--text);">Tipo de red: ${escapeHtml(netType.label)}</b>${netType.provider && netType.provider.toLowerCase()!==(geo.org||'').toLowerCase() ? ` (${escapeHtml(netType.provider)})` : ''} — clasificación heurística a partir del ASN/organización conocidos, no un dato oficial de ipapi.co. Una IP de un proveedor de nube/CDN grande no tiene el mismo significado por defecto que una de un VPS pequeño y desconocido: es habitual que ambas cosas alojen servicios totalmente legítimos, pero conviene interpretarlo junto con el resto de señales, no de forma aislada.</p>`;
@@ -3866,7 +3866,7 @@ document.addEventListener('click', async (e)=>{
   const _op = privOpBegin('RDAP de IP · ' + ip);
   btn.innerHTML = '<span class="spinner"></span> consultando RDAP…';
   try{
-    const data = await lookupIpRdap(ip);
+    const data = await lookupIpRdap(ip, _op);
     const info = parseIpRdapResponse(data);
     box.innerHTML = renderFindings(analyzeIpRdapInfo(info), 'url');
   }catch(err){
@@ -3959,10 +3959,10 @@ document.getElementById('webrtc-leak-btn').addEventListener('click', async ()=>{
   const _op = privOpBegin('Fugas de IP (WebRTC y api.ipify.org)');
   try{
     // v209: un único diálogo para los dos servicios que usa esta comprobación (STUN + ipify)
-    await requestExternalConsent(['webrtc_stun', 'ipify'], { preview: 'Solicitud STUN a stun.l.google.com y petición a api.ipify.org (sin datos tuyos, salvo tu IP)' });
+    await requestExternalConsent(['webrtc_stun', 'ipify'], { op: _op, preview: 'Solicitud STUN a stun.l.google.com y petición a api.ipify.org (sin datos tuyos, salvo tu IP)' });
     const [webrtc, httpIpRes] = await Promise.all([
       gatherWebrtcCandidates(4000),
-      fetchExternalJson('https://api.ipify.org?format=json', { maxBytes: 4096, timeoutMs: 10000 }).then(sanitizeIpifyResponse).catch(()=>null)
+      fetchExternalJson('https://api.ipify.org?format=json', { op: _op, maxBytes: 4096, timeoutMs: 10000 }).then(sanitizeIpifyResponse).catch(()=>null)
     ]);
     const httpIp = httpIpRes ? httpIpRes.ip : null;
     const findings = [];

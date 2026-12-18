@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('ui/contact@v227');
+(self.__vigiaParts = self.__vigiaParts || []).push('ui/contact@v228');
 /* =========================================================================
    CONTACTO — formulario opt-in vía Formspree (sin backend propio, mismo
    patrón que el resto de la app: nada sale del navegador salvo que el
@@ -28,19 +28,24 @@ if(contactForm){
     btn.innerHTML = '<span class="spinner"></span> enviando…';
     status.innerHTML = '';
     let ok = false;
+    const op = privOpBegin('Formulario de contacto'); let timer;
     try{
       // v209: el formulario también pasa por el Centro de privacidad; se avisa si el mensaje parece llevar datos sensibles
       const fd0 = new FormData(contactForm);
       const txt = [...fd0.entries()].filter(e => typeof e[1] === 'string').map(e => e[1]).join('\n');
       const sens = privDetectSensitiveText(txt);
       await requestExternalConsent('formspree', {
+        op,
         preview: 'Campos: ' + [...fd0.keys()].join(', ') + ' (' + txt.length + ' caracteres en total)',
         warnings: sens.length ? ['Tu mensaje parece contener ' + sens.join(', ') + '. Si es así, cancela y quítalo antes de enviar.'] : []
       });
+      if(!privOpAlive(op)) throw new Error('cancelado');
+      timer = setTimeout(() => op.ctl.abort(), 15000);
       const res = await fetch(CONTACT_FORM_ENDPOINT, {
+        redirect: 'error', credentials: 'omit', signal: op.ctl.signal,
         method: 'POST',
         headers: { 'Accept': 'application/json' },
-        body: new FormData(contactForm),
+        body: fd0,   // v228 (A10): exactamente lo que se consintió
       });
       if(res.ok){
         ok = true;
@@ -52,6 +57,7 @@ if(contactForm){
     }catch(err){
       status.innerHTML = '<p class="hint" style="color:var(--danger);display:flex;align-items:center;gap:6px;"><svg aria-hidden="true" style="width:15px;height:15px;flex:none;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;"><use href="#icon-x-circle"></use></svg>No se ha podido conectar con el servicio de envío. Comprueba tu conexión, o usa el enlace de GitHub de más abajo.</p>';
     }finally{
+      clearTimeout(timer); privOpEnd(op);
       btn.disabled = false;
       btn.textContent = originalLabel;
       // El aviso de éxito desaparece solo a los pocos segundos (tiempo de sobra para

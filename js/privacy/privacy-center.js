@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('privacy/privacy-center@v227');
+(self.__vigiaParts = self.__vigiaParts || []).push('privacy/privacy-center@v228');
 /* =========================================================================
    v209 — CENTRO DE PRIVACIDAD (núcleo)
    Un único punto de decisión para todo lo que puede salir del dispositivo y para lo que se guarda en él.
@@ -294,7 +294,6 @@ function privOpBegin(label){
 }
 function privOpEnd(op){ if(!op) return; op.alive = false; op.grants.clear(); _privOps.delete(op); }
 function privOpAlive(op){ return !op || (op.alive && !op.ctl.signal.aborted && Date.now() - op.t0 < PRIV_OP_MAX_MS); }
-function privCurrentOp(){ if(_privOps.size !== 1) return null; const o = [..._privOps][0]; return privOpAlive(o) ? o : null; }
 function privGrantActive(id, op){
   const g = _privSession.get(id);
   if(g){ if(g.until > Date.now()) return true; _privSession.delete(id); }
@@ -420,7 +419,7 @@ async function requestExternalConsent(ids, details){
     privLogExternal(b, details.preview, false);
     throw privError('blocked', 'Has bloqueado «' + EXTERNAL_PROVIDERS[b].name + '» en Ajustes → Privacidad');
   }
-  const op = details.op || privCurrentOp();
+  const op = details.op || null;   // v228 (A10): solo contexto explícito
   const needed = ids.filter(id => !privGrantActive(id, op));
   if(needed.length){
     const key = (op ? op.id : 'solo' + (++_privOpSeq)) + ':' + needed.slice().sort().join('+');
