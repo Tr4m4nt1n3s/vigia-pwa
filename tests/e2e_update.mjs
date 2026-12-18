@@ -46,7 +46,7 @@ const update = p => p.evaluate(async () => {
   for(let i = 0; i < 200 && reg.installing; i++) await new Promise(r => setTimeout(r, 100));
   return { waiting: !!reg.waiting, installing: !!reg.installing };
 });
-const coherent = (i, build) => i.build === build && i.parts === 17 && i.mixed.length === 0;
+const coherent = (i, build) => i.build === build && i.parts === (build === PREV ? 17 : 18) && i.mixed.length === 0;
 const acceptUpdate = async p => { await p.click('#update-banner .btn'); await p.getByRole('button', { name:'Actualizar y recargar' }).click(); };
 
 // 1) Primera instalación y modo offline
@@ -55,7 +55,7 @@ const acceptUpdate = async p => { await p.click('#update-banner .btn'); await p.
   const want = (await import('node:fs')).readFileSync(path.join(root, 'sw.js'), 'utf8').match(/BUILD_ID = '(\w+)'/)[1];
   const st = await p.evaluate(async () => { const n = (await caches.keys())[0]; return { n, keys: (await (await caches.open(n)).keys()).length }; });
   chk(`instalación nueva: caché ${CUR} ligada al contenido`, st.n.startsWith(`vigia-shell-${CUR}.` + want + '@'), st);
-  chk('instalación nueva: documento, partes y opcionales guardados (33)', st.keys === 33, st);
+  chk('instalación nueva: documento, partes y opcionales guardados (34)', st.keys === 34, st);
   s.server.state.down = true;
   await p.reload(); await controlled(p); const i = await info(p);
   chk(`offline: recarga coherente ${CUR}`, coherent(i, `${CUR}`), i);

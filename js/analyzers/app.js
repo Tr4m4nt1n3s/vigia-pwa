@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/app@v229');
+(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/app@v230');
 /* =========================================================================
    MÓDULO 3 — Análisis de apps móviles (complemento a MTD)
    ========================================================================= */

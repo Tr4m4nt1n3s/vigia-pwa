@@ -435,12 +435,15 @@ p.panel-sub{color:var(--text-dim);font-size:calc(14.5px * var(--fs-scale));margi
 .card:has(> .verdict){display:flex;flex-direction:column;}
 .card:has(> .verdict) > .row:has(.export-pdf-btn){order:5;margin-top:14px;margin-bottom:0 !important;}
 label.field-label{display:block;font-size:calc(14.5px * var(--fs-scale));color:var(--text-dim);margin-bottom:6px;font-family:var(--sans);letter-spacing:0.02em;}
-textarea, input[type=text], input[type=date], input[type=file], select{
+textarea, input[type=text], input[type=password], input[type=date], input[type=file], select{
   width:100%;background:var(--input-bg);border:1px solid var(--line);border-radius:8px;
   color:var(--text);font-family:var(--sans);font-size:calc(15.5px * var(--fs-scale));padding:10px 12px;
   resize:vertical;outline:none;transition:border-color .15s;
 }
-textarea:focus, input[type=text]:focus, input[type=date]:focus, select:focus{border-color:var(--signal);}
+textarea:focus, input[type=text]:focus, input[type=password]:focus, input[type=date]:focus, select:focus{border-color:var(--signal);}
+/* v230 — resultado de Pwned Passwords: «no aparece» usa el tono neutro a propósito (no es un «seguro») */
+.pwn-bad{border-left:3px solid var(--danger);padding-left:10px;}
+.pwn-info{border-left:3px solid var(--line);padding-left:10px;}
 textarea.field-error{border-color:var(--danger);}
 .field-error-text{display:none;color:var(--danger);font-size:calc(14.5px * var(--fs-scale));margin:6px 0 0;}
 textarea.field-error + .field-error-text{display:block;}

@@ -841,8 +841,21 @@
       <summary style="cursor:pointer;font-weight:600;">Proteger mis propias cuentas (opcional)</summary>
       <p class="hint mt">Have I Been Pwned permite comprobar si <b>tu propia</b> dirección de correo aparece en filtraciones de datos conocidas. Es independiente del análisis de mensajes: Vigía no le envía ninguna dirección; la escribes tú en su web.</p>
       <p class="hint">Que una dirección aparezca en una filtración <b>no</b> significa que un correo recibido sea phishing, ni que su remitente sea quien dice. Y no comprobar direcciones de otras personas sin su permiso.</p>
-      <p class="hint only-avanzado">Si aparece: cambia la contraseña de esa cuenta (y de otras donde la repitas) y activa la verificación en dos pasos. Vigía no integra la API de Have I Been Pwned (requiere clave) ni guarda direcciones.</p>
+      <p class="hint only-avanzado">Si aparece: cambia la contraseña de esa cuenta (y de otras donde la repitas) y activa la verificación en dos pasos. Vigía no integra la API de cuentas de Have I Been Pwned (requiere clave) ni guarda direcciones. La comprobación de contraseñas de más abajo usa otra API distinta, gratuita y sin clave.</p>
       <div class="manual-links mt"><a href="https://haveibeenpwned.com/" target="_blank" rel="noopener noreferrer" data-vg-nav="hibp">Abrir Have I Been Pwned ↗</a></div>
+      <div id="pwn-block" class="mt">
+        <p class="hint mt"><b>Comprobar una contraseña</b> (opcional). Vigía calcula en tu dispositivo la huella de la contraseña y, solo si lo permites, envía a Have I Been Pwned <b>5 caracteres de esa huella</b> (nunca la contraseña) para saber si figura en filtraciones conocidas. No se comprueba mientras escribes, no se guarda en el historial ni en los informes, y Vigía no la muestra en ningún sitio.</p>
+        <p class="hint only-avanzado">Técnico: SHA-1 local, API de rango de Pwned Passwords (k-anonimato) con «Add-Padding: true»; el resto de la huella se compara aquí y el relleno (contador 0) se descarta. Un fallo de red, CORS o límite se muestra como «no disponible», nunca como «no filtrada». Permiso solo por consulta.</p>
+        <label class="field-label" for="pwn-input">Contraseña que quieres comprobar</label>
+        <input type="password" id="pwn-input" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="1024" data-lpignore="true" data-1p-ignore="true" aria-describedby="pwn-note">
+        <label class="pc-check mt"><input type="checkbox" id="pwn-show"> <span>Mostrar lo que escribo</span></label>
+        <div class="row mt">
+          <button type="button" class="btn" id="pwn-check-btn">Comprobar</button>
+          <button type="button" class="btn ghost" id="pwn-clear-btn">Borrar</button>
+        </div>
+        <p class="hint mt" id="pwn-note">Úsalo con contraseñas que ya tengas o que pienses usar. Si crees que este dispositivo está comprometido, no escribas contraseñas en él. Que no aparezca <b>no</b> significa que sea segura.</p>
+        <div id="pwn-result" role="status" aria-live="polite"></div>
+      </div>
     </details>
 
     <div id="email-results" aria-live="polite" aria-atomic="false"></div>
@@ -1315,6 +1328,8 @@
 <script src="js/ui/install-guide.js"></script>
 
 <script src="js/ui/contact.js"></script>
+
+<script src="js/ui/pwned-passwords.js"></script>
 
 <script src="js/ui/keyboard.js"></script>
 

@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('privacy/privacy-center@v229');
+(self.__vigiaParts = self.__vigiaParts || []).push('privacy/privacy-center@v230');
 /* =========================================================================
    v209 — CENTRO DE PRIVACIDAD (núcleo)
    Un único punto de decisión para todo lo que puede salir del dispositivo y para lo que se guarda en él.
@@ -98,6 +98,11 @@ const EXTERNAL_PROVIDERS = Object.freeze({
     purpose:'Ver los puertos, nombres y CVE asociados que Shodan observó en su último rastreo de una IP pública (datos pasivos; Vigía no escanea nada).',
     sends:'Solo la IP pública (IPv4) que analizas, en una petición GET.',
     notes:'Shodan ve tu dirección IP. Datos de actualización semanal, que pueden estar obsoletos; los CVE son inferidos. Gratuito solo para uso no comercial. Úsalo para infraestructura propia o que estés autorizado a revisar.' },
+  pwned_passwords: { kind:'query', name:'Pwned Passwords (Have I Been Pwned) · contraseñas filtradas', hosts:['api.pwnedpasswords.com'],
+    purpose:'Comprobar si una contraseña que escribes tú figura en las listas de contraseñas filtradas de Have I Been Pwned. Solo lectura, sin cuenta ni clave (v230).',
+    sends:'Solo los 5 primeros caracteres de la huella SHA-1 de la contraseña, calculada en tu dispositivo, en una petición GET con la cabecera de relleno «Add-Padding». La contraseña, el resto de la huella y tus análisis no salen del dispositivo: la comparación se hace aquí.',
+    notes:'Have I Been Pwned (detrás de Cloudflare) ve tu dirección IP y ese prefijo, que corresponde a cientos de contraseñas distintas. Que una contraseña NO aparezca no significa que sea segura, y «no disponible» no significa «no filtrada». Úsalo con contraseñas que ya tengas o que pienses usar; si crees que tu dispositivo está comprometido, no escribas contraseñas en él. Para este servicio no hay permiso de 30 min: se pregunta en cada comprobación.',
+    perOperation:true },
   redirectcheck: { kind:'query', name:'redirectcheck.org · trazado de redirecciones', hosts:['redirectcheck.org'],
     purpose:'Seguir la cadena de redirecciones de un enlace acortado hasta su destino final.',
     sends:'La dirección completa del enlace, SIN usuario:contraseña@, SIN el fragmento (#…) y con los valores sensibles de los parámetros sustituidos por «REDACTED».',
@@ -168,6 +173,10 @@ const EXTERNAL_NAV = Object.freeze({
   phishtank:    { data:false, name:'PhishTank (base de phishing comunitaria, consulta histórica)', hosts:['phishtank.com'], sends:'Nada de tu análisis: la página se abre sin dirección. Si quieres comprobar un enlace, lo pegas tú; la dirección completa puede contener datos personales, así que valora quitar lo que viene tras «?».' },
   ssllabs:      { data:true, active:true, name:'Qualys SSL Labs (prueba de TLS)', hosts:['ssllabs.com'], sends:'El dominio analizado (…?d=<dominio>), con «hideResults=on» para que no aparezca en el listado público.' },
   securityheaders:{ data:true, active:true, name:'Security Headers (cabeceras HTTP)', hosts:['securityheaders.com'], sends:'El dominio analizado (…?q=<dominio>), con «hide=on» para que no aparezca en el listado público.' },
+  /* v230 — apoyo técnico: accesos MANUALES (sin API ni clave; Vigía no consulta nada por sí misma). */
+  mxtoolbox:    { data:true, name:'MXToolbox (listas de bloqueo)', hosts:['mxtoolbox.com'], sends:'La IP o el dominio analizados (aparecen en la dirección). Al abrir la página, MXToolbox INICIA la comprobación en su lista de bloqueos.' },
+  viewdns:      { data:true, name:'ViewDNS.info (IP inversa e historial de IP)', hosts:['viewdns.info'], sends:'La IP o el dominio analizados (aparecen en la dirección).' },
+  cyberchef:    { data:false, name:'CyberChef (decodificar texto, herramienta de GCHQ)', hosts:['gchq.github.io'], sends:'Nada de tu análisis: Vigía abre la página vacía. Lo que pegues allí se procesa en tu navegador; no uses direcciones con «#input=», porque el contenido quedaría en el historial del navegador.' },
   /* v220 — Email, SMS & Phone Intelligence: accesos MANUALES. Vigía no consulta nada por sí misma en ninguno de los tres. */
   internetnl:   { data:true, name:'Internet.nl (prueba de correo de un dominio)', hosts:['internet.nl'], sends:'El dominio de correo que aparece en la dirección (…/mail/<dominio>/). Al abrir esa página, Internet.nl INICIA una prueba activa del dominio: sus servidores consultan el DNS del dominio y se conectan a los servidores de correo del dominio (SPF, DKIM, DMARC, DNSSEC, STARTTLS, DANE…). El informe tiene un enlace permanente que cualquiera con la dirección puede abrir. No se envía el mensaje, la dirección de correo completa, las cabeceras ni los adjuntos. Úsalo solo con dominios que tengas motivo para comprobar.' },
   cnmc:         { data:false, name:'CNMC · numeración y portabilidad (España)', hosts:['numeracionyoperadores.cnmc.es'], sends:'Nada de tu análisis: Vigía no pasa el número. Escribes tú el número en esa página; el servicio tiene un límite diario de consultas y no admite consultas automáticas.' },
@@ -270,6 +279,7 @@ function describeExternalRequest(id, url, opts){
     else if(id === 'ipapi') t = decodeURIComponent(u.pathname.replace(/^\//,''));
     else if(id === 'binlist') t = 'BIN ' + decodeURIComponent(u.pathname.replace(/^\//,''));
     else if(id === 'itunes') t = g('term') ? 'Búsqueda de app «' + g('term') + '»' : 'App con id ' + (g('id') || '?');
+    else if(id === 'pwned_passwords') t = 'Prefijo de 5 caracteres de una huella SHA-1 (calculada en tu dispositivo; no se registra)';
   }catch(_){ t = ''; }
   return String(t || (u ? u.hostname : '')).slice(0, 300);
 }
@@ -408,7 +418,8 @@ function privConsentBody(ids, details, op){
   const opLine = (op && op.label) ? `<p class="vg-small">Comprobación: <b>${privEsc(op.label)}</b></p>` : '';
   const now = details.preview ? `<div class="vg-now"><b>Ahora mismo se enviaría:</b><pre>${privEsc(details.preview)}</pre></div>` : '';
   const warn = (details.warnings && details.warnings.length) ? `<ul class="vg-warn">${details.warnings.map(w => '<li>' + privEsc(w) + '</li>').join('')}</ul>` : '';
-  return `<p>${privEsc(intro)}</p>${opLine}${provs}${now}${warn}<p class="vg-small">«Permitir solo esta consulta» autoriza las peticiones previstas de esta comprobación y caduca al terminar: otra comprobación volverá a preguntar. «Permitir este servicio 30 min» vale solo para ese servicio y puedes revocarlo en Ajustes → Privacidad. Si prefieres que Vigía no consulte nunca nada fuera, activa «Modo exclusivamente local» en Ajustes → Privacidad.</p>`;
+  const perOpNote = ids.some(id => EXTERNAL_PROVIDERS[id].perOperation === true) ? '<p class="vg-small"><b>Este servicio solo admite «Permitir solo esta consulta»:</b> no hay permiso de 30 min, porque se envían datos derivados de una contraseña.</p>' : '';
+  return `<p>${privEsc(intro)}</p>${opLine}${provs}${now}${warn}${perOpNote}<p class="vg-small">«Permitir solo esta consulta» autoriza las peticiones previstas de esta comprobación y caduca al terminar: otra comprobación volverá a preguntar. «Permitir este servicio 30 min» vale solo para ese servicio y puedes revocarlo en Ajustes → Privacidad. Si prefieres que Vigía no consulte nunca nada fuera, activa «Modo exclusivamente local» en Ajustes → Privacidad.</p>`;
 }
 
 /* Punto único de decisión. Lanza un error con extCode (local_only | blocked | consent_denied | unknown_provider) si no hay permiso. */
@@ -440,7 +451,7 @@ async function requestExternalConsent(ids, details){
           { id:'once', label:'Permitir solo esta consulta', primary:true },
           { id:'session', label:'Permitir este servicio 30 min', primary:true },
           { id:'block', label:'Bloquear este servicio', danger:true }
-        ]
+        ].filter(b => !(b.id === 'session' && needed.some(id => EXTERNAL_PROVIDERS[id].perOperation === true)))   // v230: p. ej. Pwned Passwords: sin permiso de sesión
       }).then(r => r.act).finally(() => _privPending.delete(key));
       _privPending.set(key, p);
     }
@@ -451,7 +462,7 @@ async function requestExternalConsent(ids, details){
       throw privError('consent_denied', 'Consulta cancelada: no has dado permiso para enviar datos a «' + EXTERNAL_PROVIDERS[needed[0]].name + '»');
     }
     if(op && !privOpAlive(op)) throw privError('revoked', 'consulta cancelada: la comprobación ya no está en curso (se revocaron permisos o se borraron datos)');
-    if(act === 'session') needed.forEach(id => _privSession.set(id, { until: Date.now() + PRIV_SESSION_GRANT_MS }));
+    if(act === 'session' && !needed.some(id => EXTERNAL_PROVIDERS[id].perOperation === true)) needed.forEach(id => _privSession.set(id, { until: Date.now() + PRIV_SESSION_GRANT_MS }));
     else if(op) needed.forEach(id => op.grants.add(id));   // «solo esta consulta»: queda ligado a ESTA operación
   }
   ids.forEach(id => privLogExternal(id, details.preview, true, op && op.label));
@@ -896,7 +907,7 @@ function privRenderCenter(){
         : 'Cada servicio te pide permiso antes de recibir nada. Aquí ves quién es, para qué se usa y qué datos recibe. Los permisos viven solo en memoria: al cerrar o recargar Vigía se olvidan.'}</p>
       <h5 class="pc-h5">Consultas con datos del análisis</h5>${queries}
       <h5 class="pc-h5">Descarga de componentes <span class="only-avanzado">(sin enviar tus datos)</span></h5>${libs}
-      <p class="hint" style="margin-top:10px;">Los <b style="color:var(--text);">enlaces manuales</b> (VirusTotal, MalwareBazaar, urlscan.io, ScanMalware, AbuseIPDB, ThreatFox, GreyNoise, RIPEstat, Shodan, Whois, Internet.nl, Google…) se abren en otra pestaña solo cuando los pulsas. El enlace lleva únicamente el dominio, la IP, el hash del archivo o el número de teléfono analizados, y el sitio de destino lo recibe al abrirlo; Vigía no los bloquea.</p>
+      <p class="hint" style="margin-top:10px;">Los <b style="color:var(--text);">enlaces manuales</b> (VirusTotal, MalwareBazaar, urlscan.io, ScanMalware, AbuseIPDB, ThreatFox, GreyNoise, RIPEstat, Shodan, Whois, Internet.nl, MXToolbox, ViewDNS, Google…) se abren en otra pestaña solo cuando los pulsas. El enlace lleva únicamente el dominio, la IP, el hash del archivo o el número de teléfono analizados, y el sitio de destino lo recibe al abrirlo; Vigía no los bloquea.</p>
     </div>
     <div class="pc-section">
       <h4 class="pc-h">Enlaces a otros sitios <span class="only-avanzado">(navegación voluntaria)</span></h4>

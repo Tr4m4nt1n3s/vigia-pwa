@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/url@v229');
+(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/url@v230');
 /* =========================================================================
    MÓDULO 1 — Análisis de URLs, dominios e IPs
    ========================================================================= */
@@ -3300,6 +3300,8 @@ function renderUrlResult(res){
     {dest:'phishtank', name:'PhishTank (pega tú el enlace)', href:'https://phishtank.com/'},
     {dest:'whois', name:'Whois', href:'https://who.is/whois/'+encodeURIComponent(res.host)},
     {dest:'crtsh', name:'crt.sh (certificados emitidos)', href:'https://crt.sh/?q='+encodeURIComponent(res.host)},
+    {dest:'mxtoolbox', name:'MXToolbox (listas de bloqueo del dominio)', href:'https://mxtoolbox.com/SuperTool.aspx?action=blacklist%3a'+encodeURIComponent(res.host)+'&run=toolpage'},
+    {dest:'viewdns', name:'ViewDNS (historial de IP del dominio)', href:'https://viewdns.info/iphistory/?domain='+encodeURIComponent(res.host)},
   ];
   const intelUid = 'intel' + Math.random().toString(36).slice(2,10);
   const uid = 'u' + Math.random().toString(36).slice(2,10);
@@ -3351,6 +3353,8 @@ function renderUrlResult(res){
       <h3>Verificación manual recomendada</h3>
       <p class="hint">Antes de confiar del todo, contrástalo también en fuentes externas. Son <b>consultas históricas</b>: miran lo que ya se sabe del dominio. Que no haya resultados no significa que sea seguro. Vigía no consulta nada por ti.</p>
       <div class="manual-links">${privNavLinks(manualLinks, res.host, ' ↗')}</div>
+      <p class="hint mt">Si el enlace o el texto parece ofuscado (Base64, hexadecimal…), puedes decodificarlo tú en una herramienta que funciona en tu navegador. Vigía la abre vacía: no le pasa nada.</p>
+      <div class="manual-links">${privNavLink('cyberchef', 'https://gchq.github.io/CyberChef/', 'CyberChef (sin datos) ↗')}</div>
     </div>
     ${vgDomainActiveScanBlock(res.host, isShortener)}
     <div class="result-block only-sencillo">
@@ -3830,6 +3834,8 @@ function renderIpResult(res){
     {dest:'greynoise', name:'GreyNoise Visualizer', href:'https://viz.greynoise.io/ip/'+encodeURIComponent(res.ip)},
     {dest:'ripestat', name:'RIPEstat', href:'https://stat.ripe.net/app/launchpad/'+encodeURIComponent(res.ip)},
     {dest:'threatfox', name:'ThreatFox', href:'https://threatfox.abuse.ch/browse.php?search=ioc%3A'+encodeURIComponent(res.ip)},
+    {dest:'mxtoolbox', name:'MXToolbox (listas de bloqueo de la IP)', href:'https://mxtoolbox.com/SuperTool.aspx?action=blacklist%3a'+encodeURIComponent(res.ip)+'&run=toolpage'},
+    {dest:'viewdns', name:'ViewDNS (otros sitios en esta IP)', href:'https://viewdns.info/reverseip/?host='+encodeURIComponent(res.ip)+'&t=1'},
   ];
   const geoUid = uid + 'g';
   return `<div class="card">
