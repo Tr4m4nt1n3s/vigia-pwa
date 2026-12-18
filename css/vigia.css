@@ -614,6 +614,7 @@ body.theme-dark .home-cta-icon-wrap{background:rgba(4,33,29,0.22);}
 
 /* ---------- Modo Sencillo / Técnico (antes Básico/Avanzado; los valores internos data-mode="basico"/"avanzado" y localStorage no cambian, solo el texto visible) ---------- */
 body:not(.mode-avanzado) .only-avanzado{display:none !important;}
+body.mode-avanzado .only-sencillo{display:none !important;}
 body.mode-avanzado .only-basico{display:none !important;}
 
 /* "¿Por qué?" (segunda depuración UX): fusiona lo que antes eran dos cajas visuales

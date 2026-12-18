@@ -2,7 +2,7 @@
    Primer paso de la modularización progresiva: antes vivía como sección 3 del bloque v213 (sin cambios de lógica). Es modo estricto y
    ámbito propio; lo que necesita de la aplicación (reportStore, assessFindings, privAnonymizeReport…) lo lee de forma DIFERIDA como
    enlaces globales y siempre con comprobación typeof, igual que antes. Publica globalThis.VigiaExport y exporta los nombres para pruebas. */
-(globalThis.__vigiaParts = globalThis.__vigiaParts || []).push('modules/export@v228');
+(globalThis.__vigiaParts = globalThis.__vigiaParts || []).push('modules/export@v229');
 
 /* ---------- 3) Exportación JSON e indicadores observados (IOC) ---------- */
 const VIGIA_JSON_SCHEMA = 'vigia.report/2';

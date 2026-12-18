@@ -35,6 +35,8 @@ Todo el análisis ocurre en tu propio navegador. Es una PWA estática (HTML, CSS
 
 Vigía registra qué comprobaciones ha ejecutado y cuáles quedan incompletas, y lo refleja en el veredicto, el historial y los informes JSON/PDF. Detalle en `docs/V227_COBERTURA_INFORMES.md`.
 
+Accesos manuales a URLVoid, PhishTank (consulta histórica) y SSL Labs, Security Headers (escaneo activo, solo modo técnico y dominios propios): Vigía no consulta nada por sí misma. Detalle en `docs/V229_HERRAMIENTAS_EXTERNAS.md`.
+
 ## 🧪 Desarrollo y publicación (v227)
 
 ```

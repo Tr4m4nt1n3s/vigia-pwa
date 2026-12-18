@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/url@v228');
+(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/url@v229');
 /* =========================================================================
    MÓDULO 1 — Análisis de URLs, dominios e IPs
    ========================================================================= */
@@ -3266,6 +3266,23 @@ function analyzeSingleUrl(raw, depth=0){
   return { raw, url:u, host, findings, nested, sensitiveCount:sens.items.length, error:false };
 }
 
+/* v229 — Comprobación de configuración TLS/cabeceras de un dominio (SSL Labs, Security Headers). Solo modo técnico y solo acceso manual.
+   A diferencia de las consultas históricas, ABRIR estos enlaces inicia un escaneo ACTIVO contra el dominio: no se ofrece para IP, acortadores
+   ni redes internas, y el diálogo del Centro de privacidad añade el aviso. Reputación ≠ configuración ≠ autenticidad del remitente. */
+function vgDomainActiveScanBlock(host, isShortener){
+  const h = String(host || '').toLowerCase();
+  if(!h || isShortener || /^[\d.]+$/.test(h) || h.includes(':') || !h.includes('.') || privInternalHostReason(h)) return '';
+  const links = [
+    {dest:'ssllabs', name:'Probar TLS (SSL Labs)', href:'https://www.ssllabs.com/ssltest/analyze.html?d='+encodeURIComponent(h)+'&hideResults=on'},
+    {dest:'securityheaders', name:'Probar cabeceras HTTP (Security Headers)', href:'https://securityheaders.com/?q='+encodeURIComponent(h)+'&hide=on&followRedirects=on'},
+  ];
+  return `<div class="result-block only-avanzado">
+      <h3>Configuración del servidor · escaneo activo</h3>
+      <p class="hint"><b>Solo para dominios tuyos o autorizados.</b> Al abrirlos, esos servicios se conectan al dominio y lo prueban en ese momento. Comprueban cómo está configurado el sitio (certificados, cifrado, cabeceras), <b>no si el enlace o el remitente son auténticos</b>: un sitio fraudulento puede sacar buena nota. No sustituyen a la reputación ni a Internet.nl. Vigía no usa sus API: requieren registro o clave y no pueden ir en una app sin servidor.</p>
+      <div class="manual-links">${privNavLinks(links, h, ' ↗')}</div>
+    </div>`;
+}
+
 function renderUrlResult(res){
   if(res.error){
     return `<div class="card"><div class="hint" style="font-family:var(--mono);margin-bottom:8px;">${escapeHtml(res.raw)}</div>${renderFindings(res.findings, 'url')}</div>`;
@@ -3279,6 +3296,8 @@ function renderUrlResult(res){
     {dest:'scanmalware', name:'ScanMalware', href:'https://scanmalware.com/search?q='+encodeURIComponent(res.host)},
     {dest:'virustotal', name:'VirusTotal', href:'https://www.virustotal.com/gui/domain/'+encodeURIComponent(res.host)},
     {dest:'gtransparency', name:'Google Transparency Report', href:'https://transparencyreport.google.com/safe-browsing/search?url='+encodeURIComponent(res.host)},
+    {dest:'urlvoid', name:'URLVoid', href:'https://www.urlvoid.com/scan/'+encodeURIComponent(res.host)+'/'},
+    {dest:'phishtank', name:'PhishTank (pega tú el enlace)', href:'https://phishtank.com/'},
     {dest:'whois', name:'Whois', href:'https://who.is/whois/'+encodeURIComponent(res.host)},
     {dest:'crtsh', name:'crt.sh (certificados emitidos)', href:'https://crt.sh/?q='+encodeURIComponent(res.host)},
   ];
@@ -3330,8 +3349,14 @@ function renderUrlResult(res){
     </div>` : ''}
     <div class="result-block only-avanzado">
       <h3>Verificación manual recomendada</h3>
-      <p class="hint">Antes de confiar del todo, contrástalo también en fuentes externas:</p>
+      <p class="hint">Antes de confiar del todo, contrástalo también en fuentes externas. Son <b>consultas históricas</b>: miran lo que ya se sabe del dominio. Que no haya resultados no significa que sea seguro. Vigía no consulta nada por ti.</p>
       <div class="manual-links">${privNavLinks(manualLinks, res.host, ' ↗')}</div>
+    </div>
+    ${vgDomainActiveScanBlock(res.host, isShortener)}
+    <div class="result-block only-sencillo">
+      <h3>¿Quieres una segunda opinión?</h3>
+      <p class="hint">Estas webs guardan listas de enlaces ya denunciados. Si aparece, es una mala señal; si no aparece, no quiere decir que sea de fiar. Vigía no consulta nada por ti: se abre una página externa solo si tú lo decides.</p>
+      <div class="manual-links">${privNavLinks(manualLinks.filter(l => l.dest === 'urlvoid' || l.dest === 'phishtank'), res.host, ' ↗')}</div>
     </div>
     ${(res.nested||[]).map(n => `
     <div class="result-block only-avanzado">

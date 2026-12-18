@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('privacy/privacy-center@v228');
+(self.__vigiaParts = self.__vigiaParts || []).push('privacy/privacy-center@v229');
 /* =========================================================================
    v209 — CENTRO DE PRIVACIDAD (núcleo)
    Un único punto de decisión para todo lo que puede salir del dispositivo y para lo que se guarda en él.
@@ -162,6 +162,12 @@ const EXTERNAL_NAV = Object.freeze({
   ripestat:     { data:true, name:'RIPEstat', hosts:['stat.ripe.net'], sends:'La IP analizada.' },
   internetdb:   { data:true, name:'InternetDB de Shodan (JSON)', hosts:['internetdb.shodan.io'], sends:'La IP analizada.' },
   threatfox:    { data:true, name:'ThreatFox (abuse.ch)', hosts:['threatfox.abuse.ch'], sends:'La IP analizada (búsqueda de indicadores).' },
+  /* v229 — Herramientas externas de dominio: SOLO acceso manual. Ninguna tiene API usable desde un navegador sin clave privada
+     (URLVoid y SSL Labs v4 exigen cuenta/clave; la API de Security Headers es de pago; el alta de PhishTank está cerrada). */
+  urlvoid:      { data:true, name:'URLVoid (reputación de un dominio, consulta histórica)', hosts:['urlvoid.com'], sends:'El dominio analizado, que aparece en la dirección (…/scan/<dominio>/). Es una consulta de reputación en listas; no es un análisis de seguridad completo y el informe puede quedar visible en su web.' },
+  phishtank:    { data:false, name:'PhishTank (base de phishing comunitaria, consulta histórica)', hosts:['phishtank.com'], sends:'Nada de tu análisis: la página se abre sin dirección. Si quieres comprobar un enlace, lo pegas tú; la dirección completa puede contener datos personales, así que valora quitar lo que viene tras «?».' },
+  ssllabs:      { data:true, active:true, name:'Qualys SSL Labs (prueba de TLS)', hosts:['ssllabs.com'], sends:'El dominio analizado (…?d=<dominio>), con «hideResults=on» para que no aparezca en el listado público.' },
+  securityheaders:{ data:true, active:true, name:'Security Headers (cabeceras HTTP)', hosts:['securityheaders.com'], sends:'El dominio analizado (…?q=<dominio>), con «hide=on» para que no aparezca en el listado público.' },
   /* v220 — Email, SMS & Phone Intelligence: accesos MANUALES. Vigía no consulta nada por sí misma en ninguno de los tres. */
   internetnl:   { data:true, name:'Internet.nl (prueba de correo de un dominio)', hosts:['internet.nl'], sends:'El dominio de correo que aparece en la dirección (…/mail/<dominio>/). Al abrir esa página, Internet.nl INICIA una prueba activa del dominio: sus servidores consultan el DNS del dominio y se conectan a los servidores de correo del dominio (SPF, DKIM, DMARC, DNSSEC, STARTTLS, DANE…). El informe tiene un enlace permanente que cualquiera con la dirección puede abrir. No se envía el mensaje, la dirección de correo completa, las cabeceras ni los adjuntos. Úsalo solo con dominios que tengas motivo para comprobar.' },
   cnmc:         { data:false, name:'CNMC · numeración y portabilidad (España)', hosts:['numeracionyoperadores.cnmc.es'], sends:'Nada de tu análisis: Vigía no pasa el número. Escribes tú el número en esa página; el servicio tiene un límite diario de consultas y no admite consultas automáticas.' },
@@ -213,6 +219,7 @@ async function privHandleNavClick(a, e){
   const warn = warns.length ? '<ul class="vg-warn">' + warns.map(w => '<li>' + privEsc(w) + '</li>').join('') + '</ul>' : '';
   const body = `<p>${local ? 'Modo exclusivamente local activado: Vigía no abre enlaces que lleven datos de tu análisis a un tercero.' : 'Vas a abrir un sitio externo en otra pestaña. Es navegación voluntaria: Vigía no consulta nada por ti.'}</p>
     <section class="vg-prov"><h3>${privEsc(d.name)} <code>${privEsc(u.hostname)}</code></h3><dl><dt>Qué datos viajan en la dirección</dt><dd>${privEsc(d.sends)}</dd></dl></section>
+    ${d.active ? '<ul class="vg-warn"><li><b>Escaneo activo:</b> al abrir la página, sus servidores se conectan al dominio indicado y lo prueban ahora mismo (no es una consulta histórica). Úsalo solo con dominios tuyos o con permiso de su titular.</li></ul>' : ''}
     <div class="vg-now"><b>Dirección completa:</b><pre>${privEsc(shown)}</pre></div>${warn}
     <p class="vg-small">${local ? 'Puedes copiar la dirección y abrirla tú si lo decides.' : 'Esa web verá tu IP y lo que lleva la dirección, y se rige por su propia política de privacidad. Se abre sin enviar la página de origen (noopener, noreferrer).'}</p>`;
   const buttons = local
