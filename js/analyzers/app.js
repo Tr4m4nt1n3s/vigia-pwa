@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/app@v230');
+(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/app@v231');
 /* =========================================================================
    MÓDULO 3 — Análisis de apps móviles (complemento a MTD)
    ========================================================================= */
@@ -879,25 +879,42 @@ function zipEntryTooLarge(entry){
   return !!(entry && entry._data && typeof entry._data.uncompressedSize === 'number' && entry._data.uncompressedSize > MAX_SINGLE_ZIP_ENTRY_BYTES);
 }
 
-/* v228 (A11): tope por bytes REALES y tiempo al leer entradas; no se confía en el tamaño declarado. */
-let vigiaZipLimits = [];
-function vigiaBoundZip(zip, lim){
-  lim = Object.assign({ entry: MAX_SINGLE_ZIP_ENTRY_BYTES, total: 400*1024*1024, ms: 60000 }, lim);
-  if(Object.keys(zip.files).length > 20000) throw new Error('Paquete con demasiadas entradas: no se analiza');
-  let total = 0, spent = 0;
-  Object.values(zip.files).forEach(e => {
+/* v228 (A11) / v231 (B03): topes por bytes REALES, tiempo, profundidad y cancelación al leer entradas de un ZIP; no se confía en el
+   tamaño declarado. Hasta v230 los motivos de límite vivían en una variable GLOBAL (vigiaZipLimits) que cada análisis ponía a cero, así
+   que dos análisis simultáneos se pisaban (uno borraba o heredaba los avisos del otro). Ahora cada OPERACIÓN (un APK, un IPA, un
+   documento Office) crea su propio contexto y lo pasa de forma explícita: los contadores acumulan sobre TODOS los ZIP de esa operación y
+   ninguno se comparte con otra. */
+const VIGIA_ZIP_DEFAULTS = Object.freeze({ entry: MAX_SINGLE_ZIP_ENTRY_BYTES, total: 400*1024*1024, ms: 60000, depth: 3, entries: 20000, pathDepth: 64 });
+function vigiaZipContext(lim){
+  const L = Object.assign({}, VIGIA_ZIP_DEFAULTS, lim);
+  const ctx = { lim: L, total: 0, spent: 0, entries: 0, limits: [], cancelled: false, zips: 0,
+    cancel(){ ctx.cancelled = true; } };
+  if(L.signal){ if(L.signal.aborted) ctx.cancelled = true; else if(typeof L.signal.addEventListener === 'function') L.signal.addEventListener('abort', () => ctx.cancel(), { once:true }); }
+  return ctx;
+}
+function vigiaBoundZip(zip, ctx, depth){
+  ctx = ctx || vigiaZipContext(); depth = depth || 0; const lim = ctx.lim;
+  if(depth > lim.depth) throw new Error('Archivos anidados a demasiada profundidad: no se analiza');
+  const entries = Object.values(zip.files);
+  ctx.entries += entries.length; ctx.zips++;
+  if(entries.length > lim.entries || ctx.entries > lim.entries) throw new Error('Paquete con demasiadas entradas: no se analiza');
+  entries.forEach(e => {
     e.async = type => new Promise((resolve, reject) => {
-      const parts = []; let n = 0, done = false; const t0 = Date.now(); const h = e.internalStream('uint8array');
-      const end = () => { done = true; spent += Date.now() - t0; };
-      const stop = why => { h.pause(); end(); parts.length = 0; vigiaZipLimits.push(e.name + ': ' + why); reject(new Error('Límite de descompresión: ' + why)); };
+      const parts = []; let n = 0, done = false; const t0 = Date.now();
+      const end = () => { done = true; ctx.spent += Date.now() - t0; };
+      const stop = (why, h) => { if(h) h.pause(); end(); parts.length = 0; ctx.limits.push(e.name + ': ' + why); reject(new Error('Límite de descompresión: ' + why)); };
+      if(ctx.cancelled){ done = true; ctx.limits.push(e.name + ': cancelado'); return reject(new Error('Límite de descompresión: cancelado')); }
+      if(String(e.name).split('/').length > lim.pathDepth){ done = true; ctx.limits.push(e.name.slice(0, 80) + ': ruta demasiado profunda'); return reject(new Error('Límite de descompresión: ruta demasiado profunda')); }
+      const h = e.internalStream('uint8array');
       h.on('data', c => {
         if(done) return;
-        n += c.length; total += c.length;
-        if(n > lim.entry) return stop('entrada demasiado grande');
-        if(total > lim.total) return stop('total acumulado superado');
-        if(spent + Date.now() - t0 > lim.ms) return stop('tiempo superado');
+        n += c.length; ctx.total += c.length;
+        if(ctx.cancelled) return stop('cancelado', h);
+        if(n > lim.entry) return stop('entrada demasiado grande', h);
+        if(ctx.total > lim.total) return stop('total acumulado superado', h);
+        if(ctx.spent + Date.now() - t0 > lim.ms) return stop('tiempo superado', h);
         parts.push(c);
-      }).on('error', err => { end(); reject(err); }).on('end', () => {
+      }).on('error', err => { if(done) return; end(); reject(err); }).on('end', () => {
         if(done) return; end();
         const out = new Uint8Array(n); let o = 0; parts.forEach(p => { out.set(p, o); o += p.length; });
         resolve(type === 'string' ? new TextDecoder().decode(out) : type === 'arraybuffer' ? out.buffer : out);
@@ -906,14 +923,18 @@ function vigiaBoundZip(zip, lim){
   });
   return zip;
 }
-function vigiaWithZipLimits(fn){
-  return async function(){
-    vigiaZipLimits = [];
-    const limitation = () => ({ id:'file.zip_budget_exceeded', role:'limitation', sev:'low', title:'Contenido no examinado por completo', desc:'Se superó un límite de memoria o tiempo al descomprimir (' + vigiaZipLimits.length + ' lecturas). El resultado es parcial.', evidence:{ state:'partial' } });
-    const res = await fn.apply(this, arguments);
-    if(vigiaZipLimits.length) res.findings.push(limitation());
-    return res;
-  };
+/* Ejecuta UNA operación con su propio contexto y, si hubo límites o cancelación, añade la limitación de cobertura parcial (el resto del
+   resultado se conserva). fn recibe el contexto como primer argumento. */
+async function vigiaRunZipOperation(fn, lim){
+  const ctx = vigiaZipContext(lim);
+  const res = await fn(ctx);
+  if(ctx.limits.length && res && Array.isArray(res.findings)){
+    const kinds = [...new Set(ctx.limits.map(x => x.split(': ').pop()))];
+    res.findings.push({ id:'file.zip_budget_exceeded', role:'limitation', sev:'low', title:'Contenido no examinado por completo',
+      desc:'Se superó un límite de memoria, tiempo o profundidad (o se canceló) al descomprimir (' + ctx.limits.length + ' lecturas: ' + kinds.join(', ') + '). El resultado es parcial.',
+      evidence:{ state:'partial', reads: ctx.limits.length, reasons: kinds } });
+  }
+  return res;
 }
 
 // Extrae subcadenas legibles (ASCII y UTF-16LE) de un buffer binario, útil para AndroidManifest.xml compilado
@@ -1861,11 +1882,11 @@ function buildSplitApkSection(info){
   return { finding, html };
 }
 
-async function analyzeApkFile(file, opts){
+async function analyzeApkFileCore(zipCtx, file, opts){
   opts = opts || {};   // v221: { skipExternal } (comparación local: nada sale del dispositivo) · { checkAppLinks } (opt-in: assetlinks.json)
   await ensureJSZip();
   const fileBytes = new Uint8Array(await file.arrayBuffer());
-  const zip = vigiaBoundZip(await JSZip.loadAsync(fileBytes));
+  const zip = vigiaBoundZip(await JSZip.loadAsync(fileBytes), zipCtx);
   const findings = [];
   const names = Object.keys(zip.files);
   let packageName = '', permissions = new Set(), manifestStrings = [], manifestInfo = null;
@@ -3072,10 +3093,10 @@ function buildPlistCoverageInfo(parsed, plistPresent, tooLarge){
   return { state, html };
 }
 
-async function analyzeIpaFile(file){
+async function analyzeIpaFileCore(zipCtx, file){
   await ensureJSZip();
   const fileBytes = new Uint8Array(await file.arrayBuffer());
-  const zip = vigiaBoundZip(await JSZip.loadAsync(fileBytes));
+  const zip = vigiaBoundZip(await JSZip.loadAsync(fileBytes), zipCtx);
   const findings = [];
   const names = Object.keys(zip.files);
   const plistEntry = names.find(n=>/^Payload\/[^\/]+\.app\/Info\.plist$/.test(n));
@@ -4190,5 +4211,7 @@ document.getElementById('netlog-clear-btn').addEventListener('click', ()=>{
   document.getElementById('apps-results').innerHTML='';
 });
 
-analyzeApkFile = vigiaWithZipLimits(analyzeApkFile);
-analyzeIpaFile = vigiaWithZipLimits(analyzeIpaFile);
+// v231 (B03): API pública estable; cada llamada crea su propio contexto de descompresión (opts.signal permite cancelar un APK).
+// opts.zipLimits (uso interno/pruebas): sustituye los topes por defecto SOLO para esa operación.
+async function analyzeApkFile(file, opts){ return vigiaRunZipOperation(ctx => analyzeApkFileCore(ctx, file, opts), Object.assign({}, opts && opts.zipLimits, { signal: opts && opts.signal })); }
+async function analyzeIpaFile(file, opts){ return vigiaRunZipOperation(ctx => analyzeIpaFileCore(ctx, file), Object.assign({}, opts && opts.zipLimits, { signal: opts && opts.signal })); }

@@ -37,7 +37,7 @@ Vigía registra qué comprobaciones ha ejecutado y cuáles quedan incompletas, y
 
 Accesos manuales a URLVoid, PhishTank (consulta histórica) y SSL Labs, Security Headers (escaneo activo, solo modo técnico y dominios propios): Vigía no consulta nada por sí misma. Detalle en `docs/V229_HERRAMIENTAS_EXTERNAS.md`.
 
-## 🧪 Desarrollo y publicación (v227)
+## 🧪 Desarrollo y publicación (v227 · actualizado en v231)
 
 ```
 npm ci
@@ -45,8 +45,10 @@ npx playwright install chromium   # o CHROME=/ruta/al/navegador
 npm run check                     # coherencia HTML ↔ SW ↔ hashes ↔ cabeceras ↔ SBOM
 npm test                          # unitarias + E2E (acortadores, actualización, offline); necesita el historial git
 npm run audit:vendor              # dependencias distribuidas: hashes, licencias y vulnerabilidades (con red)
-npm run package                   # genera dist/ solo con lo publicable
+npm run package                   # genera dist/ solo con lo publicable (lista cerrada; vendor/ archivo por archivo)
 ```
+
+Desde v231 el CI usa **Node.js 24** y las acciones oficiales en versiones con runtime Node 24 (`checkout@v7`, `setup-node@v7`, `upload-artifact@v7`). `npm run package` **no** incluye `node_modules/`, `tests/`, `tools/`, `docs/`, parches (`*.patch`) ni los scripts de `tests/legacy/` y `tools/legacy/`: de `vendor/` solo se copian los recursos del inventario (`tools/vendor-inventory.json`), con su hash verificado. `node_modules/` ya no se versiona (`package-lock.json` sí). Detalle de la revisión: `docs/V231_REVISION_MOTOR_Y_PAQUETE.md`.
 
 Tras cambiar **cualquier** archivo publicado: subir la versión si procede, ejecutar `npm run build` y publicar **todo junto, incluido `sw.js`**. Desde v225 el documento se sirve de la copia instalada: un cambio sin `sw.js` nuevo no llega a quien ya usa Vigía. Si el alojamiento modifica los archivos (minificado, inyección de scripts, conversión de fin de línea), los hashes no coincidirán y la actualización se rechazará.
 

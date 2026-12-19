@@ -3,7 +3,7 @@ import { chromium } from 'playwright';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { spawnSync } from 'node:child_process';
 import { startServer } from './static-server.mjs';
 const root = path.resolve(process.argv[2] || '.');
-const BASE = process.env.PREV_COMMIT || 'a3d2071e96d190353262c76932844c7e1f6721cf';   // v225 publicada
+const BASE = process.env.PREV_COMMIT || 'a3d2071e96d190353262c76932844c7e1f6721cf';   // v225 publicada (por defecto). v231: run-all.mjs lo repite con PREV_COMMIT = v230 publicada
 const buildOf = text => text.match(/const VIGIA_BUILD = '(v\d+)'/)[1];
 const CUR = buildOf(fs.readFileSync(path.join(root, 'js/analyzers/files.js'), 'utf8'));
 const NEXT = 'v' + (Number(CUR.slice(1)) + 1);
@@ -46,7 +46,10 @@ const update = p => p.evaluate(async () => {
   for(let i = 0; i < 200 && reg.installing; i++) await new Promise(r => setTimeout(r, 100));
   return { waiting: !!reg.waiting, installing: !!reg.installing };
 });
-const coherent = (i, build) => i.build === build && i.parts === (build === PREV ? 17 : 18) && i.mixed.length === 0;
+// nº de partes de cada compilación: los <script src> de su index.html (v231: antes fijo en 17 para la anterior, lo que impedía partir de v230)
+const scriptCount = dir => (fs.readFileSync(path.join(dir, 'index.html'), 'utf8').replace(/<!--[\s\S]*?-->/g, '').match(/<script\b[^>]*\bsrc=/g) || []).length;
+const PREV_PARTS = scriptCount(prevDir), CUR_PARTS = scriptCount(root);
+const coherent = (i, build) => i.build === build && i.parts === (build === PREV ? PREV_PARTS : CUR_PARTS) && i.mixed.length === 0;
 const acceptUpdate = async p => { await p.click('#update-banner .btn'); await p.getByRole('button', { name:'Actualizar y recargar' }).click(); };
 
 // 1) Primera instalación y modo offline

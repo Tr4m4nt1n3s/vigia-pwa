@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('core/utils-scoring@v230');
+(self.__vigiaParts = self.__vigiaParts || []).push('core/utils-scoring@v231');
 /* =========================================================================
    VIGÍA — utilidades compartidas
    ========================================================================= */
@@ -264,7 +264,7 @@ function computePrivacyScore(findings){
    3) Registro de comprobaciones por módulo con seis estados y cobertura local separada de la externa.
    Las puntuaciones ordenan señales; no son probabilidades.
    ====================================================================================== */
-const RISK_RULES_VERSION = '2026.12.18-v228';
+const RISK_RULES_VERSION = '2026.12.19-v231';
 // Dimensión por defecto de cada espacio de nombres de ID (prefijo antes del primer punto). Es la dimensión que ya tenían estos
 // hallazgos por el valor por defecto de su módulo; ahora depende del ID y no del módulo ni del texto.
 const RULE_DIM_BY_NAMESPACE = Object.freeze({

@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/url@v230');
+(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/url@v231');
 /* =========================================================================
    MÓDULO 1 — Análisis de URLs, dominios e IPs
    ========================================================================= */
@@ -2953,7 +2953,7 @@ function analyzeSingleUrl(raw, depth=0){
   const findings = [];
   if(typeof raw === 'string' && raw.length > INPUT_LIMITS.urlLineChars){
     findings.push({ sev:'low', role:'limitation', dim:'threat', id:'url.too_long_truncated', confidence:1, evidence:{ state:'partial', original_chars:raw.length, analyzed_chars:INPUT_LIMITS.urlLineChars }, title:'URL extraordinariamente larga: solo se ha analizado el principio', desc:`Esta URL tiene ${raw.length} caracteres (lo normal son menos de 2.000). Vigía analiza solo los primeros ${INPUT_LIMITS.urlLineChars}; el resto NO se ha examinado. Una URL así de larga es poco habitual y puede servir para ocultar el destino real o para colapsar herramientas de análisis.` });
-    findings.push({ sev:'low', dim:'threat', id:'url.excessive_length', confidence:1, evidence:{ original_chars:raw.length }, title:'URL extraordinariamente larga', desc:'Lo normal son menos de 2.000 caracteres. Puede servir para ocultar el destino real.' });
+    findings.push({ sev:'low', dim:'threat', id:'url.excessive_length', confidence:1, evidenceGroup:'url.length', evidence:{ original_chars:raw.length }, title:'URL extraordinariamente larga', desc:'Lo normal son menos de 2.000 caracteres. Puede servir para ocultar el destino real.' });
     raw = raw.slice(0, INPUT_LIMITS.urlLineChars);
   }
   const schemeHit = detectNonWebScheme(raw);
@@ -3182,8 +3182,9 @@ function analyzeSingleUrl(raw, depth=0){
   }
 
   // 12. Longitud y parámetros excesivos
-  if(fullUrl.length > 120){
-    findings.push({sev:'low', id:'url.excessive_length', confidence:0.6, evidence:{length:fullUrl.length}, title:'URL inusualmente larga', basic:'Es una dirección inusualmente larga, a veces usada para ocultar la dirección real.', eli5:'Una dirección tan larga es difícil de leer entera, sobre todo en el móvil — y eso es precisamente lo que se busca: que no llegues a ver la parte que delataría el engaño.', desc:'Las URLs muy largas a veces se usan para ocultar el dominio real al principio de una barra de direcciones truncada en móvil.'});
+  // v231 (B02): si la URL ya se marcó como larga antes de truncarla, el mismo hecho no se cuenta dos veces (evidenceGroup común).
+  if(fullUrl.length > 120 && !findings.some(f => f.id === 'url.excessive_length')){
+    findings.push({sev:'low', id:'url.excessive_length', confidence:0.6, evidenceGroup:'url.length', evidence:{length:fullUrl.length}, title:'URL inusualmente larga', basic:'Es una dirección inusualmente larga, a veces usada para ocultar la dirección real.', eli5:'Una dirección tan larga es difícil de leer entera, sobre todo en el móvil — y eso es precisamente lo que se busca: que no llegues a ver la parte que delataría el engaño.', desc:'Las URLs muy largas a veces se usan para ocultar el dominio real al principio de una barra de direcciones truncada en móvil.'});
   }
   const paramCount = [...u.searchParams].length;
   if(paramCount >= 7){
@@ -3261,6 +3262,14 @@ function analyzeSingleUrl(raw, depth=0){
   const fingerprintInput = [tld, subCount, hyphens, Math.round(domainEntropy*10), brandMismatchFound?1:0, Math.round(digitRatio*10), Math.min(host.length,60)].join('|');
   const structuralFingerprint = fnv1aHash(fingerprintInput);
   findings.push({sev:'ok', id:'url.structural_fingerprint', confidence:1, evidence:{fingerprint:structuralFingerprint}, title:`Huella estructural: ${structuralFingerprint} · dato informativo, no acredita seguridad`, desc:'Combina TLD, nº de subdominios, guiones, entropía, coincidencia de marca y longitud en un identificador compacto. No es un hash de seguridad, sino una forma de detectar si el mismo patrón de dominio sospechoso reaparece en distintos análisis de tu Historial, típico de kits de phishing reutilizados en muchos dominios distintos.'});
+
+  // v231 (B01): las palabras bancarias («banca», «cuenta», «tarjeta»…) son vocabulario normal en la web de un banco. En un dominio
+  // OFICIAL verificado (lista documentada/curada, sin infraestructura compartida ni punycode) y cuando NO hay ninguna otra señal
+  // (ningún otro hallazgo no «ok» ni de limitación) no se penalizan. En dominios ajenos, o si hay cualquier otra señal, se conserva.
+  if(brandRel && (brandRel.state === 'OFFICIAL_DOMAIN' || brandRel.state === 'OFFICIAL_SUBDOMAIN') && !hasPunycode){
+    const iBk = findings.findIndex(f => f.id === 'url.banking_keywords');
+    if(iBk >= 0 && !findings.some((f, i) => i !== iBk && f.sev !== 'ok' && f.role !== 'limitation')) findings.splice(iBk, 1);
+  }
 
   noteCheck(findings, 'url.local', 'motor local de Vigía');
   return { raw, url:u, host, findings, nested, sensitiveCount:sens.items.length, error:false };

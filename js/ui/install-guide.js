@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('ui/install-guide@v230');
+(self.__vigiaParts = self.__vigiaParts || []).push('ui/install-guide@v231');
 /* =========================================================================
    INSTALACIÓN GUIADA — ayuda al usuario a instalar la PWA desde dentro de la
    propia app, en cualquier dispositivo. Filosofía igual que el resto de Vigía:

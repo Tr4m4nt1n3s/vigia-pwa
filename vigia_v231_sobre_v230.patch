@@ -1,0 +1,975 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 754c08c..2333fb2 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -9,12 +9,12 @@ jobs:
+     runs-on: ubuntu-latest
+     timeout-minutes: 20
+     steps:
+-      - uses: actions/checkout@v4
++      - uses: actions/checkout@v7
+         with:
+           fetch-depth: 0   # las pruebas de actualización parten de un commit anterior (v225)
+-      - uses: actions/setup-node@v4
++      - uses: actions/setup-node@v7
+         with:
+-          node-version: 22
++          node-version: 24
+           cache: npm
+       - run: npm ci
+       - run: npx playwright install --with-deps chromium
+@@ -22,7 +22,7 @@ jobs:
+       - run: npm test
+       - run: npm run audit:vendor
+       - run: npm run package
+-      - uses: actions/upload-artifact@v4
++      - uses: actions/upload-artifact@v7
+         with:
+           name: vigia-publicable
+           path: dist/
+diff --git a/.gitignore b/.gitignore
+index e43b0f9..c64c984 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -1 +1,10 @@
++# Sistema
+ .DS_Store
++# Dependencias de desarrollo (se restauran con `npm ci`; package-lock.json SÍ se versiona)
++node_modules/
++# Salida del empaquetado publicable y temporales de las herramientas
++dist/
++.syntax-check.js
++.syntax-check.mjs
++# Parches de entrega entre versiones: no forman parte del repositorio ni del paquete publicable
++*.patch
+diff --git a/README.md b/README.md
+index 40cc8ab..74827cb 100644
+--- a/README.md
++++ b/README.md
+@@ -37,7 +37,7 @@ Vigía registra qué comprobaciones ha ejecutado y cuáles quedan incompletas, y
+ 
+ Accesos manuales a URLVoid, PhishTank (consulta histórica) y SSL Labs, Security Headers (escaneo activo, solo modo técnico y dominios propios): Vigía no consulta nada por sí misma. Detalle en `docs/V229_HERRAMIENTAS_EXTERNAS.md`.
+ 
+-## 🧪 Desarrollo y publicación (v227)
++## 🧪 Desarrollo y publicación (v227 · actualizado en v231)
+ 
+ ```
+ npm ci
+@@ -45,9 +45,11 @@ npx playwright install chromium   # o CHROME=/ruta/al/navegador
+ npm run check                     # coherencia HTML ↔ SW ↔ hashes ↔ cabeceras ↔ SBOM
+ npm test                          # unitarias + E2E (acortadores, actualización, offline); necesita el historial git
+ npm run audit:vendor              # dependencias distribuidas: hashes, licencias y vulnerabilidades (con red)
+-npm run package                   # genera dist/ solo con lo publicable
++npm run package                   # genera dist/ solo con lo publicable (lista cerrada; vendor/ archivo por archivo)
+ ```
+ 
++Desde v231 el CI usa **Node.js 24** y las acciones oficiales en versiones con runtime Node 24 (`checkout@v7`, `setup-node@v7`, `upload-artifact@v7`). `npm run package` **no** incluye `node_modules/`, `tests/`, `tools/`, `docs/`, parches (`*.patch`) ni los scripts de `tests/legacy/` y `tools/legacy/`: de `vendor/` solo se copian los recursos del inventario (`tools/vendor-inventory.json`), con su hash verificado. `node_modules/` ya no se versiona (`package-lock.json` sí). Detalle de la revisión: `docs/V231_REVISION_MOTOR_Y_PAQUETE.md`.
++
+ Tras cambiar **cualquier** archivo publicado: subir la versión si procede, ejecutar `npm run build` y publicar **todo junto, incluido `sw.js`**. Desde v225 el documento se sirve de la copia instalada: un cambio sin `sw.js` nuevo no llega a quien ya usa Vigía. Si el alojamiento modifica los archivos (minificado, inyección de scripts, conversión de fin de línea), los hashes no coincidirán y la actualización se rechazará.
+ 
+ ---
+diff --git a/build-manifest.json b/build-manifest.json
+index 89bd045..3177683 100644
+--- a/build-manifest.json
++++ b/build-manifest.json
+@@ -1,6 +1,6 @@
+ {
+-  "build": "v230",
+-  "buildId": "ed696c47ce77",
++  "build": "v231",
++  "buildId": "86028b581146",
+   "files": {
+     "index.html": "sha384-xIuFII8ob1EkVw8quvLBrQBUvzNTIwMX2UmghlhxvAgUC6SDj0WKdkiao9S10g1H",
+     "css/vigia.css": "sha384-1Pvel6Vdt1dWgGgtIK6nBBATpQTsgjLPzWXYRR1pO56LgCuWX0v5eAIFxyiqtazR",
+@@ -14,24 +14,24 @@
+     "icons/favicon.svg": "sha384-18BTvXYCdVtkGXRpj0U0LysAguAs8sl7xKXeesk8g/lj9Lflq3BTVt5RN6QlrIZm",
+     "icons/icon-192.png": "sha384-hvDTE+3MCMlNK7W5H7cQEMCKkrwoGCKzEg/2oiR5XfSRzLfVPHUWC4l6E2fiYlpk",
+     "icons/icon-512.png": "sha384-5/Z8U95BSFH7AeZcxf5l6XSkq0DAIwnI9HFTdNDcrc1L+FeIMJ3vJ9nvvOdb9n8N",
+-    "js/analyzers/app.js": "sha384-arqawFk8MdUDmJgu99BfPzj2AEtF3svHIp9sAz7sKMqpsrsvsBz91s/Jx0o55CKW",
+-    "js/analyzers/email.js": "sha384-Y5y5sZypE4xILNCQ4sgvOst5t3J3RHOutIDTM8S/XQ1C12bvc8q9upUAPNIipr7k",
+-    "js/analyzers/files.js": "sha384-ZD9gV4wMDBcvxGsNTykrddLF10xVEU2MMPdxCSjA2mtHSYDI0OeTssktSNJEuqVB",
+-    "js/analyzers/sms.js": "sha384-wlHYPzQNOp49RtypgDu53357yOWKKS2PqA0FCY5jj1HhTP9y7XbNeA6+0VWSGk2F",
+-    "js/analyzers/url.js": "sha384-rWCx9psxGO+rUNxd1jxeIo2RxIQIzkSxbUXH0Roef4YG6FCrqamNRMVCZzCx53aJ",
+-    "js/boot/antiframe.js": "sha384-Dez4wb7iN6kupEUxqKq/bHHbvSH8wuSn96ixapF/QLgSxK/ShnKex/4ZzF5BbzrT",
+-    "js/core/platform.js": "sha384-iPjy6PpslbVU9L+2syYNEyiefIbeqjfwjx5+DPjZ2BjCrcU9EM1vRMnxBclCmUB5",
+-    "js/core/utils-scoring.js": "sha384-QRrmtp11t0bpxCh0pd0sxn6IpYziZI92Y8BTlzo9DFNLbYtVi9WqIP5oo7BdUf/R",
+-    "js/modules/export.js": "sha384-OdLdLFGn21B1a/vrrQowreijwjvcshsZyiuzV5n+U3zgCdZMdigwc5HVl91DgRIv",
+-    "js/privacy/privacy-center.js": "sha384-qNnCfzaAbsK8OSL7TowbWciWLp84KrVr9Ejqy3ymowMrJ8dt6cgMC2BNmSULDake",
+-    "js/ui/contact.js": "sha384-LYjEDjj0e5z3rHvTrrTG2A9+kaB47tP/SQrf2P/zkSri9AH3qDHX5U9XzLPCocVQ",
+-    "js/ui/guide.js": "sha384-AFkflXepr559SX1nXjbUf1yI8vjr3cuxQWpd+3edhz7Bm3QbG624njmagXS7IMTX",
+-    "js/ui/incident-response.js": "sha384-H/PS08efCPPBew9Iv4MnupzLjszzDl0IWwf4PH24fpzbUJzcE45Ta1d33FukRGCO",
+-    "js/ui/install-guide.js": "sha384-xKZB8JkmS/PxFdcUhVr0yqlXJrxTVPsrljJC/EIZueVy7OUMMc5cgwiUANx+HReb",
+-    "js/ui/keyboard.js": "sha384-8MOujvapGQgsQVThdPhTxwDgEmPLXn7XZgIBvrfcYAsPEWNZNETf/X6e7IqSbYv6",
+-    "js/ui/navigation.js": "sha384-1UHFKKbwvjJ/SppoDrSz1ZSqtVvgWmvkup7km8MJMcTs7IcJ+ozEf/Y/dMT0hQSh",
+-    "js/ui/pwa.js": "sha384-OmNLfzHXYuETxV+3nWRHSmSJuWaYHDMIvehGJqh1ceyEqXSTFxmteVJf7jDi6dOh",
+-    "js/ui/pwned-passwords.js": "sha384-MWxxcmuyK0DbKTV5uCLf1q4z/pxsRKWX7Id/crERGumSG8PE+/Q8LiHVNoMrryk2",
++    "js/analyzers/app.js": "sha384-jBjRCTHI00FHpAsTXd0339VWC/TmEOuTYvqQkIxUu4Rl8jnjmpIu/cpo0bzNC0mB",
++    "js/analyzers/email.js": "sha384-c85PmnPJIn/H9YO6YBFnk3CNnO5nMh4LRYApF2Djs1OBRnHHk+Pkis//g06tIT4m",
++    "js/analyzers/files.js": "sha384-jTa3x3WB0Pwkos3GbMqgQTEli5vNpsl05xUs0M2R5DJoaWdBGo/HDmOXhJfs3dRV",
++    "js/analyzers/sms.js": "sha384-nmzgpEzxwTtz2oo9mOmKfIkq4Aeer2Db86c2tbZQihM5SKKntvB7tx0Gb209knHG",
++    "js/analyzers/url.js": "sha384-z45gr2XO9snpyNAyuCkkZwoFDh1HJJyD31q8A9/Rzl62iSiCPZnugOHjTUb9KMGJ",
++    "js/boot/antiframe.js": "sha384-wc5xS5AnyVCetYN/B/blB8yob0VBIfmzM7YeHt/wHbTuaTQwNJoEzo8k7LWVcUA9",
++    "js/core/platform.js": "sha384-1WuyOVOZVph6GmXsvIdoAMuAUEGFDgh8DjnS4j36X7UpZzreqQjGkF3k2gij3tnC",
++    "js/core/utils-scoring.js": "sha384-ohXCnSyxyLO2c18UtvdLPgUp+D+VwrVoWhbFTj+Z6v5g6GpoWtL+TH9tXfT7OYXM",
++    "js/modules/export.js": "sha384-jV8Dw8hamxhkgk9Uhct1BE29AaWUV3AynXpx60GD1sYUlwMJyi0inDL6fECxiPkQ",
++    "js/privacy/privacy-center.js": "sha384-WG8MMxsKVhgJtSxL66gM6PD47mZqSZSR7Ynf/r/JUq+rJCFubvOyfTK2nuk0enmb",
++    "js/ui/contact.js": "sha384-VwtIM6veoDhO81rnN3DCmtNqD2INjfTusXGwpMVIzPl5XdDVfMvOlQf526p4yL0b",
++    "js/ui/guide.js": "sha384-TZbzuhonn1hmixaPwm4IGF0PtaRHnwVIVBmwQpXbRLrNT/WMWCgUZV4GbWkvbjaU",
++    "js/ui/incident-response.js": "sha384-przmRZnoWy4r7FZdJOMYRXnxxjAWLcXz+gWk6TMCwiMs7ZCiucrBbmFk335464oj",
++    "js/ui/install-guide.js": "sha384-nqAPtk6+8bh0wWwoa9grg7qx6kw/uYUgr/tix7R/ED96MKQlf7g+Y+TJwh/pGNQD",
++    "js/ui/keyboard.js": "sha384-dL8Kg7fV5gTl8Wr4NalyfI/bZ/b19vkOW9ltKKVUWgd4duPb14mo+f0KQ98r7sbh",
++    "js/ui/navigation.js": "sha384-qoszeIJiAKDixSvKb0mudx/clmAYFEFEYv0x6B7Ty2HyYWHVBdXzHz/2ITLG5eGF",
++    "js/ui/pwa.js": "sha384-d8wkr0YUJs2yWbhuUj1HRHDK36I0v+3KsVEs3GAIPOgdgIDlzyJ6D0i2DF8IRMdK",
++    "js/ui/pwned-passwords.js": "sha384-AsKPEk0kvNiwxM7d+HyGFegqnk4APjpmQhM2kWkppvpy0tcEZAYfWyfUwxuXm4V8",
+     "manifest.json": "sha384-lSD8eVXrEyfNgXJ50/5wkGGOllHBX0SYbgyHm38oYfvMdTUattG6KdOhAvnLlkT/",
+     "vendor/jsQR.js": "sha384-b5Ya4Bq3qCyz39m2ISh+4DxjAIljdeFwK/BsXLuj9gugaNwAcj/ia15fxNZL9Nlx",
+     "vendor/jspdf-4.2.1.umd.min.js": "sha384-qovJwSBbRDPP5cEjCp8S0UP66wrvnjaa60XMOGzTNanrThcrGfXfnZkvgY8N1KT3",
+diff --git a/docs/V231_REVISION_MOTOR_Y_PAQUETE.md b/docs/V231_REVISION_MOTOR_Y_PAQUETE.md
+new file mode 100644
+index 0000000..afcb80f
+--- /dev/null
++++ b/docs/V231_REVISION_MOTOR_Y_PAQUETE.md
+@@ -0,0 +1,46 @@
++# v231 — Correcciones del motor URL, descompresión por operación, pruebas y paquete publicable
++
++Base: v230 (commit `50e542c`). Solo correcciones B01–B04 y B09 + actualización de GitHub Actions. Sin proveedores nuevos ni cambios de interfaz.
++
++## B01 · Motor URL
++Las palabras bancarias («banca», «cuenta», «tarjeta»…) ya no puntúan en un dominio **oficial verificado** (lista documentada/curada;
++sin infraestructura compartida ni punycode) **cuando no hay ninguna otra señal** (ningún otro hallazgo no «ok» ni de limitación).
++Se conservan en dominios ajenos (incluidos `*.s3.amazonaws.com`) y en dominios oficiales con otra señal (http, muchos parámetros…).
++Medido en v230: `https://www.bbva.es/personas/login/verificar-cuenta` → `low:url.banking_keywords`; en v231 → sin hallazgos.
++
++## B02 · Puntuaciones
++`url.excessive_length` se emitía dos veces para una URL de más de 8.192 caracteres (una al truncar y otra sobre la URL ya truncada):
++10 puntos frente a 6 para el mismo hecho. Ahora se emite una vez, con `evidenceGroup: 'url.length'` en ambos puntos de emisión,
++y se conserva la limitación `url.too_long_truncated` (cobertura). Barrido de redundancias en el motor URL con casos de muestra: no hay
++más duplicados reales. **Decisión explícita:** `url.brand_in_foreign_domain`, `url.fake_tld_embedded`, `url.risky_tld` y
++`url.credential_keywords_with_brand` NO se agrupan: son técnicas distintas que un atacante puede usar por separado (el TLD falso aparece
++también sin marca), es decir, evidencia independiente. `RISK_RULES_VERSION` = `2026.12.19-v231`.
++
++## B03 · Descompresión por operación
++Se elimina el estado global `vigiaZipLimits` y `vigiaWithZipLimits`. Cada operación (APK, IPA, documento OOXML) crea su contexto
++(`vigiaZipContext`) y lo pasa de forma explícita a `vigiaBoundZip(zip, ctx, depth)`. Acumulado **por operación y entre todos sus ZIP**:
++bytes reales descomprimidos (no el tamaño declarado), tiempo de descompresión, nº de entradas y profundidad; además tope por entrada,
++ruta con más de 64 niveles y cancelación (`AbortSignal` en `opts.signal`). Los motivos se recogen en el propio contexto y, si los hay,
++`vigiaRunZipOperation` añade `file.zip_budget_exceeded` (limitación, `evidence.reasons`) sin descartar el resto del resultado.
++`opts.zipLimits` (uso interno/pruebas) cambia los topes solo de esa operación.
++
++## B04 · Pruebas
++`tests/e2e_v231.mjs` (57 casos, archivos sintéticos inocuos: APK, IPA, PDF, Office, ZIP, PNG, QR, formatos dañados, cancelación,
++concurrencia, límites) y `tests/unit_v231.mjs` (B03/B09/CI). `tests/run-all.mjs` los incluye y repite `e2e_update.mjs` con
++`PREV_COMMIT` = v230. `e2e_update.mjs` calcula ahora el nº de partes de cada compilación en lugar de fijar 17. No se elimina ninguna prueba.
++`npm run check` incluye `unit_v231.mjs`.
++
++## B09 · Repositorio y paquete
++`node_modules/` deja de versionarse (`.gitignore`; `package-lock.json` y pruebas se conservan). `*.patch` ignorado. Scripts de desarrollo
++que estaban en `vendor/` movidos a `tests/legacy/` y `tools/legacy/`. `tools/package-release.mjs`: lista cerrada de la aplicación +
++recursos de `vendor/` enumerados desde `tools/vendor-inventory.json`, con comprobación final (nada prohibido, nada de vendor fuera de
++lista, hashes de `dist/` = `build-manifest.json`).
++
++## CI
++`actions/checkout@v7`, `actions/setup-node@v7`, `actions/upload-artifact@v7` (todas `runs.using: node24`) y `node-version: 24`.
++
++## Limitaciones
++- Si el límite se alcanza en una lectura **imprescindible** (el manifiesto de un APK, `[Content_Types].xml` de un Office), el análisis
++  termina con un error controlado «Límite de descompresión: …» en lugar de un informe parcial (comportamiento heredado de v228). La
++  cobertura parcial con limitación se produce cuando el límite afecta a lecturas posteriores.
++- Las pruebas de PDF/imagen/QR usan archivos mínimos sintéticos; no sustituyen un corpus real.
+diff --git a/js/analyzers/app.js b/js/analyzers/app.js
+index 9013c06..c8a8dbb 100644
+--- a/js/analyzers/app.js
++++ b/js/analyzers/app.js
+@@ -1,4 +1,4 @@
+-(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/app@v230');
++(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/app@v231');
+ /* =========================================================================
+    MÓDULO 3 — Análisis de apps móviles (complemento a MTD)
+    ========================================================================= */
+@@ -879,25 +879,42 @@ function zipEntryTooLarge(entry){
+   return !!(entry && entry._data && typeof entry._data.uncompressedSize === 'number' && entry._data.uncompressedSize > MAX_SINGLE_ZIP_ENTRY_BYTES);
+ }
+ 
+-/* v228 (A11): tope por bytes REALES y tiempo al leer entradas; no se confía en el tamaño declarado. */
+-let vigiaZipLimits = [];
+-function vigiaBoundZip(zip, lim){
+-  lim = Object.assign({ entry: MAX_SINGLE_ZIP_ENTRY_BYTES, total: 400*1024*1024, ms: 60000 }, lim);
+-  if(Object.keys(zip.files).length > 20000) throw new Error('Paquete con demasiadas entradas: no se analiza');
+-  let total = 0, spent = 0;
+-  Object.values(zip.files).forEach(e => {
++/* v228 (A11) / v231 (B03): topes por bytes REALES, tiempo, profundidad y cancelación al leer entradas de un ZIP; no se confía en el
++   tamaño declarado. Hasta v230 los motivos de límite vivían en una variable GLOBAL (vigiaZipLimits) que cada análisis ponía a cero, así
++   que dos análisis simultáneos se pisaban (uno borraba o heredaba los avisos del otro). Ahora cada OPERACIÓN (un APK, un IPA, un
++   documento Office) crea su propio contexto y lo pasa de forma explícita: los contadores acumulan sobre TODOS los ZIP de esa operación y
++   ninguno se comparte con otra. */
++const VIGIA_ZIP_DEFAULTS = Object.freeze({ entry: MAX_SINGLE_ZIP_ENTRY_BYTES, total: 400*1024*1024, ms: 60000, depth: 3, entries: 20000, pathDepth: 64 });
++function vigiaZipContext(lim){
++  const L = Object.assign({}, VIGIA_ZIP_DEFAULTS, lim);
++  const ctx = { lim: L, total: 0, spent: 0, entries: 0, limits: [], cancelled: false, zips: 0,
++    cancel(){ ctx.cancelled = true; } };
++  if(L.signal){ if(L.signal.aborted) ctx.cancelled = true; else if(typeof L.signal.addEventListener === 'function') L.signal.addEventListener('abort', () => ctx.cancel(), { once:true }); }
++  return ctx;
++}
++function vigiaBoundZip(zip, ctx, depth){
++  ctx = ctx || vigiaZipContext(); depth = depth || 0; const lim = ctx.lim;
++  if(depth > lim.depth) throw new Error('Archivos anidados a demasiada profundidad: no se analiza');
++  const entries = Object.values(zip.files);
++  ctx.entries += entries.length; ctx.zips++;
++  if(entries.length > lim.entries || ctx.entries > lim.entries) throw new Error('Paquete con demasiadas entradas: no se analiza');
++  entries.forEach(e => {
+     e.async = type => new Promise((resolve, reject) => {
+-      const parts = []; let n = 0, done = false; const t0 = Date.now(); const h = e.internalStream('uint8array');
+-      const end = () => { done = true; spent += Date.now() - t0; };
+-      const stop = why => { h.pause(); end(); parts.length = 0; vigiaZipLimits.push(e.name + ': ' + why); reject(new Error('Límite de descompresión: ' + why)); };
++      const parts = []; let n = 0, done = false; const t0 = Date.now();
++      const end = () => { done = true; ctx.spent += Date.now() - t0; };
++      const stop = (why, h) => { if(h) h.pause(); end(); parts.length = 0; ctx.limits.push(e.name + ': ' + why); reject(new Error('Límite de descompresión: ' + why)); };
++      if(ctx.cancelled){ done = true; ctx.limits.push(e.name + ': cancelado'); return reject(new Error('Límite de descompresión: cancelado')); }
++      if(String(e.name).split('/').length > lim.pathDepth){ done = true; ctx.limits.push(e.name.slice(0, 80) + ': ruta demasiado profunda'); return reject(new Error('Límite de descompresión: ruta demasiado profunda')); }
++      const h = e.internalStream('uint8array');
+       h.on('data', c => {
+         if(done) return;
+-        n += c.length; total += c.length;
+-        if(n > lim.entry) return stop('entrada demasiado grande');
+-        if(total > lim.total) return stop('total acumulado superado');
+-        if(spent + Date.now() - t0 > lim.ms) return stop('tiempo superado');
++        n += c.length; ctx.total += c.length;
++        if(ctx.cancelled) return stop('cancelado', h);
++        if(n > lim.entry) return stop('entrada demasiado grande', h);
++        if(ctx.total > lim.total) return stop('total acumulado superado', h);
++        if(ctx.spent + Date.now() - t0 > lim.ms) return stop('tiempo superado', h);
+         parts.push(c);
+-      }).on('error', err => { end(); reject(err); }).on('end', () => {
++      }).on('error', err => { if(done) return; end(); reject(err); }).on('end', () => {
+         if(done) return; end();
+         const out = new Uint8Array(n); let o = 0; parts.forEach(p => { out.set(p, o); o += p.length; });
+         resolve(type === 'string' ? new TextDecoder().decode(out) : type === 'arraybuffer' ? out.buffer : out);
+@@ -906,14 +923,18 @@ function vigiaBoundZip(zip, lim){
+   });
+   return zip;
+ }
+-function vigiaWithZipLimits(fn){
+-  return async function(){
+-    vigiaZipLimits = [];
+-    const limitation = () => ({ id:'file.zip_budget_exceeded', role:'limitation', sev:'low', title:'Contenido no examinado por completo', desc:'Se superó un límite de memoria o tiempo al descomprimir (' + vigiaZipLimits.length + ' lecturas). El resultado es parcial.', evidence:{ state:'partial' } });
+-    const res = await fn.apply(this, arguments);
+-    if(vigiaZipLimits.length) res.findings.push(limitation());
+-    return res;
+-  };
++/* Ejecuta UNA operación con su propio contexto y, si hubo límites o cancelación, añade la limitación de cobertura parcial (el resto del
++   resultado se conserva). fn recibe el contexto como primer argumento. */
++async function vigiaRunZipOperation(fn, lim){
++  const ctx = vigiaZipContext(lim);
++  const res = await fn(ctx);
++  if(ctx.limits.length && res && Array.isArray(res.findings)){
++    const kinds = [...new Set(ctx.limits.map(x => x.split(': ').pop()))];
++    res.findings.push({ id:'file.zip_budget_exceeded', role:'limitation', sev:'low', title:'Contenido no examinado por completo',
++      desc:'Se superó un límite de memoria, tiempo o profundidad (o se canceló) al descomprimir (' + ctx.limits.length + ' lecturas: ' + kinds.join(', ') + '). El resultado es parcial.',
++      evidence:{ state:'partial', reads: ctx.limits.length, reasons: kinds } });
++  }
++  return res;
+ }
+ 
+ // Extrae subcadenas legibles (ASCII y UTF-16LE) de un buffer binario, útil para AndroidManifest.xml compilado
+@@ -1861,11 +1882,11 @@ function buildSplitApkSection(info){
+   return { finding, html };
+ }
+ 
+-async function analyzeApkFile(file, opts){
++async function analyzeApkFileCore(zipCtx, file, opts){
+   opts = opts || {};   // v221: { skipExternal } (comparación local: nada sale del dispositivo) · { checkAppLinks } (opt-in: assetlinks.json)
+   await ensureJSZip();
+   const fileBytes = new Uint8Array(await file.arrayBuffer());
+-  const zip = vigiaBoundZip(await JSZip.loadAsync(fileBytes));
++  const zip = vigiaBoundZip(await JSZip.loadAsync(fileBytes), zipCtx);
+   const findings = [];
+   const names = Object.keys(zip.files);
+   let packageName = '', permissions = new Set(), manifestStrings = [], manifestInfo = null;
+@@ -3072,10 +3093,10 @@ function buildPlistCoverageInfo(parsed, plistPresent, tooLarge){
+   return { state, html };
+ }
+ 
+-async function analyzeIpaFile(file){
++async function analyzeIpaFileCore(zipCtx, file){
+   await ensureJSZip();
+   const fileBytes = new Uint8Array(await file.arrayBuffer());
+-  const zip = vigiaBoundZip(await JSZip.loadAsync(fileBytes));
++  const zip = vigiaBoundZip(await JSZip.loadAsync(fileBytes), zipCtx);
+   const findings = [];
+   const names = Object.keys(zip.files);
+   const plistEntry = names.find(n=>/^Payload\/[^\/]+\.app\/Info\.plist$/.test(n));
+@@ -4190,5 +4211,7 @@ document.getElementById('netlog-clear-btn').addEventListener('click', ()=>{
+   document.getElementById('apps-results').innerHTML='';
+ });
+ 
+-analyzeApkFile = vigiaWithZipLimits(analyzeApkFile);
+-analyzeIpaFile = vigiaWithZipLimits(analyzeIpaFile);
++// v231 (B03): API pública estable; cada llamada crea su propio contexto de descompresión (opts.signal permite cancelar un APK).
++// opts.zipLimits (uso interno/pruebas): sustituye los topes por defecto SOLO para esa operación.
++async function analyzeApkFile(file, opts){ return vigiaRunZipOperation(ctx => analyzeApkFileCore(ctx, file, opts), Object.assign({}, opts && opts.zipLimits, { signal: opts && opts.signal })); }
++async function analyzeIpaFile(file, opts){ return vigiaRunZipOperation(ctx => analyzeIpaFileCore(ctx, file), Object.assign({}, opts && opts.zipLimits, { signal: opts && opts.signal })); }
+diff --git a/js/analyzers/email.js b/js/analyzers/email.js
+index 643d6d4..f2839a1 100644
+--- a/js/analyzers/email.js
++++ b/js/analyzers/email.js
+@@ -1,4 +1,4 @@
+-(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/email@v230');
++(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/email@v231');
+ /* =========================================================================
+    MÓDULO 2 — Análisis de correo electrónico
+    ========================================================================= */
+diff --git a/js/analyzers/files.js b/js/analyzers/files.js
+index c357dd1..501f045 100644
+--- a/js/analyzers/files.js
++++ b/js/analyzers/files.js
+@@ -1,4 +1,4 @@
+-(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/files@v230');
++(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/files@v231');
+ /* =========================================================================
+    MÓDULO 5 — Análisis de archivos: imágenes y documentos ofimáticos/PDF
+    ========================================================================= */
+@@ -1969,10 +1969,10 @@ async function analyzeOoxmlDeep(zip, names, ctx){
+   return out;
+ }
+ 
+-async function analyzeOoxmlZip(file, bytes){
++async function analyzeOoxmlZipCore(zipCtx, file, bytes){
+   const findings = [];
+   await ensureJSZip();
+-  const zip = vigiaBoundZip(await JSZip.loadAsync(bytes));
++  const zip = vigiaBoundZip(await JSZip.loadAsync(bytes), zipCtx);
+   const names = Object.keys(zip.files);
+   const ext = getExt(file.name);
+   let hyperlinks = new Set();
+@@ -5078,7 +5078,7 @@ async function analyzeArchiveFile(file){
+    liberación de datos temporales (URLs blob:, informes, cachés de correo) y PDF con datos enmascarados. Ver el bloque «v209» al inicio de los scripts. */
+ /* v213 — Technical Consolidation: componentes de terceros autohospedados (vendor/) con respaldo a CDN bajo consentimiento, extracción de cadenas
+    en Web Worker para binarios grandes, exportación JSON + indicadores observados (IOC) y pruebas/documentación en tests/ y docs/. Ver el bloque «v213». */
+-const VIGIA_BUILD = 'v230'; // versión de esta compilación; el nombre de caché del Service Worker (vigia-shell-v229) debe coincidir
++const VIGIA_BUILD = 'v231'; // versión de esta compilación; el nombre de caché del Service Worker (vigia-shell-v231) debe coincidir
+ try{ const vEl = document.getElementById('vigia-version'); if(vEl) vEl.textContent = 'Vigía ' + VIGIA_BUILD; }catch(_){ /* sin pie */ }
+ const ARTIFACT_EXT_KINDS = Object.freeze({
+   png:'image', jpg:'image', jpeg:'image', gif:'image', bmp:'image', webp:'image', svg:'image',
+@@ -5369,4 +5369,5 @@ document.getElementById('archive-clear-btn').addEventListener('click', ()=>{
+   document.getElementById('archivos-results').innerHTML='';
+ });
+ 
+-analyzeOoxmlZip = vigiaWithZipLimits(analyzeOoxmlZip);
++// v231 (B03): contexto de descompresión propio por operación (sin estado global compartido).
++async function analyzeOoxmlZip(file, bytes, opts){ return vigiaRunZipOperation(ctx => analyzeOoxmlZipCore(ctx, file, bytes), Object.assign({}, opts && opts.zipLimits, { signal: opts && opts.signal })); }
+diff --git a/js/analyzers/sms.js b/js/analyzers/sms.js
+index e3da314..38dcc88 100644
+--- a/js/analyzers/sms.js
++++ b/js/analyzers/sms.js
+@@ -1,4 +1,4 @@
+-(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/sms@v230');
++(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/sms@v231');
+ /* =========================================================================
+    MÓDULO 4 — Análisis de SMS (smishing) y números de teléfono
+    ========================================================================= */
+diff --git a/js/analyzers/url.js b/js/analyzers/url.js
+index ae5c32c..d1b7db9 100644
+--- a/js/analyzers/url.js
++++ b/js/analyzers/url.js
+@@ -1,4 +1,4 @@
+-(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/url@v230');
++(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/url@v231');
+ /* =========================================================================
+    MÓDULO 1 — Análisis de URLs, dominios e IPs
+    ========================================================================= */
+@@ -2953,7 +2953,7 @@ function analyzeSingleUrl(raw, depth=0){
+   const findings = [];
+   if(typeof raw === 'string' && raw.length > INPUT_LIMITS.urlLineChars){
+     findings.push({ sev:'low', role:'limitation', dim:'threat', id:'url.too_long_truncated', confidence:1, evidence:{ state:'partial', original_chars:raw.length, analyzed_chars:INPUT_LIMITS.urlLineChars }, title:'URL extraordinariamente larga: solo se ha analizado el principio', desc:`Esta URL tiene ${raw.length} caracteres (lo normal son menos de 2.000). Vigía analiza solo los primeros ${INPUT_LIMITS.urlLineChars}; el resto NO se ha examinado. Una URL así de larga es poco habitual y puede servir para ocultar el destino real o para colapsar herramientas de análisis.` });
+-    findings.push({ sev:'low', dim:'threat', id:'url.excessive_length', confidence:1, evidence:{ original_chars:raw.length }, title:'URL extraordinariamente larga', desc:'Lo normal son menos de 2.000 caracteres. Puede servir para ocultar el destino real.' });
++    findings.push({ sev:'low', dim:'threat', id:'url.excessive_length', confidence:1, evidenceGroup:'url.length', evidence:{ original_chars:raw.length }, title:'URL extraordinariamente larga', desc:'Lo normal son menos de 2.000 caracteres. Puede servir para ocultar el destino real.' });
+     raw = raw.slice(0, INPUT_LIMITS.urlLineChars);
+   }
+   const schemeHit = detectNonWebScheme(raw);
+@@ -3182,8 +3182,9 @@ function analyzeSingleUrl(raw, depth=0){
+   }
+ 
+   // 12. Longitud y parámetros excesivos
+-  if(fullUrl.length > 120){
+-    findings.push({sev:'low', id:'url.excessive_length', confidence:0.6, evidence:{length:fullUrl.length}, title:'URL inusualmente larga', basic:'Es una dirección inusualmente larga, a veces usada para ocultar la dirección real.', eli5:'Una dirección tan larga es difícil de leer entera, sobre todo en el móvil — y eso es precisamente lo que se busca: que no llegues a ver la parte que delataría el engaño.', desc:'Las URLs muy largas a veces se usan para ocultar el dominio real al principio de una barra de direcciones truncada en móvil.'});
++  // v231 (B02): si la URL ya se marcó como larga antes de truncarla, el mismo hecho no se cuenta dos veces (evidenceGroup común).
++  if(fullUrl.length > 120 && !findings.some(f => f.id === 'url.excessive_length')){
++    findings.push({sev:'low', id:'url.excessive_length', confidence:0.6, evidenceGroup:'url.length', evidence:{length:fullUrl.length}, title:'URL inusualmente larga', basic:'Es una dirección inusualmente larga, a veces usada para ocultar la dirección real.', eli5:'Una dirección tan larga es difícil de leer entera, sobre todo en el móvil — y eso es precisamente lo que se busca: que no llegues a ver la parte que delataría el engaño.', desc:'Las URLs muy largas a veces se usan para ocultar el dominio real al principio de una barra de direcciones truncada en móvil.'});
+   }
+   const paramCount = [...u.searchParams].length;
+   if(paramCount >= 7){
+@@ -3262,6 +3263,14 @@ function analyzeSingleUrl(raw, depth=0){
+   const structuralFingerprint = fnv1aHash(fingerprintInput);
+   findings.push({sev:'ok', id:'url.structural_fingerprint', confidence:1, evidence:{fingerprint:structuralFingerprint}, title:`Huella estructural: ${structuralFingerprint} · dato informativo, no acredita seguridad`, desc:'Combina TLD, nº de subdominios, guiones, entropía, coincidencia de marca y longitud en un identificador compacto. No es un hash de seguridad, sino una forma de detectar si el mismo patrón de dominio sospechoso reaparece en distintos análisis de tu Historial, típico de kits de phishing reutilizados en muchos dominios distintos.'});
+ 
++  // v231 (B01): las palabras bancarias («banca», «cuenta», «tarjeta»…) son vocabulario normal en la web de un banco. En un dominio
++  // OFICIAL verificado (lista documentada/curada, sin infraestructura compartida ni punycode) y cuando NO hay ninguna otra señal
++  // (ningún otro hallazgo no «ok» ni de limitación) no se penalizan. En dominios ajenos, o si hay cualquier otra señal, se conserva.
++  if(brandRel && (brandRel.state === 'OFFICIAL_DOMAIN' || brandRel.state === 'OFFICIAL_SUBDOMAIN') && !hasPunycode){
++    const iBk = findings.findIndex(f => f.id === 'url.banking_keywords');
++    if(iBk >= 0 && !findings.some((f, i) => i !== iBk && f.sev !== 'ok' && f.role !== 'limitation')) findings.splice(iBk, 1);
++  }
++
+   noteCheck(findings, 'url.local', 'motor local de Vigía');
+   return { raw, url:u, host, findings, nested, sensitiveCount:sens.items.length, error:false };
+ }
+diff --git a/js/boot/antiframe.js b/js/boot/antiframe.js
+index b2ceae5..26589e5 100644
+--- a/js/boot/antiframe.js
++++ b/js/boot/antiframe.js
+@@ -1,4 +1,4 @@
+-(self.__vigiaParts = self.__vigiaParts || []).push('boot/antiframe@v230');
++(self.__vigiaParts = self.__vigiaParts || []).push('boot/antiframe@v231');
+ /* v208 — anti-incrustación (clickjacking). frame-ancestors no funciona desde <meta>; si otra página origen distinto
+    incrusta Vigía en un marco, se oculta el documento. Una incrustación del mismo origen sigue permitida. */
+ (function(){ try{ if(window.top === window.self) return; var same = false; try{ same = window.top.location.origin === window.location.origin; }catch(e){ same = false; } if(!same){ document.documentElement.style.display = 'none'; } }catch(e){ document.documentElement.style.display = 'none'; } })();
+diff --git a/js/core/platform.js b/js/core/platform.js
+index 8b0a5fd..c3b8aab 100644
+--- a/js/core/platform.js
++++ b/js/core/platform.js
+@@ -1,4 +1,4 @@
+-(self.__vigiaParts = self.__vigiaParts || []).push('core/platform@v230');
++(self.__vigiaParts = self.__vigiaParts || []).push('core/platform@v231');
+ /* =========================================================================
+    v213 — Technical Consolidation (VIGIA_ROADMAP.md). Bloque aislado: si algo aquí fallara, el resto de la app sigue
+    funcionando (cada <script> es independiente). Contiene, en un único sitio y con una API pequeña y congelada:
+diff --git a/js/core/utils-scoring.js b/js/core/utils-scoring.js
+index 02fea71..d7c3e93 100644
+--- a/js/core/utils-scoring.js
++++ b/js/core/utils-scoring.js
+@@ -1,4 +1,4 @@
+-(self.__vigiaParts = self.__vigiaParts || []).push('core/utils-scoring@v230');
++(self.__vigiaParts = self.__vigiaParts || []).push('core/utils-scoring@v231');
+ /* =========================================================================
+    VIGÍA — utilidades compartidas
+    ========================================================================= */
+@@ -264,7 +264,7 @@ function computePrivacyScore(findings){
+    3) Registro de comprobaciones por módulo con seis estados y cobertura local separada de la externa.
+    Las puntuaciones ordenan señales; no son probabilidades.
+    ====================================================================================== */
+-const RISK_RULES_VERSION = '2026.12.18-v228';
++const RISK_RULES_VERSION = '2026.12.19-v231';
+ // Dimensión por defecto de cada espacio de nombres de ID (prefijo antes del primer punto). Es la dimensión que ya tenían estos
+ // hallazgos por el valor por defecto de su módulo; ahora depende del ID y no del módulo ni del texto.
+ const RULE_DIM_BY_NAMESPACE = Object.freeze({
+diff --git a/js/modules/export.js b/js/modules/export.js
+index 9d8d93c..beaff80 100644
+--- a/js/modules/export.js
++++ b/js/modules/export.js
+@@ -2,7 +2,7 @@
+    Primer paso de la modularización progresiva: antes vivía como sección 3 del bloque v213 (sin cambios de lógica). Es modo estricto y
+    ámbito propio; lo que necesita de la aplicación (reportStore, assessFindings, privAnonymizeReport…) lo lee de forma DIFERIDA como
+    enlaces globales y siempre con comprobación typeof, igual que antes. Publica globalThis.VigiaExport y exporta los nombres para pruebas. */
+-(globalThis.__vigiaParts = globalThis.__vigiaParts || []).push('modules/export@v230');
++(globalThis.__vigiaParts = globalThis.__vigiaParts || []).push('modules/export@v231');
+ 
+ /* ---------- 3) Exportación JSON e indicadores observados (IOC) ---------- */
+ const VIGIA_JSON_SCHEMA = 'vigia.report/2';
+diff --git a/js/privacy/privacy-center.js b/js/privacy/privacy-center.js
+index 4564bae..9867f88 100644
+--- a/js/privacy/privacy-center.js
++++ b/js/privacy/privacy-center.js
+@@ -1,4 +1,4 @@
+-(self.__vigiaParts = self.__vigiaParts || []).push('privacy/privacy-center@v230');
++(self.__vigiaParts = self.__vigiaParts || []).push('privacy/privacy-center@v231');
+ /* =========================================================================
+    v209 — CENTRO DE PRIVACIDAD (núcleo)
+    Un único punto de decisión para todo lo que puede salir del dispositivo y para lo que se guarda en él.
+diff --git a/js/ui/contact.js b/js/ui/contact.js
+index f420646..6867a82 100644
+--- a/js/ui/contact.js
++++ b/js/ui/contact.js
+@@ -1,4 +1,4 @@
+-(self.__vigiaParts = self.__vigiaParts || []).push('ui/contact@v230');
++(self.__vigiaParts = self.__vigiaParts || []).push('ui/contact@v231');
+ /* =========================================================================
+    CONTACTO — formulario opt-in vía Formspree (sin backend propio, mismo
+    patrón que el resto de la app: nada sale del navegador salvo que el
+diff --git a/js/ui/guide.js b/js/ui/guide.js
+index ee267b3..7f8ff50 100644
+--- a/js/ui/guide.js
++++ b/js/ui/guide.js
+@@ -1,4 +1,4 @@
+-(self.__vigiaParts = self.__vigiaParts || []).push('ui/guide@v230');
++(self.__vigiaParts = self.__vigiaParts || []).push('ui/guide@v231');
+ /* =========================================================================
+    GUÍA — Glosario, preguntas frecuentes y explicación de niveles de riesgo.
+    Contenido de referencia estático (no depende del historial de análisis),
+diff --git a/js/ui/incident-response.js b/js/ui/incident-response.js
+index b77c46e..e5af5ed 100644
+--- a/js/ui/incident-response.js
++++ b/js/ui/incident-response.js
+@@ -1,4 +1,4 @@
+-(self.__vigiaParts = self.__vigiaParts || []).push('ui/incident-response@v230');
++(self.__vigiaParts = self.__vigiaParts || []).push('ui/incident-response@v231');
+ /* =========================================================================
+    v213 — Technical Consolidation: ver el bloque «v213» (VIGIA_VENDOR, VigiaWorkers, exportación JSON/IOC) y docs/.
+    v212 — Incident Response (VIGIA_ROADMAP.md): asistente para quien YA ha hecho clic, dado datos,
+diff --git a/js/ui/install-guide.js b/js/ui/install-guide.js
+index b1580d7..78faa76 100644
+--- a/js/ui/install-guide.js
++++ b/js/ui/install-guide.js
+@@ -1,4 +1,4 @@
+-(self.__vigiaParts = self.__vigiaParts || []).push('ui/install-guide@v230');
++(self.__vigiaParts = self.__vigiaParts || []).push('ui/install-guide@v231');
+ /* =========================================================================
+    INSTALACIÓN GUIADA — ayuda al usuario a instalar la PWA desde dentro de la
+    propia app, en cualquier dispositivo. Filosofía igual que el resto de Vigía:
+diff --git a/js/ui/keyboard.js b/js/ui/keyboard.js
+index 9ded938..169646b 100644
+--- a/js/ui/keyboard.js
++++ b/js/ui/keyboard.js
+@@ -1,4 +1,4 @@
+-(self.__vigiaParts = self.__vigiaParts || []).push('ui/keyboard@v230');
++(self.__vigiaParts = self.__vigiaParts || []).push('ui/keyboard@v231');
+ /* Enviar con Enter en modo escritorio (petición del usuario): fuera de los inputs de
+    texto sencillos (número de teléfono, remitente, nombre de la app...), pulsar Enter no
+    hacía nada — solo el clic en "Analizar X" funcionaba. En los campos de varias líneas
+diff --git a/js/ui/navigation.js b/js/ui/navigation.js
+index 83e64e7..fff6926 100644
+--- a/js/ui/navigation.js
++++ b/js/ui/navigation.js
+@@ -1,4 +1,4 @@
+-(self.__vigiaParts = self.__vigiaParts || []).push('ui/navigation@v230');
++(self.__vigiaParts = self.__vigiaParts || []).push('ui/navigation@v231');
+ /* ============ Navegación de pestañas ============ */
+ const tabButtons = document.querySelectorAll('nav.tabs button');
+ // Módulos que ya no tienen su propio botón en la barra principal (son "hijos" de Analizar o de
+diff --git a/js/ui/pwa.js b/js/ui/pwa.js
+index 34d9c6a..b33d291 100644
+--- a/js/ui/pwa.js
++++ b/js/ui/pwa.js
+@@ -1,4 +1,4 @@
+-(self.__vigiaParts = self.__vigiaParts || []).push('ui/pwa@v230');
++(self.__vigiaParts = self.__vigiaParts || []).push('ui/pwa@v231');
+ /* =========================================================================
+    PWA — manifest.json y sw.js son archivos reales (ver más abajo), no
+    generados por blob: en tiempo de ejecución. Un blob: no es un recurso
+diff --git a/js/ui/pwned-passwords.js b/js/ui/pwned-passwords.js
+index 54045be..b6f8e1c 100644
+--- a/js/ui/pwned-passwords.js
++++ b/js/ui/pwned-passwords.js
+@@ -1,4 +1,4 @@
+-(self.__vigiaParts = self.__vigiaParts || []).push('ui/pwned-passwords@v230');
++(self.__vigiaParts = self.__vigiaParts || []).push('ui/pwned-passwords@v231');
+ /* =========================================================================================================================
+    v230 — Pwned Passwords (Have I Been Pwned): comprobación OPCIONAL de una contraseña escrita por la persona.
+    Función separada del análisis de mensajes (vive junto a «Proteger mis propias cuentas») y con su propio registro en el
+diff --git a/package.json b/package.json
+index e2ba320..72d2e7f 100644
+--- a/package.json
++++ b/package.json
+@@ -5,7 +5,7 @@
+   "description": "Vigía — PWA estática de análisis de amenazas. Sin dependencias de ejecución; las de prueba (playwright) solo se usan en desarrollo/CI.",
+   "type": "module",
+   "scripts": {
+-    "check": "node tools/build.mjs --check . && node tools/gen-headers.mjs . --check && node tools/sbom.mjs . && node tests/unit_export.mjs . && node tests/unit_v229.mjs .",
++    "check": "node tools/build.mjs --check . && node tools/gen-headers.mjs . --check && node tools/sbom.mjs . && node tests/unit_export.mjs . && node tests/unit_v229.mjs . && node tests/unit_v231.mjs .",
+     "build": "node tools/build.mjs --write . && node tools/gen-headers.mjs . && node tools/sbom.mjs . --write",
+     "ocr:fetch": "node tools/fetch-ocr-assets.mjs .",
+     "test": "node tests/run-all.mjs .",
+diff --git a/sbom.cdx.json b/sbom.cdx.json
+index 3c9bd95..50b0c53 100644
+--- a/sbom.cdx.json
++++ b/sbom.cdx.json
+@@ -6,7 +6,7 @@
+     "component": {
+       "type": "application",
+       "name": "vigia",
+-      "version": "v230"
++      "version": "v231"
+     }
+   },
+   "components": [
+diff --git a/sw.js b/sw.js
+index 7cd589c..b4206d0 100644
+--- a/sw.js
++++ b/sw.js
+@@ -1,4 +1,7 @@
+-/* Service Worker de Vigía — v230 (herramientas externas: Pwned Passwords y accesos manuales).
++/* Service Worker de Vigía — v231 (robustez del motor local, descompresión por operación y paquete publicable más limpio).
++
++   Cambios de v231 respecto a v230: ninguno de comportamiento del Service Worker; solo sube CACHE_VERSION y los hashes del bloque INTEGRITY
++   (cambian url.js, app.js, files.js y utils-scoring.js). Las consultas externas siguen sin pasar por el Service Worker. manifest.json no cambia.
+ 
+    Cambios de v230 respecto a v229: ninguno de comportamiento. v230 añade en el .html la comprobación opcional de contraseñas (Pwned Passwords,
+    solo prefijo de 5 caracteres, permiso por consulta) y accesos manuales (MXToolbox, ViewDNS, CyberChef sin datos); este worker solo sube
+@@ -105,14 +108,14 @@
+      consulta, peticiones a otros orígenes, ni respuestas con Cache-Control: no-store.
+    - Cada ámbito (scope) usa su propia caché; limpiar una no toca las de otras apps del
+      mismo origen. */
+-const CACHE_VERSION = 'vigia-shell-v230';
++const CACHE_VERSION = 'vigia-shell-v231';
+ const CACHE_PREFIX  = 'vigia-shell-';
+ 
+ const SCOPE_URL  = new URL(self.registration.scope);      // p. ej. https://host/vigia-pwa/
+ const SCOPE_PATH = SCOPE_URL.pathname;                    // p. ej. /vigia-pwa/
+ 
+ /* BEGIN INTEGRITY (generado por tools/build.mjs --write; no editar a mano). '' es el documento (index.html). */
+-const BUILD_ID = 'ed696c47ce77';
++const BUILD_ID = '86028b581146';
+ const INTEGRITY = {
+   '': 'sha384-xIuFII8ob1EkVw8quvLBrQBUvzNTIwMX2UmghlhxvAgUC6SDj0WKdkiao9S10g1H',
+   'css/vigia.css': 'sha384-1Pvel6Vdt1dWgGgtIK6nBBATpQTsgjLPzWXYRR1pO56LgCuWX0v5eAIFxyiqtazR',
+@@ -126,24 +129,24 @@ const INTEGRITY = {
+   'icons/favicon.svg': 'sha384-18BTvXYCdVtkGXRpj0U0LysAguAs8sl7xKXeesk8g/lj9Lflq3BTVt5RN6QlrIZm',
+   'icons/icon-192.png': 'sha384-hvDTE+3MCMlNK7W5H7cQEMCKkrwoGCKzEg/2oiR5XfSRzLfVPHUWC4l6E2fiYlpk',
+   'icons/icon-512.png': 'sha384-5/Z8U95BSFH7AeZcxf5l6XSkq0DAIwnI9HFTdNDcrc1L+FeIMJ3vJ9nvvOdb9n8N',
+-  'js/analyzers/app.js': 'sha384-arqawFk8MdUDmJgu99BfPzj2AEtF3svHIp9sAz7sKMqpsrsvsBz91s/Jx0o55CKW',
+-  'js/analyzers/email.js': 'sha384-Y5y5sZypE4xILNCQ4sgvOst5t3J3RHOutIDTM8S/XQ1C12bvc8q9upUAPNIipr7k',
+-  'js/analyzers/files.js': 'sha384-ZD9gV4wMDBcvxGsNTykrddLF10xVEU2MMPdxCSjA2mtHSYDI0OeTssktSNJEuqVB',
+-  'js/analyzers/sms.js': 'sha384-wlHYPzQNOp49RtypgDu53357yOWKKS2PqA0FCY5jj1HhTP9y7XbNeA6+0VWSGk2F',
+-  'js/analyzers/url.js': 'sha384-rWCx9psxGO+rUNxd1jxeIo2RxIQIzkSxbUXH0Roef4YG6FCrqamNRMVCZzCx53aJ',
+-  'js/boot/antiframe.js': 'sha384-Dez4wb7iN6kupEUxqKq/bHHbvSH8wuSn96ixapF/QLgSxK/ShnKex/4ZzF5BbzrT',
+-  'js/core/platform.js': 'sha384-iPjy6PpslbVU9L+2syYNEyiefIbeqjfwjx5+DPjZ2BjCrcU9EM1vRMnxBclCmUB5',
+-  'js/core/utils-scoring.js': 'sha384-QRrmtp11t0bpxCh0pd0sxn6IpYziZI92Y8BTlzo9DFNLbYtVi9WqIP5oo7BdUf/R',
+-  'js/modules/export.js': 'sha384-OdLdLFGn21B1a/vrrQowreijwjvcshsZyiuzV5n+U3zgCdZMdigwc5HVl91DgRIv',
+-  'js/privacy/privacy-center.js': 'sha384-qNnCfzaAbsK8OSL7TowbWciWLp84KrVr9Ejqy3ymowMrJ8dt6cgMC2BNmSULDake',
+-  'js/ui/contact.js': 'sha384-LYjEDjj0e5z3rHvTrrTG2A9+kaB47tP/SQrf2P/zkSri9AH3qDHX5U9XzLPCocVQ',
+-  'js/ui/guide.js': 'sha384-AFkflXepr559SX1nXjbUf1yI8vjr3cuxQWpd+3edhz7Bm3QbG624njmagXS7IMTX',
+-  'js/ui/incident-response.js': 'sha384-H/PS08efCPPBew9Iv4MnupzLjszzDl0IWwf4PH24fpzbUJzcE45Ta1d33FukRGCO',
+-  'js/ui/install-guide.js': 'sha384-xKZB8JkmS/PxFdcUhVr0yqlXJrxTVPsrljJC/EIZueVy7OUMMc5cgwiUANx+HReb',
+-  'js/ui/keyboard.js': 'sha384-8MOujvapGQgsQVThdPhTxwDgEmPLXn7XZgIBvrfcYAsPEWNZNETf/X6e7IqSbYv6',
+-  'js/ui/navigation.js': 'sha384-1UHFKKbwvjJ/SppoDrSz1ZSqtVvgWmvkup7km8MJMcTs7IcJ+ozEf/Y/dMT0hQSh',
+-  'js/ui/pwa.js': 'sha384-OmNLfzHXYuETxV+3nWRHSmSJuWaYHDMIvehGJqh1ceyEqXSTFxmteVJf7jDi6dOh',
+-  'js/ui/pwned-passwords.js': 'sha384-MWxxcmuyK0DbKTV5uCLf1q4z/pxsRKWX7Id/crERGumSG8PE+/Q8LiHVNoMrryk2',
++  'js/analyzers/app.js': 'sha384-jBjRCTHI00FHpAsTXd0339VWC/TmEOuTYvqQkIxUu4Rl8jnjmpIu/cpo0bzNC0mB',
++  'js/analyzers/email.js': 'sha384-c85PmnPJIn/H9YO6YBFnk3CNnO5nMh4LRYApF2Djs1OBRnHHk+Pkis//g06tIT4m',
++  'js/analyzers/files.js': 'sha384-jTa3x3WB0Pwkos3GbMqgQTEli5vNpsl05xUs0M2R5DJoaWdBGo/HDmOXhJfs3dRV',
++  'js/analyzers/sms.js': 'sha384-nmzgpEzxwTtz2oo9mOmKfIkq4Aeer2Db86c2tbZQihM5SKKntvB7tx0Gb209knHG',
++  'js/analyzers/url.js': 'sha384-z45gr2XO9snpyNAyuCkkZwoFDh1HJJyD31q8A9/Rzl62iSiCPZnugOHjTUb9KMGJ',
++  'js/boot/antiframe.js': 'sha384-wc5xS5AnyVCetYN/B/blB8yob0VBIfmzM7YeHt/wHbTuaTQwNJoEzo8k7LWVcUA9',
++  'js/core/platform.js': 'sha384-1WuyOVOZVph6GmXsvIdoAMuAUEGFDgh8DjnS4j36X7UpZzreqQjGkF3k2gij3tnC',
++  'js/core/utils-scoring.js': 'sha384-ohXCnSyxyLO2c18UtvdLPgUp+D+VwrVoWhbFTj+Z6v5g6GpoWtL+TH9tXfT7OYXM',
++  'js/modules/export.js': 'sha384-jV8Dw8hamxhkgk9Uhct1BE29AaWUV3AynXpx60GD1sYUlwMJyi0inDL6fECxiPkQ',
++  'js/privacy/privacy-center.js': 'sha384-WG8MMxsKVhgJtSxL66gM6PD47mZqSZSR7Ynf/r/JUq+rJCFubvOyfTK2nuk0enmb',
++  'js/ui/contact.js': 'sha384-VwtIM6veoDhO81rnN3DCmtNqD2INjfTusXGwpMVIzPl5XdDVfMvOlQf526p4yL0b',
++  'js/ui/guide.js': 'sha384-TZbzuhonn1hmixaPwm4IGF0PtaRHnwVIVBmwQpXbRLrNT/WMWCgUZV4GbWkvbjaU',
++  'js/ui/incident-response.js': 'sha384-przmRZnoWy4r7FZdJOMYRXnxxjAWLcXz+gWk6TMCwiMs7ZCiucrBbmFk335464oj',
++  'js/ui/install-guide.js': 'sha384-nqAPtk6+8bh0wWwoa9grg7qx6kw/uYUgr/tix7R/ED96MKQlf7g+Y+TJwh/pGNQD',
++  'js/ui/keyboard.js': 'sha384-dL8Kg7fV5gTl8Wr4NalyfI/bZ/b19vkOW9ltKKVUWgd4duPb14mo+f0KQ98r7sbh',
++  'js/ui/navigation.js': 'sha384-qoszeIJiAKDixSvKb0mudx/clmAYFEFEYv0x6B7Ty2HyYWHVBdXzHz/2ITLG5eGF',
++  'js/ui/pwa.js': 'sha384-d8wkr0YUJs2yWbhuUj1HRHDK36I0v+3KsVEs3GAIPOgdgIDlzyJ6D0i2DF8IRMdK',
++  'js/ui/pwned-passwords.js': 'sha384-AsKPEk0kvNiwxM7d+HyGFegqnk4APjpmQhM2kWkppvpy0tcEZAYfWyfUwxuXm4V8',
+   'manifest.json': 'sha384-lSD8eVXrEyfNgXJ50/5wkGGOllHBX0SYbgyHm38oYfvMdTUattG6KdOhAvnLlkT/',
+   'vendor/jsQR.js': 'sha384-b5Ya4Bq3qCyz39m2ISh+4DxjAIljdeFwK/BsXLuj9gugaNwAcj/ia15fxNZL9Nlx',
+   'vendor/jspdf-4.2.1.umd.min.js': 'sha384-qovJwSBbRDPP5cEjCp8S0UP66wrvnjaa60XMOGzTNanrThcrGfXfnZkvgY8N1KT3',
+diff --git a/tests/e2e_update.mjs b/tests/e2e_update.mjs
+index 8b1b3a9..e730072 100644
+--- a/tests/e2e_update.mjs
++++ b/tests/e2e_update.mjs
+@@ -3,7 +3,7 @@ import { chromium } from 'playwright';
+ import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { spawnSync } from 'node:child_process';
+ import { startServer } from './static-server.mjs';
+ const root = path.resolve(process.argv[2] || '.');
+-const BASE = process.env.PREV_COMMIT || 'a3d2071e96d190353262c76932844c7e1f6721cf';   // v225 publicada
++const BASE = process.env.PREV_COMMIT || 'a3d2071e96d190353262c76932844c7e1f6721cf';   // v225 publicada (por defecto). v231: run-all.mjs lo repite con PREV_COMMIT = v230 publicada
+ const buildOf = text => text.match(/const VIGIA_BUILD = '(v\d+)'/)[1];
+ const CUR = buildOf(fs.readFileSync(path.join(root, 'js/analyzers/files.js'), 'utf8'));
+ const NEXT = 'v' + (Number(CUR.slice(1)) + 1);
+@@ -46,7 +46,10 @@ const update = p => p.evaluate(async () => {
+   for(let i = 0; i < 200 && reg.installing; i++) await new Promise(r => setTimeout(r, 100));
+   return { waiting: !!reg.waiting, installing: !!reg.installing };
+ });
+-const coherent = (i, build) => i.build === build && i.parts === (build === PREV ? 17 : 18) && i.mixed.length === 0;
++// nº de partes de cada compilación: los <script src> de su index.html (v231: antes fijo en 17 para la anterior, lo que impedía partir de v230)
++const scriptCount = dir => (fs.readFileSync(path.join(dir, 'index.html'), 'utf8').replace(/<!--[\s\S]*?-->/g, '').match(/<script\b[^>]*\bsrc=/g) || []).length;
++const PREV_PARTS = scriptCount(prevDir), CUR_PARTS = scriptCount(root);
++const coherent = (i, build) => i.build === build && i.parts === (build === PREV ? PREV_PARTS : CUR_PARTS) && i.mixed.length === 0;
+ const acceptUpdate = async p => { await p.click('#update-banner .btn'); await p.getByRole('button', { name:'Actualizar y recargar' }).click(); };
+ 
+ // 1) Primera instalación y modo offline
+diff --git a/tests/e2e_v231.mjs b/tests/e2e_v231.mjs
+new file mode 100644
+index 0000000..6e5e931
+--- /dev/null
++++ b/tests/e2e_v231.mjs
+@@ -0,0 +1,151 @@
++// v231 · B01-B04 — regresiones con archivos SINTÉTICOS e inocuos (nada se ejecuta ni se abre; sin red externa).
++//   B01 motor URL (palabras bancarias en dominios oficiales) · B02 puntuación (url.excessive_length / evidenceGroup)
++//   B03 descompresión por operación (APK, IPA, OOXML) · B04 formatos: APK, IPA, PDF, Office, ZIP, imágenes, QR, dañados, cancelación, concurrencia.
++import { chromium } from 'playwright';
++import { startServer } from './static-server.mjs';
++import path from 'node:path';
++const QR_PNG_B64 = 'iVBORw0KGgoAAAANSUhEUgAAAN4AAADeAQAAAAB6HIMaAAABpklEQVR4nO2YQaobQQxEX1sNWco3yFF6IAczuZl8lBzgQ/fS0ENl0fb3Ijg/u1HAYlauzaOQuiQX8bL202sN3uJbPFYspZSyVWBsjI1RSin1QKDXJckk9TZdJklSb+vHmY72BDBKhW+/yu183c8ApWyHAn0t3r4H41LHVpMA/V0cF2DCzAL0Z1UAF4PqP/EoUD/QEtLRIq00a9Y/P4CUU1aBhbvXBsDV/JHG6WiRZL2pI0kKk0yh3lJ6++gEFzQ88JiwsHPSTtqE6ZICgAZ5vZ0e02UdrSlT4FJi2ruZIMXq4ZTenoAKUjBK9aj3J/h6JNDrkoQL0OqBx56T0lvW0mWSFHjY/SnL27emUAfXY9bS9u2aMk0P6+1pb8+ZvCsdGmCKCdPvPqelVV+QzXpTbzyOiJy0uJarcH8W8EhLu8o6E6w3kzInL7BcNcVci27SN+EEmKTO7cx+xvoVj6xZ9rx5GRuAx17Kfm6HAn0trhunjosUd/J0tM9zvH4wYQ6Kd5vXHwcB/UPySr1N2udiMxPvt8A6c6bLesOVNcvK+9/mt/gfir8Bf8ts7RQjRncAAAAASUVORK5CYII='; // QR de «https://example.test/vigia-qr-sintetico» (documento de prueba, dominio reservado .test)
++const srv = await startServer(path.resolve(process.argv[2] || '.'));
++const b = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {}); const p = await b.newPage();
++const errs = [], outside = [];
++p.on('pageerror', e => errs.push(e.message)); p.on('request', r => { if(!/^(http:\/\/127\.0\.0\.1|data:|blob:)/.test(r.url())) outside.push(r.url()); });
++await p.goto('http://127.0.0.1:' + srv.address().port + '/');
++await p.waitForFunction(() => typeof analyzeApkFile === 'function' && typeof analyzeIpaFile === 'function' && typeof vigiaZipContext === 'function' && typeof analyzeDocumentFile === 'function');
++const results = await p.evaluate(async (QR) => {
++  const out = []; const chk = (n, c, x) => out.push({ n, c: !!c, x });
++  await ensureJSZip();
++  const sync = (f) => { try{ return { v: f() }; }catch(e){ return { err: String(e && e.message || e) }; } };
++  const att = async (f) => { try{ return { v: await f() }; }catch(e){ return { err: String(e && e.message || e) }; } };
++  const nonOk = r => (r.findings || []).filter(f => f.sev !== 'ok' && f.role !== 'limitation').map(f => f.id);
++  const hasId = (r, id) => (r.findings || []).some(f => f.id === id);
++  const limitation = r => (r.findings || []).find(f => f.id === 'file.zip_budget_exceeded');
++  const noise = n => { const a = new Uint8Array(n); for(let i = 0; i < n; i++) a[i] = (i * 7919 + 13) % 251; return a; };   // incompresible, inocuo
++  const mk = async (files, name, opt) => { const z = new JSZip(); for(const [k, v] of Object.entries(files)) z.file(k, v); return new File([await z.generateAsync(Object.assign({ type: 'uint8array', compression: 'DEFLATE' }, opt))], name); };
++  const run = x => { const r = analyzeSingleUrl(x); return { f: r.findings, ids: r.findings.filter(f => f.sev !== 'ok').map(f => f.id), a: assessFindings(r.findings, 'url') }; };
++
++  // ---------- B01 · palabras bancarias ----------
++  for(const u of ['https://www.bbva.es/personas/login/verificar-cuenta', 'https://www.bancosantander.es/particulares/tarjetas', 'https://www.caixabank.es/particular/banca-online/acceso-cliente/verificar-tarjeta.html'])
++    { const r = run(u); chk('B01 oficial: sin penalizar palabras bancarias · ' + u, !r.ids.length && r.a.headline === 0, r.ids); }
++  for(const u of ['https://banco-seguro.com/cuenta', 'https://bbva-verificar-cuenta.com/login/banca-online', 'https://paypal-pago.s3.amazonaws.com/cuenta', 'https://www.bbva.es.verificar-cuenta.xyz/login'])
++    chk('B01 ajeno: la señal se conserva · ' + u, run(u).ids.includes('url.banking_keywords'), run(u).ids);
++  chk('B01 oficial pero con http: se conserva (hay otra señal)', run('http://www.bbva.es/personas/cuenta').ids.includes('url.banking_keywords'));
++  chk('B01 oficial con muchos parámetros: se conserva (hay otra señal)', run('https://www.bbva.es/cuenta?a=1&b=2&c=3&d=4&e=5&f=6&g=7&h=8').ids.includes('url.banking_keywords'));
++  chk('B01 infraestructura compartida no cuenta como oficial', run('https://bbva.s3.amazonaws.com/cuenta').ids.includes('url.banking_keywords'));
++
++  // ---------- B02 · puntuaciones ----------
++  const longU = 'https://example.com/' + 'a'.repeat(9000), midU = 'https://example.com/' + 'a'.repeat(200);
++  const L = run(longU), M = run(midU);
++  chk('B02 URL truncada: un solo url.excessive_length', L.f.filter(f => f.id === 'url.excessive_length').length === 1, L.ids);
++  chk('B02 URL truncada: se conserva la limitación de cobertura', L.f.some(f => f.id === 'url.too_long_truncated' && f.role === 'limitation'));
++  chk('B02 la URL truncada puntúa igual que una larga sin truncar', L.a.headline === M.a.headline, [L.a.headline, M.a.headline]);
++  chk('B02 sin ids duplicados entre URLs de muestra', ['https://paypal.com.evil.tk/login?redirect=https://evil.com/x&a=1&b=2&c=3&d=4&e=5&f=6&g=7', 'http://192.168.1.5/login', 'https://xn--pypal-4ve.com/signin', longU].every(u => { const i = run(u).ids; return i.length === new Set(i).size; }));
++  const ev = run('https://paypal.com.evil.tk/login');
++  chk('B02 evidencias independientes NO se ocultan (marca + TLD falso + TLD de riesgo + credenciales)', ['url.brand_in_foreign_domain', 'url.fake_tld_embedded', 'url.risky_tld', 'url.credential_keywords_with_brand'].every(i => ev.ids.includes(i)), ev.ids);
++  chk('B02 versión de reglas actualizada', RISK_RULES_VERSION === '2026.12.19-v231', RISK_RULES_VERSION);
++
++  // ---------- B03 · contextos por operación ----------
++  const f1 = await mk({ a: noise(3000), b: noise(3000) }, 'c.zip');
++  const loadBound = async (file, ctx, depth) => vigiaBoundZip(await JSZip.loadAsync(new Uint8Array(await file.arrayBuffer())), ctx, depth);
++  { // aislamiento: dos contextos leyendo A LA VEZ
++    const cA = vigiaZipContext({ entry: 1000 }), cB = vigiaZipContext();
++    const [zA, zB] = [await loadBound(f1, cA), await loadBound(f1, cB)];
++    const rs = await Promise.allSettled([zA.file('a').async('uint8array'), zB.file('a').async('uint8array'), zA.file('b').async('uint8array'), zB.file('b').async('uint8array')]);
++    chk('B03 concurrencia: el contexto A (límite bajo) falla en sus 2 lecturas', rs[0].status === 'rejected' && rs[2].status === 'rejected' && cA.limits.length === 2, cA.limits);
++    chk('B03 concurrencia: el contexto B no hereda nada de A', rs[1].status === 'fulfilled' && rs[3].status === 'fulfilled' && cB.limits.length === 0 && cB.total === 6000, [cB.limits, cB.total]);
++  }
++  { // acumulado de bytes reales a través de varios ZIP de la MISMA operación
++    const c = vigiaZipContext({ total: 4000 }); const z1 = await loadBound(f1, c), z2 = await loadBound(f1, c);
++    const a = await att(() => z1.file('a').async('uint8array')); const bb = await att(() => z2.file('a').async('uint8array'));
++    chk('B03 límite acumulativo entre ZIP de una operación', a.v && a.v.length === 3000 && bb.err && /total acumulado/.test(bb.err) && c.zips === 2, [a.err, bb.err]);
++  }
++  { // bytes REALES: el tamaño declarado miente (tamaño declarado = 10)
++    const zeros = await mk({ 'bomba.bin': new Uint8Array(200000) }, 'z.zip'); const u8 = new Uint8Array(await zeros.arrayBuffer()); const dv = new DataView(u8.buffer);
++    for(let i = 0; i < u8.length - 30; i++){ const s = dv.getUint32(i, true); if(s === 0x04034b50) dv.setUint32(i + 22, 10, true); if(s === 0x02014b50) dv.setUint32(i + 24, 10, true); }
++    const c = vigiaZipContext({ entry: 5000 }); const z = vigiaBoundZip(await JSZip.loadAsync(u8), c);
++    const declared = z.file('bomba.bin')._data.uncompressedSize;
++    const r = await att(() => z.file('bomba.bin').async('uint8array'));
++    chk('B03 bytes reales: se corta aunque el ZIP declare 10 bytes', declared === 10 && r.err && /entrada demasiado grande/.test(r.err) && c.total < 100000, [declared, r.err, c.total]);
++  }
++  { const c = vigiaZipContext({ ms: -1 }); const z = await loadBound(f1, c); const r = await att(() => z.file('a').async('uint8array')); chk('B03 tiempo acumulado', r.err && /tiempo superado/.test(r.err) && c.limits.length === 1, r.err); }
++  { const c = vigiaZipContext(); const r = sync(() => vigiaBoundZip(new JSZip(), c, 4)); chk('B03 profundidad de anidamiento', r.err && /profundidad/.test(r.err), r.err); }
++  { const c = vigiaZipContext({ entries: 2 }); const z = await mk({ a: 'x', b: 'y', c: 'z' }, 'e.zip'); const r = await att(() => loadBound(z, c)); chk('B03 demasiadas entradas', r.err && /demasiadas entradas/.test(r.err), r.err); }
++  { const deep = Array.from({ length: 70 }, (_, i) => 'd' + i).join('/') + '/f.txt'; const c = vigiaZipContext(); const z = await loadBound(await mk({ [deep]: 'x', 'ok.txt': 'y' }, 'p.zip'), c);
++    const r = await att(() => z.file(deep).async('string')); const ok = await att(() => z.file('ok.txt').async('string'));
++    chk('B03 ruta demasiado profunda: se omite y el resto se lee', r.err && /ruta demasiado profunda/.test(r.err) && ok.v === 'y', [r.err, ok.v]); }
++  { // cancelación a mitad de la operación
++    const c = vigiaZipContext(); const z = await loadBound(f1, c); const a = await att(() => z.file('a').async('uint8array')); c.cancel(); const bb = await att(() => z.file('b').async('uint8array'));
++    chk('B03 cancelación: lo leído se conserva y lo siguiente se corta', a.v && a.v.length === 3000 && bb.err && /cancelado/.test(bb.err), [a.err, bb.err]);
++    const ac = new AbortController(); const c2 = vigiaZipContext({ signal: ac.signal }); ac.abort(); chk('B03 AbortSignal cancela el contexto', c2.cancelled === true);
++  }
++  chk('B03 ya no existe el estado global de límites', typeof vigiaZipLimits === 'undefined' && typeof vigiaWithZipLimits === 'undefined');
++
++  // ---------- B04 · APK ----------
++  const manifest = noise(200), dex = noise(6000);
++  const apk = await mk({ 'AndroidManifest.xml': manifest, 'classes.dex': dex }, 'sintetico.apk');
++  const apkOk = await att(() => analyzeApkFile(apk));
++  chk('B04 APK sintético: se analiza y no hay limitación', apkOk.v && !limitation(apkOk.v) && hasId(apkOk.v, 'apk.unsigned_no_scheme'), apkOk.err || nonOk(apkOk.v));
++  const apkP = await att(() => analyzeApkFile(apk, { zipLimits: { total: 1000 } }));
++  const lim = apkP.v && limitation(apkP.v);
++  chk('B04 APK con límite: cobertura PARCIAL (resultado + limitación con motivo)', lim && lim.role === 'limitation' && lim.evidence.state === 'partial' && lim.evidence.reasons.includes('total acumulado superado') && hasId(apkP.v, 'apk.unsigned_no_scheme'), apkP.err || (lim && lim.evidence));
++  const apkE = await att(() => analyzeApkFile(apk, { zipLimits: { entry: 1000 } }));
++  chk('B04 APK con límite por entrada: parcial', apkE.v && limitation(apkE.v) && limitation(apkE.v).evidence.reasons.includes('entrada demasiado grande'), apkE.err);
++  { const ac = new AbortController(); ac.abort(); const r = await att(() => analyzeApkFile(apk, { signal: ac.signal })); chk('B04 APK cancelado: error controlado «cancelado»', r.err && /cancelado/.test(r.err), r.err);
++    const again = await att(() => analyzeApkFile(apk)); chk('B04 tras cancelar, el siguiente análisis es normal', again.v && !limitation(again.v), again.err); }
++  // CONCURRENCIA real con las funciones públicas: cada resultado solo refleja SUS límites
++  { const ipaC = await mk({ 'Payload/App.app/Info.plist': '<?xml version="1.0"?><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>test.example.app</string><key>CFBundleExecutable</key><string>App</string></dict></plist>', 'Payload/App.app/App': noise(6000) }, 'sintetico.ipa');
++    const jobs = []; for(let i = 0; i < 4; i++){ jobs.push(att(() => analyzeApkFile(apk, { zipLimits: { total: 1000 } })), att(() => analyzeApkFile(apk)), att(() => analyzeIpaFile(ipaC, { zipLimits: { total: 400 } })), att(() => analyzeIpaFile(ipaC))); }
++    const rs = await Promise.all(jobs);
++    const apkLim = rs.filter((_, i) => i % 4 === 0), apkFree = rs.filter((_, i) => i % 4 === 1), ipaLim = rs.filter((_, i) => i % 4 === 2), ipaFree = rs.filter((_, i) => i % 4 === 3);
++    chk('B04/B03 concurrencia APK: 4 con límite parciales y 4 sin límite limpias', apkLim.every(r => r.v && limitation(r.v)) && apkFree.every(r => r.v && !limitation(r.v)), [apkLim.map(r => !!(r.v && limitation(r.v))), apkFree.map(r => !!(r.v && limitation(r.v)))]);
++    chk('B04/B03 concurrencia IPA: el IPA sin límite no hereda el aviso del otro', ipaFree.every(r => r.v && !limitation(r.v)), ipaFree.map(r => r.err || !!limitation(r.v)));
++    chk('B04/B03 concurrencia IPA: con límite no pierde su aviso', ipaLim.every(r => (r.v && limitation(r.v)) || (r.err && /Límite de descompresión/.test(r.err))), ipaLim.map(r => r.err || !!limitation(r.v)));
++  }
++  // ---------- IPA ----------
++  const plist = '<?xml version="1.0"?><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>test.example.app</string><key>CFBundleExecutable</key><string>App</string></dict></plist>';
++  const ipa = await mk({ 'Payload/App.app/Info.plist': plist, 'Payload/App.app/App': noise(4000) }, 'sintetico.ipa');
++  const ipaR = await att(() => analyzeIpaFile(ipa)); chk('B04 IPA sintético: se analiza sin limitación', ipaR.v && Array.isArray(ipaR.v.findings) && !limitation(ipaR.v), ipaR.err);
++  const ipaP = await att(() => analyzeIpaFile(ipa, { zipLimits: { total: 300 } })); chk('B04 IPA con límite: parcial o error controlado de límite', (ipaP.v && limitation(ipaP.v)) || (ipaP.err && /Límite de descompresión/.test(ipaP.err)), ipaP.err);
++
++  // ---------- Office ----------
++  const rels = '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="https://example.test/x" TargetMode="External"/></Relationships>';
++  const docx = await mk({ '[Content_Types].xml': '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="xml" ContentType="application/xml"/></Types>', 'word/document.xml': '<w:document xmlns:w="x"><w:body/></w:document>', 'word/_rels/document.xml.rels': rels }, 'sintetico.docx');
++  const dRes = await att(() => analyzeDocumentFile(docx)); chk('B04 Office sintético: se analiza, enlace externo recogido', dRes.v && !limitation(dRes.v) && JSON.stringify(dRes.v.hyperlinks || []).includes('example.test'), dRes.err || dRes.v.hyperlinks);
++  const dBytes = new Uint8Array(await docx.arrayBuffer());
++  const dLim = await att(() => analyzeOoxmlZip(docx, dBytes, { zipLimits: { total: 20 } })); chk('B04 Office con límite: error controlado de límite (sin colgarse)', dLim.err && /Límite de descompresión/.test(dLim.err), dLim.err || 'sin error');
++  const dBig = await mk({ '[Content_Types].xml': '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="xml" ContentType="application/xml"/></Types>', 'word/document.xml': '<w:document xmlns:w="x"><w:body/></w:document>', 'word/media/relleno.bin': noise(9000) }, 'grande.docx');
++  const dBigR = await att(() => analyzeOoxmlZip(dBig, new Uint8Array([]), {})); /* bytes vacíos: formato dañado */ chk('B04 Office dañado (bytes vacíos): error de formato, no cuelgue', !!dBigR.err, dBigR.err);
++
++  // ---------- PDF ----------
++  const pdfOk = await att(() => analyzeDocumentFile(new File(['%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF'], 'ok.pdf')));
++  chk('B04 PDF sintético sin riesgos', pdfOk.v && !nonOk(pdfOk.v).length, pdfOk.err || nonOk(pdfOk.v));
++  const pdfJs = await att(() => analyzeDocumentFile(new File(['%PDF-1.4\n1 0 obj<</Type/Catalog/OpenAction<</S/JavaScript/JS(app.alert(1))>>>>endobj\n%%EOF'], 'js.pdf')));
++  chk('B04 PDF con marcadores sintéticos: se detectan JavaScript y OpenAction', pdfJs.v && hasId(pdfJs.v, 'file.pdf_javascript') && hasId(pdfJs.v, 'file.pdf_openaction'), pdfJs.err || nonOk(pdfJs.v));
++  const pdfT = await att(() => analyzeDocumentFile(new File(['%PDF-1.4\n1 0 ob'], 't.pdf'))); chk('B04 PDF truncado: resultado con cobertura reducida, sin excepción', pdfT.v && hasId(pdfT.v, 'file.pdf_catalog_not_resolved'), pdfT.err);
++
++  // ---------- ZIP genérico ----------
++  const zipSrc = await mk({ 'a.txt': 'hola', 'b/c.txt': 'mundo' }, 'x.zip'); const zipOk = await att(() => analyzeArchiveFile(zipSrc)); chk('B04 ZIP genérico sin riesgos', zipOk.v && !nonOk(zipOk.v).length, zipOk.err || nonOk(zipOk.v));
++  const zipT = await att(() => analyzeArchiveFile(new File([new Uint8Array([0x50, 0x4b, 3, 4, 9, 9])], 't.zip'))); chk('B04 ZIP truncado: file.archive_corrupt, sin excepción', zipT.v && hasId(zipT.v, 'file.archive_corrupt'), zipT.err);
++
++  // ---------- Formatos dañados (error CONTROLADO, nunca cuelgue ni estado sucio) ----------
++  for(const [n, fn] of [['APK sin directorio central', () => analyzeApkFile(new File([new Uint8Array([0x50, 0x4b, 3, 4, 1, 2, 3, 4, 5, 6])], 'g.apk'))], ['APK vacío', () => analyzeApkFile(new File([], 'e.apk'))], ['IPA vacío', () => analyzeIpaFile(new File([], 'e.ipa'))], ['OOXML truncado', () => analyzeDocumentFile(new File([new Uint8Array([0x50, 0x4b, 3, 4, 20, 0, 0, 0, 8, 0, 1, 2, 3])], 't.docx'))]]){
++    const r = await att(fn); chk('B04 dañado · ' + n + ': error o resultado controlado', !!(r.err || (r.v && r.v.findings)), r.err);
++  }
++  const after = await att(() => analyzeApkFile(apk)); chk('B04 tras los archivos dañados, un análisis normal sigue limpio', after.v && !limitation(after.v), after.err);
++
++  // ---------- Imágenes y QR ----------
++  const png = Uint8Array.from(atob(QR), c => c.charCodeAt(0)); const qf = new File([png], 'qr.png', { type: 'image/png' });
++  const img = await att(() => analyzeImageFile(qf)); chk('B04 imagen sintética (PNG): sin hallazgos de riesgo', img.v && !img.v.blocked && !nonOk(img.v).length, img.err || nonOk(img.v));
++  const qd = await att(() => decodeQrFromFile(qf)); chk('B04 QR: se decodifica el destino sintético', qd.v && qd.v.data === 'https://example.test/vigia-qr-sintetico', qd.err || (qd.v && qd.v.data));
++  const qa = await att(() => classifyAndAnalyzeQrContent(qd.v.data)); chk('B04 QR: el contenido se clasifica como enlace y se analiza', qa.v && qa.v.findings && qa.v.findings.length > 0, qa.err);
++  const imT = await att(() => analyzeImageFile(new File([png.slice(0, 40)], 't.png', { type: 'image/png' }))); chk('B04 PNG truncado: se señala sin excepción', imT.v && hasId(imT.v, 'file.png_no_iend'), imT.err);
++  const huge = png.slice(); const hv = new DataView(huge.buffer); hv.setUint32(16, 40000); hv.setUint32(20, 40000);
++  const imH = await att(() => analyzeImageFile(new File([huge], 'h.png', { type: 'image/png' }))); chk('B04 límites de procesamiento: dimensiones declaradas excesivas se bloquean', imH.v && hasId(imH.v, 'image.limit_exceeded'), imH.err);
++  const qH = await att(() => decodeQrFromFile(new File([huge], 'h.png', { type: 'image/png' }))); chk('B04 QR de imagen enorme: no se decodifica (límite de seguridad)', qH.err && /límite de seguridad/.test(qH.err), qH.err);
++  const qNone = await att(() => classifyAndAnalyzeQrContent('')); chk('B04 QR vacío: sin excepción', !qNone.err || /./.test(qNone.err));
++  return out;
++}, QR_PNG_B64);
++let bad = 0;
++for(const r of results){ if(!r.c) bad++; console.log((r.c ? 'PASS ' : 'FAIL ') + r.n + (r.c ? '' : '  → ' + JSON.stringify(r.x))); }
++if(errs.length){ bad++; console.log('FAIL errores de página: ' + errs.join(' | ')); }
++if(outside.length){ bad++; console.log('FAIL peticiones fuera del servidor local: ' + outside.join(', ')); }
++console.log(`${results.length} casos, ${bad} fallos`); await b.close(); srv.close(); process.exit(bad ? 1 : 0);
+diff --git a/vendor/apk_ipa_regression.js b/tests/legacy/apk_ipa_regression.js
+similarity index 100%
+rename from vendor/apk_ipa_regression.js
+rename to tests/legacy/apk_ipa_regression.js
+diff --git a/vendor/vigia.test.js b/tests/legacy/vigia.test.js
+similarity index 100%
+rename from vendor/vigia.test.js
+rename to tests/legacy/vigia.test.js
+diff --git a/tests/run-all.mjs b/tests/run-all.mjs
+index 3987853..388ac0f 100644
+--- a/tests/run-all.mjs
++++ b/tests/run-all.mjs
+@@ -1,10 +1,18 @@
+ // Ejecuta toda la batería. Cualquier fallo (incluido que Chromium no arranque) termina con código 1.
+ import path from 'node:path'; import { fileURLToPath } from 'node:url'; import { spawnSync } from 'node:child_process';
+ const here = path.dirname(fileURLToPath(import.meta.url)); const root = path.resolve(process.argv[2] || '.');
++// v230 publicada (último commit «v230»): punto de partida de la prueba de actualización v230 → v231.
++const V230_COMMIT = '50e542c5cebf43e2360988a233fd04dbba325e63';
++const SUITE = [
++  { f: 'unit_export.mjs' }, { f: 'unit_v229.mjs' }, { f: 'unit_v231.mjs' },
++  { f: 'e2e_shorteners.mjs' }, { f: 'e2e_v226.mjs' }, { f: 'e2e_v227.mjs' }, { f: 'e2e_v230_pwned.mjs' }, { f: 'e2e_v230_manual.mjs' }, { f: 'e2e_v231.mjs' },
++  { f: 'e2e_update.mjs', label: 'e2e_update.mjs (v225 → actual)' },
++  { f: 'e2e_update.mjs', label: 'e2e_update.mjs (v230 → v231)', env: { PREV_COMMIT: V230_COMMIT } }
++];
+ let bad = 0;
+-for(const f of ['unit_export.mjs', 'unit_v229.mjs', 'e2e_shorteners.mjs', 'e2e_v226.mjs', 'e2e_v227.mjs', 'e2e_v230_pwned.mjs', 'e2e_v230_manual.mjs', 'e2e_update.mjs']){
+-  console.log('\n== ' + f);
+-  const r = spawnSync(process.execPath, [path.join(here, f), root], { stdio:'inherit', timeout: 240000 });
++for(const t of SUITE){
++  console.log('\n== ' + (t.label || t.f));
++  const r = spawnSync(process.execPath, [path.join(here, t.f), root], { stdio:'inherit', timeout: 240000, env: Object.assign({}, process.env, t.env) });
+   if(r.status !== 0) bad++;
+ }
+ console.log(bad ? `\n${bad} archivo(s) de prueba con fallos` : '\nBatería completa: OK'); process.exit(bad ? 1 : 0);
+diff --git a/tests/unit_v231.mjs b/tests/unit_v231.mjs
+new file mode 100644
+index 0000000..7802dd3
+--- /dev/null
++++ b/tests/unit_v231.mjs
+@@ -0,0 +1,31 @@
++// v231 · B03/B09 + CI — comprobaciones estáticas y de empaquetado. Sin navegador ni red.
++import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import assert from 'node:assert/strict'; import { spawnSync } from 'node:child_process';
++const root = path.resolve(process.argv[2] || '.');
++const read = f => fs.readFileSync(path.join(root, f), 'utf8');
++let fail = 0; const t = (n, f) => { try{ f(); console.log('PASS ' + n); }catch(e){ fail++; console.log('FAIL ' + n + ': ' + e.message); } };
++
++t('B03: sin vigiaZipLimits global ni vigiaWithZipLimits en el código', () => { for(const f of ['js/analyzers/app.js', 'js/analyzers/files.js']) assert.ok(!/(^|[^\w])(?:let|var|const)\s+vigiaZipLimits\b|vigiaWithZipLimits\s*\(/.test(read(f)), f); });
++t('B03: APK, IPA y OOXML crean un contexto por operación', () => { const a = read('js/analyzers/app.js'), f = read('js/analyzers/files.js');
++  assert.match(a, /async function analyzeApkFile\([^)]*\)\{ return vigiaRunZipOperation\(/); assert.match(a, /async function analyzeIpaFile\([^)]*\)\{ return vigiaRunZipOperation\(/); assert.match(f, /async function analyzeOoxmlZip\([^)]*\)\{ return vigiaRunZipOperation\(/);
++  for(const [src, n] of [[a, 2], [f, 1]]) assert.equal((src.match(/vigiaBoundZip\(await JSZip\.loadAsync\([^)]*\), zipCtx\)/g) || []).length, n); });
++t('B09: .gitignore excluye node_modules, dist y parches y conserva package-lock', () => { const g = read('.gitignore').split('\n').map(x => x.trim());
++  for(const x of ['node_modules/', 'dist/', '*.patch', '.DS_Store']) assert.ok(g.includes(x), x);
++  assert.ok(!g.includes('package-lock.json')); assert.ok(fs.existsSync(path.join(root, 'package-lock.json'))); });
++t('B09: sin scripts de desarrollo dentro de vendor/ (las pruebas siguen en el repositorio)', () => { const v = fs.readdirSync(path.join(root, 'vendor'));
++  assert.ok(!v.some(x => /test|regression|check_scripts|gen_docs/.test(x)), v.join()); for(const f of ['tests/legacy/vigia.test.js', 'tests/legacy/apk_ipa_regression.js', 'tools/legacy/check_scripts.js', 'tools/legacy/gen_docs.js']) assert.ok(fs.existsSync(path.join(root, f)), f); });
++t('B09: el paquete publicable usa lista explícita y excluye lo no publicable', () => {
++  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'vigia-pkg-')); fs.cpSync(root, out, { recursive: true, filter: s => !/node_modules|\/dist(\/|$)|\.git(\/|$)/.test(s) });
++  // un archivo de más dentro de vendor/ y un parche NO deben llegar a dist/
++  fs.writeFileSync(path.join(out, 'vendor/extra-no-listado.js'), '//'); fs.writeFileSync(path.join(out, 'vigia_v999.patch'), 'x');
++  const r = spawnSync(process.execPath, [path.join(out, 'tools/package-release.mjs'), out], { encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr + r.stdout);
++  const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(x => x.isDirectory() ? walk(path.join(d, x.name)).map(y => x.name + '/' + y) : [x.name]); const files = walk(path.join(out, 'dist'));
++  for(const re of [/^node_modules\//, /^tests?\//, /^tools\//, /^docs\//, /\.patch$/, /package(-lock)?\.json$/, /^\.github\//, /legacy\//, /extra-no-listado/]) assert.ok(!files.some(f => re.test(f)), 'se coló ' + re);
++  for(const f of ['index.html', 'sw.js', 'build-manifest.json', 'sbom.cdx.json', '_headers', 'vendor/jszip.min.js', 'vendor/jsQR.js', 'vendor/jspdf-4.2.1.umd.min.js']) assert.ok(files.includes(f), 'falta ' + f);
++  fs.rmSync(out, { recursive: true, force: true }); });
++t('CI: acciones en versiones estables con runtime Node 24 y Node 24 en el job', () => { const y = read('.github/workflows/ci.yml');
++  assert.match(y, /actions\/checkout@v7/); assert.match(y, /actions\/setup-node@v7/); assert.match(y, /actions\/upload-artifact@v7/); assert.match(y, /node-version: 24\b/);
++  assert.ok(!/@v[1-4]\b/.test(y), 'quedan acciones v1-v4 (runtime Node 16/20)'); });
++t('CI: ejecuta check, pruebas, auditoría de vendor y empaquetado', () => { const y = read('.github/workflows/ci.yml'); for(const c of ['npm ci', 'npm run check', 'npm test', 'npm run audit:vendor', 'npm run package']) assert.ok(y.includes(c), c); });
++t('B02: versión de reglas ligada a v231', () => assert.match(read('js/core/utils-scoring.js'), /const RISK_RULES_VERSION = '2026\.12\.19-v231'/));
++t('build v231 coherente en VIGIA_BUILD, Service Worker y SBOM', () => { assert.match(read('js/analyzers/files.js'), /const VIGIA_BUILD = 'v231'/); assert.match(read('sw.js'), /CACHE_VERSION = 'vigia-shell-v231'/); assert.equal(JSON.parse(read('sbom.cdx.json')).metadata.component.version, 'v231'); assert.equal(JSON.parse(read('build-manifest.json')).build, 'v231'); });
++process.exit(fail ? 1 : 0);
+diff --git a/vendor/check_scripts.js b/tools/legacy/check_scripts.js
+similarity index 100%
+rename from vendor/check_scripts.js
+rename to tools/legacy/check_scripts.js
+diff --git a/vendor/gen_docs.js b/tools/legacy/gen_docs.js
+similarity index 100%
+rename from vendor/gen_docs.js
+rename to tools/legacy/gen_docs.js
+diff --git a/tools/package-release.mjs b/tools/package-release.mjs
+index 9c51370..00fb962 100644
+--- a/tools/package-release.mjs
++++ b/tools/package-release.mjs
+@@ -1,10 +1,47 @@
+ #!/usr/bin/env node
+-// Copia a dist/ SOLO lo publicable (lista cerrada): sin node_modules, pruebas ni herramientas de build.
+-import fs from 'node:fs'; import path from 'node:path';
++// Vigía v231 (B09) — copia a dist/ SOLO lo publicable, con lista CERRADA y explícita. Nunca copia node_modules, pruebas, herramientas,
++// parches, docs de desarrollo ni los scripts de tests/legacy y tools/legacy. Los recursos de vendor/ se enumeran uno a uno a partir del
++// inventario de terceros (tools/vendor-inventory.json), no copiando la carpeta entera.
++import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto'; import { fileURLToPath } from 'node:url';
+ const root = path.resolve(process.argv[2] || '.'); const out = path.join(root, 'dist');
+-fs.rmSync(out, { recursive:true, force:true }); fs.mkdirSync(out);
+-for(const f of ['index.html', 'sw.js', 'manifest.json', 'build-manifest.json', 'sbom.cdx.json', 'README.md', 'css', 'js', 'fonts', 'icons', 'assets', 'vendor'])
+-  if(fs.existsSync(path.join(root, f))) fs.cpSync(path.join(root, f), path.join(out, f), { recursive:true });
++const inv = JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'vendor-inventory.json'), 'utf8'));
++const problems = []; const bad = m => problems.push(m);
++const sri = f => 'sha384-' + crypto.createHash('sha384').update(fs.readFileSync(f)).digest('base64');
++// Raíz de la app: archivos y carpetas de la aplicación (vendor/ va aparte, archivo por archivo)
++export const PUBLISH_ROOT = ['index.html', 'sw.js', 'manifest.json', 'build-manifest.json', 'sbom.cdx.json', 'README.md', 'css', 'js', 'fonts', 'icons', 'assets'];
++// Recursos vendor necesarios: TODO lo que el inventario declara (obligatorios y OCR opcional autohospedado)
++export const PUBLISH_VENDOR = inv.components.flatMap(c => (c.files || [{ local: c.local, sha384: c.sha384 }]).map(f => ({ local: f.local, sha384: f.sha384, optional: !!c.optional })));
++// Nunca deben aparecer en dist/ (comprobación final)
++const FORBIDDEN = [/(^|\/)node_modules(\/|$)/, /(^|\/)tests?(\/|$)/, /(^|\/)tools(\/|$)/, /(^|\/)docs(\/|$)/, /\.patch$/, /(^|\/)package(-lock)?\.json$/, /(^|\/)\.github(\/|$)/, /(^|\/)legacy(\/|$)/, /\.(test|spec)\.[cm]?js$/];
++const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(x => x.isDirectory() ? walk(path.join(d, x.name)) : [path.join(d, x.name)]);
++
++fs.rmSync(out, { recursive: true, force: true }); fs.mkdirSync(out);
++for(const f of PUBLISH_ROOT){
++  const src = path.join(root, f);
++  if(!fs.existsSync(src)){ bad('falta ' + f); continue; }
++  fs.cpSync(src, path.join(out, f), { recursive: true });
++}
++for(const v of PUBLISH_VENDOR){
++  const src = path.join(root, v.local);
++  if(!fs.existsSync(src)){ if(!v.optional) bad('falta el recurso vendor obligatorio ' + v.local); continue; }
++  if(sri(src) !== v.sha384) { bad('hash distinto al inventario: ' + v.local); continue; }
++  fs.mkdirSync(path.dirname(path.join(out, v.local)), { recursive: true }); fs.copyFileSync(src, path.join(out, v.local));
++}
+ fs.copyFileSync(path.join(root, 'hosting/_headers'), path.join(out, '_headers'));
+ fs.writeFileSync(path.join(out, '.nojekyll'), '');
+-console.log('OK: dist/ generado');
++
++// Comprobaciones del paquete: nada prohibido, nada de vendor fuera de lista y todo lo que el SW verifica está y coincide con su hash
++const listed = new Set(PUBLISH_VENDOR.map(v => v.local));
++for(const f of walk(out)){
++  const rel = path.relative(out, f).split(path.sep).join('/');
++  if(FORBIDDEN.some(re => re.test(rel))) bad('archivo no publicable en dist/: ' + rel);
++  if(rel.startsWith('vendor/') && !listed.has(rel)) bad('recurso vendor fuera de la lista explícita: ' + rel);
++}
++const bm = JSON.parse(fs.readFileSync(path.join(out, 'build-manifest.json'), 'utf8'));
++for(const [rel, hash] of Object.entries(bm.files)){
++  const f = path.join(out, rel);
++  if(!fs.existsSync(f)) bad('build-manifest.json lista un archivo ausente en dist/: ' + rel);
++  else if(sri(f) !== hash) bad('hash de dist/ distinto al build-manifest.json: ' + rel);
++}
++if(problems.length){ console.error('FALLO de empaquetado:\n - ' + problems.join('\n - ')); process.exit(1); }
++console.log(`OK: dist/ generado (${walk(out).length} archivos; vendor: ${PUBLISH_VENDOR.filter(v => fs.existsSync(path.join(out, v.local))).length}/${PUBLISH_VENDOR.length} de la lista explícita)`);
