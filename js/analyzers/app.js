@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/app@v231');
+(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/app@v232');
 /* =========================================================================
    MÓDULO 3 — Análisis de apps móviles (complemento a MTD)
    ========================================================================= */
@@ -3377,12 +3377,12 @@ function renderIosManualAlternative(parsed, err){
     : ceReasonText(k.reason);
   const links = [];
   if(id){
-    links.push({ dest:'appstore', name:'Ficha oficial en la App Store ↗', href:'https://apps.apple.com/es/app/id' + encodeURIComponent(id) });
-    links.push({ dest:'appstore', name:'Datos públicos de Apple (JSON, se abren en el navegador) ↗', href:'https://itunes.apple.com/lookup?id=' + encodeURIComponent(id) + '&country=es' });
+    links.push({ dest:'appstore', name:'Ficha oficial en la App Store ↗', datum:id, href: d => 'https://apps.apple.com/es/app/id' + encodeURIComponent(d) });
+    links.push({ dest:'appstore', name:'Datos públicos de Apple (JSON, se abren en el navegador) ↗', datum:id, href: d => 'https://itunes.apple.com/lookup?id=' + encodeURIComponent(d) + '&country=es' });
   }else if(term){
-    links.push({ dest:'appstore', name:'Datos públicos de Apple (JSON, se abren en el navegador) ↗', href:'https://itunes.apple.com/search?term=' + encodeURIComponent(term) + '&country=es&entity=software&limit=5' });
+    links.push({ dest:'appstore', name:'Datos públicos de Apple (JSON, se abren en el navegador) ↗', datum:term, href: d => 'https://itunes.apple.com/search?term=' + encodeURIComponent(d) + '&country=es&entity=software&limit=5' });
   }
-  if(id || term) links.push({ dest:'google', name:'Buscar en Google ↗', href:'https://www.google.com/search?q=' + encodeURIComponent('site:apps.apple.com ' + (term || ('id' + id))) });
+  if(id || term) links.push({ dest:'google', name:'Buscar en Google ↗', datum:'site:apps.apple.com ' + (term || ('id' + id)), href: d => 'https://www.google.com/search?q=' + encodeURIComponent(d) });
   return `<div class="card ios-manual-alt"><h3>Consulta a Apple no completada: alternativa manual</h3>
     <p class="hint">${escapeHtml(why)} Vigía <b>no</b> usa un servicio-puente público (veía cada búsqueda entera) ni reintenta por otra vía: la consulta la puedes abrir tú.</p>
     ${links.length ? `<div class="manual-links">${privNavLinks(links, null, '')}</div>` : ''}
@@ -3470,14 +3470,14 @@ function xvRenderResult(res, fromFile){
 }
 function renderExodusPanel(pkg, uid){
   if(!xvValidPackage(pkg) || !uid) return '';
-  const url = 'https://reports.exodus-privacy.eu.org/en/reports/search/' + encodeURIComponent(pkg) + '/';
+  const url = d => 'https://reports.exodus-privacy.eu.org/en/reports/search/' + encodeURIComponent(d) + '/';   // v232: se construye tras el consentimiento
   const sid = String(uid).replace(/[^A-Za-z0-9]/g, '');
   const fromFile = !!appFactsStore[uid];
   const localInput = fromFile ? '' : `<label class="field-label" for="xv-lv-${sid}">Versión de tu app (opcional, la de tu móvil)</label><input type="text" class="xv-local-version" id="xv-lv-${sid}" maxlength="80" autocomplete="off" placeholder="p. ej. 3.3.1">`;
   return `<div class="result-block xv-panel" data-xv-uid="${escapeHtml(uid)}">
     <h3>Contraste con el informe de εxodus Privacy (manual)</h3>
     <p class="hint">εxodus es un proyecto sin ánimo de lucro que lista las firmas de rastreadores que encuentra en un APK. Vigía <b>no lo consulta por ti</b>: su API se usa con una clave (token) y Vigía no usa ni guarda claves. El enlace solo lleva el nombre del paquete y lo abres tú.</p>
-    <div class="manual-links">${privNavLink('exodus', url, 'Informes de rastreadores en εxodus ↗')}</div>
+    <div class="manual-links">${privNavLink('exodus', url, 'Informes de rastreadores en εxodus ↗', { datum: pkg })}</div>
     <p class="hint"><b>Un informe describe UNA versión concreta</b>: los rastreadores y permisos cambian de una versión a otra. Antes de atribuirle nada a ${fromFile ? 'este archivo' : 'tu app'}, comprueba que coinciden versión y firma. Copia del informe lo que indica (versión, fecha y la huella de «Signed by»):</p>
     ${localInput}
     <label class="field-label" for="xv-rv-${sid}">Versión que indica el informe</label><input type="text" class="xv-rep-version" id="xv-rv-${sid}" maxlength="80" autocomplete="off" placeholder="p. ej. 3.3.1 (22)">
@@ -3794,11 +3794,11 @@ function renderAndroidResult(parsed){
     subject: pkg || parsed.term, score, findings,
     disclaimer:'Google no ofrece una API pública de metadatos ni de "Seguridad de los datos". Se han generado enlaces a fuentes oficiales e independientes para verificación manual.'
   });
-  const playUrl = pkg
-    ? `https://play.google.com/store/apps/details?id=${encodeURIComponent(pkg)}`
-    : `https://play.google.com/store/search?q=${encodeURIComponent(parsed.term)}&c=apps`;
-  const links = [{dest:'googleplay', name: pkg ? 'Ficha oficial en Google Play ↗' : 'Buscar en Google Play ↗', href: playUrl}];
-  links.push({dest:'google', name:'Buscar en Google ↗', href:`https://www.google.com/search?q=${encodeURIComponent(pkg||parsed.term||'')}`});
+  const playHref = d => pkg
+    ? `https://play.google.com/store/apps/details?id=${encodeURIComponent(d)}`
+    : `https://play.google.com/store/search?q=${encodeURIComponent(d)}&c=apps`;   // v232: la dirección se construye tras el consentimiento
+  const links = [{dest:'googleplay', name: pkg ? 'Ficha oficial en Google Play ↗' : 'Buscar en Google Play ↗', datum: pkg || parsed.term, href: playHref}];
+  links.push({dest:'google', name:'Buscar en Google ↗', datum: pkg || parsed.term || '', href: d => `https://www.google.com/search?q=${encodeURIComponent(d)}`});
 
   return `<div class="card">
     <div class="row" style="justify-content:space-between;align-items:flex-start;">

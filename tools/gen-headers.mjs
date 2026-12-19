@@ -16,7 +16,7 @@ const std = meta.trim().replace(/;?\s*$/, '') + '; frame-ancestors \'none\'';
 const strict = std.replace(/connect-src [^;]*/, "connect-src 'self' data: " + [...hosts].sort().map(h => 'https://' + h).join(' '));
 const common = `  X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
-  Permissions-Policy: camera=(self), microphone=(), geolocation=(), payment=(), usb=(), serial=(), bluetooth=(), accelerometer=(), gyroscope=(), magnetometer=(), interest-cohort=()
+  Permissions-Policy: camera=(self), microphone=(), geolocation=(), payment=(), usb=(), serial=(), bluetooth=(), hid=(), accelerometer=(), gyroscope=(), magnetometer=(), ambient-light-sensor=(), clipboard-read=(), display-capture=(), fullscreen=(), midi=(), idle-detection=(), screen-wake-lock=(), xr-spatial-tracking=(), publickey-credentials-get=(), autoplay=(), encrypted-media=(), picture-in-picture=(), sync-xhr=(), interest-cohort=()
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Resource-Policy: same-origin
   Strict-Transport-Security: max-age=31536000

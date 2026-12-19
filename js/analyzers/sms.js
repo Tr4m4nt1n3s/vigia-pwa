@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/sms@v231');
+(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/sms@v232');
 /* =========================================================================
    MÓDULO 4 — Análisis de SMS (smishing) y números de teléfono
    ========================================================================= */
@@ -653,7 +653,7 @@ document.getElementById('phone-analyze-btn').addEventListener('click', ()=>{
   const premium = findings.some(f=>/^Prefijo español de tarificación especial/.test(f.title));
   const wangiri = findings.some(f=>/^Prefijo internacional de riesgo/.test(f.title));
   saveHistory('sms', 'tel: '+raw.trim(), score, {tags: Object.assign({}, premium?{premium:true}:{}, wangiri?{wangiri:true}:{}), findings, module: 'telefono'});
-  const googleQ = 'https://www.google.com/search?q=' + encodeURIComponent(raw.trim());
+  const googleQ = d => 'https://www.google.com/search?q=' + encodeURIComponent(d);   // v232: se construye tras el consentimiento
   const uid = 'ph' + Math.random().toString(36).slice(2,10);
   registerReport(uid, {
     kind: 'telefono', title: 'Informe de análisis de número de teléfono',
@@ -670,7 +670,7 @@ document.getElementById('phone-analyze-btn').addEventListener('click', ()=>{
       <h3>¿Quieres comprobarlo más?</h3>
       <p class="hint">Puedes buscar este número en Internet para saber si otras personas han informado de llamadas o mensajes sospechosos.</p>
       <div class="manual-links">
-        ${privNavLink('google', googleQ, 'Buscar este número ↗')}
+        ${privNavLink('google', googleQ, 'Buscar este número ↗', { datum: raw.trim() })}
         <a href="https://www.listaspam.com/" target="_blank" rel="noopener noreferrer" data-vg-nav="info">Ver reportes en ListaSpam.com ↗</a>
       </div>
       <p class="hint" style="margin-top:8px;font-size:calc(12px * var(--fs-scale));">ListaSpam recoge opiniones y reportes de otros usuarios sobre este número: es orientativo, no una fuente oficial ni una prueba definitiva.</p>

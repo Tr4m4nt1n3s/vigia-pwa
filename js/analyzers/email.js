@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/email@v231');
+(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/email@v232');
 /* =========================================================================
    MÓDULO 2 — Análisis de correo electrónico
    ========================================================================= */

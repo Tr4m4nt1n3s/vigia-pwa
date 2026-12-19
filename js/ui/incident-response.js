@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('ui/incident-response@v231');
+(self.__vigiaParts = self.__vigiaParts || []).push('ui/incident-response@v232');
 /* =========================================================================
    v213 — Technical Consolidation: ver el bloque «v213» (VIGIA_VENDOR, VigiaWorkers, exportación JSON/IOC) y docs/.
    v212 — Incident Response (VIGIA_ROADMAP.md): asistente para quien YA ha hecho clic, dado datos,

@@ -15,10 +15,12 @@ await p.route('**/*', async r => {
   if(u.startsWith('https://api.pwnedpasswords.com/range/')){
     if(r.request().method() === 'OPTIONS') return r.fulfill({ status:204, headers:CORS });
     reqs.push({ url:u, pad:r.request().headers()['add-padding'], ref:r.request().headers()['referer'] || null });
-    const pad = 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA:0\r\n' + 'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB:0';
-    if(mode === 'found') return r.fulfill({ status:200, headers:CORS, body:'0018A45C4D1DEF81644B54AB7F969B88D65:1\r\n' + SUF + ':10434004\r\n' + pad });
-    if(mode === 'notfound') return r.fulfill({ status:200, headers:CORS, body:'0018A45C4D1DEF81644B54AB7F969B88D65:3\r\n' + pad });
-    if(mode === 'padonlymatch') return r.fulfill({ status:200, headers:CORS, body:SUF + ':0\r\n0018A45C4D1DEF81644B54AB7F969B88D65:3' });
+    // v232: un rango real tiene cientos de entradas; los cuerpos de prueba se generan con tamaño realista (sufijos sintéticos, ninguno es el de la contraseña)
+    const mk = (n, cnt) => Array.from({ length:n }, (_, i) => i.toString(16).toUpperCase().padStart(35, '0') + ':' + cnt).join('\r\n');
+    const pad = mk(150, 0).replace(/^0/gm, 'A');
+    if(mode === 'found') return r.fulfill({ status:200, headers:CORS, body:mk(700, 3) + '\r\n' + SUF + ':10434004\r\n' + pad });
+    if(mode === 'notfound') return r.fulfill({ status:200, headers:CORS, body:mk(700, 3) + '\r\n' + pad });
+    if(mode === 'padonlymatch') return r.fulfill({ status:200, headers:CORS, body:mk(700, 3) + '\r\n' + SUF + ':0' });
     if(mode === 'empty') return r.fulfill({ status:200, headers:CORS, body:'' });
     if(mode === 'malformed') return r.fulfill({ status:200, headers:CORS, body:'<html>captcha</html>' });
     if(mode === '429') return r.fulfill({ status:429, headers:CORS, body:'slow down' });
@@ -36,13 +38,14 @@ const result = () => ev(() => document.getElementById('pwn-result').innerText);
 // Funciones puras
 ok('SHA-1 de «password»', await ev(() => pwnSha1Hex('password')) === '5BAA61E4C9B93F3F0682250B6CF8331B7EE68FD8');
 ok('SHA-1 UTF-8 (ñ)', await ev(() => pwnSha1Hex('contraseña')).then(h => /^[0-9A-F]{40}$/.test(h)));
-let r = await ev(s => pwnParseRange('0018A45C4D1DEF81644B54AB7F969B88D65:1\r\n' + s + ':42\r\nFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF:0', s), SUF);
+const big = (n, c) => Array.from({ length:n }, (_, i) => i.toString(16).toUpperCase().padStart(35, '0') + ':' + c).join('\r\n');
+let r = await ev(([s, b]) => pwnParseRange(b + '\r\n' + s + ':42\r\nFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF:0', s), [SUF, big(600, 2)]);
 ok('parse: coincidencia', r.state === 'found' && r.count === 42, r);
-r = await ev(s => pwnParseRange(s.toLowerCase() + ':7', s), SUF);
+r = await ev(([s, b]) => pwnParseRange(b + '\r\n' + s.toLowerCase() + ':7', s), [SUF, big(600, 2)]);
 ok('parse: minúsculas', r.state === 'found' && r.count === 7, r);
-ok('parse: relleno con contador 0 no es coincidencia', (await ev(s => pwnParseRange(s + ':0\r\n0018A45C4D1DEF81644B54AB7F969B88D65:3', s), SUF)).state === 'not_found');
+ok('parse: relleno con contador 0 no es coincidencia', (await ev(([s, b]) => pwnParseRange(b + '\r\n' + s + ':0', s), [SUF, big(600, 2)])).state === 'not_found');
 ok('parse: vacío = inválido', (await ev(s => pwnParseRange('', s), SUF)).state === 'invalid');
-ok('parse: línea mal formada invalida todo', (await ev(s => pwnParseRange(s + ':5\r\nbasura', s), SUF)).state === 'invalid');
+ok('parse: línea mal formada invalida todo', (await ev(([s, b]) => pwnParseRange(b + '\r\n' + s + ':5\r\nbasura', s), [SUF, big(600, 2)])).state === 'invalid');
 ok('parse: sufijo inválido', (await ev(() => pwnParseRange('A:1', 'zz'))).state === 'invalid');
 
 // Flujo de interfaz
@@ -54,9 +57,9 @@ let c = await click(); let d = await dlg('cancel'); await p.waitForTimeout(300);
 ok('diálogo sin permiso de 30 min', !d.acts.includes('session') && d.acts.includes('once'), d.acts);
 ok('diálogo sin prefijo ni contraseña', !/5BAA6|1E4C9B93/i.test(d.t), d.t.slice(0, 200));
 ok('cancelar: ninguna petición', reqs.length === 0 && /No se ha enviado nada/.test(await result()), await result());
-ok('cancelar conserva el campo', await ev(() => document.getElementById('pwn-input').value) === 'password');
+ok('v232: cancelar vacía y oculta el campo', await ev(() => document.getElementById('pwn-input').value) === '' && await ev(() => document.getElementById('pwn-input').type) === 'password');
 // encontrada
-mode = 'found'; await click(); await dlg('once'); await p.waitForFunction(() => /aparece en filtraciones/.test(document.getElementById('pwn-result').innerText), null, { timeout:8000 });
+mode = 'found'; await type('password'); await click(); await dlg('once'); await p.waitForFunction(() => /aparece en filtraciones/.test(document.getElementById('pwn-result').innerText), null, { timeout:8000 });
 ok('una sola petición con prefijo de 5 y Add-Padding', reqs.length === 1 && reqs[0].url === 'https://api.pwnedpasswords.com/range/5BAA6' && reqs[0].pad === 'true', reqs);
 ok('la URL no contiene sufijo ni contraseña', !reqs[0].url.includes(SUF) && new URL(reqs[0].url).pathname === '/range/5BAA6' && !new URL(reqs[0].url).search);
 ok('sin Referer', reqs[0].ref === null, reqs[0].ref);
@@ -80,15 +83,15 @@ ok('relleno con contador 0 no cuenta', true);
 for(const [m, re] of [['empty', /no disponible/i], ['malformed', /no disponible/i], ['429', /429/]]){
   mode = m; await type('password'); await click(); await dlg('once'); await p.waitForFunction(() => /no disponible/i.test(document.getElementById('pwn-result').innerText), null, { timeout:8000 });
   const t = await result(); ok('fallo «' + m + '» = no disponible', re.test(t) && /NO significa/.test(t) && !/No aparece/.test(t), t);
-  ok('fallo «' + m + '» conserva el campo', await ev(() => document.getElementById('pwn-input').value) === 'password');
+  ok('v232: fallo «' + m + '» vacía el campo', await ev(() => document.getElementById('pwn-input').value) === '' && await ev(() => document.getElementById('pwn-input').type) === 'password');
 }
 // modo exclusivamente local
 await ev(() => localStorage.setItem('vigia_local_only', '1')); const nreq = reqs.length;
-await click(); await p.waitForFunction(() => /No se ha enviado nada/.test(document.getElementById('pwn-result').innerText), null, { timeout:8000 });
+await type('password'); await click(); await p.waitForFunction(() => /No se ha enviado nada/.test(document.getElementById('pwn-result').innerText), null, { timeout:8000 });
 ok('modo local: no sale nada', reqs.length === nreq);
 await ev(() => localStorage.removeItem('vigia_local_only'));
 // borrar
-await ev(() => document.getElementById('pwn-clear-btn').click());
+await type('password'); await ev(() => document.getElementById('pwn-clear-btn').click());
 ok('Borrar vacía campo y resultado', await ev(() => document.getElementById('pwn-input').value) === '' && (await result()) === '');
 // límites
 ok('contraseña vacía', (await ev(() => pwnCheckPassword(''))).state === 'empty');

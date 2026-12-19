@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('core/utils-scoring@v231');
+(self.__vigiaParts = self.__vigiaParts || []).push('core/utils-scoring@v232');
 /* =========================================================================
    VIGÍA — utilidades compartidas
    ========================================================================= */
@@ -1944,7 +1944,7 @@ function renderHashBlock(hash, uid, opts){
   const intel = (uid && typeof fiRemember === 'function' && typeof renderFileIntelligence === 'function' && fiRemember(uid, hash)) ? renderFileIntelligence(uid) : '';   // v218
   return `<div class="result-block"><h3>Huella digital del archivo <span class="only-avanzado">(hash SHA-256)</span></h3>
     <div class="hint" style="font-family:var(--mono);word-break:break-all;background:var(--input-bg);padding:8px;border-radius:6px;">${escapeHtml(hash)}</div>
-    <div class="manual-links mt">${privNavLink('virustotal', 'https://www.virustotal.com/gui/file/' + enc, 'Buscar este hash en VirusTotal ↗')}${privNavLink('bazaar', 'https://bazaar.abuse.ch/sample/' + enc + '/', 'Buscar en MalwareBazaar ↗', { cls:'only-avanzado' })}${privNavLink('circl_hashlookup', FI_CIRCL_BASE + enc, 'CIRCL hashlookup (JSON, en el navegador) ↗', { cls:'only-avanzado' })}</div>
+    <div class="manual-links mt">${privNavLink('virustotal', d => 'https://www.virustotal.com/gui/file/' + encodeURIComponent(d), 'Buscar este hash en VirusTotal ↗', { datum: hash })}${privNavLink('bazaar', d => 'https://bazaar.abuse.ch/sample/' + encodeURIComponent(d) + '/', 'Buscar en MalwareBazaar ↗', { cls:'only-avanzado', datum: hash })}${privNavLink('circl_hashlookup', d => FI_CIRCL_BASE + encodeURIComponent(d), 'CIRCL hashlookup (JSON, en el navegador) ↗', { cls:'only-avanzado', datum: hash })}</div>
     <p class="hint only-avanzado">Accesos manuales: no se sube ni se descarga ninguna muestra; solo viaja el hash, y únicamente cuando pulsas el enlace y lo confirmas. La API de MalwareBazaar exige una clave, por eso Vigía no la consulta por ti.</p>${opts && opts.note ? '<p class="hint">' + opts.note + '</p>' : ''}${intel}
   </div>`;
 }

@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/url@v231');
+(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/url@v232');
 /* =========================================================================
    MÓDULO 1 — Análisis de URLs, dominios e IPs
    ========================================================================= */
@@ -854,7 +854,7 @@ async function fetchExternalText(url, opts){
   if(opts.signal){ if(opts.signal.aborted) ctl.abort(); else opts.signal.addEventListener('abort', () => ctl.abort(), { once:true }); }
   if(op){ if(op.ctl.signal.aborted) ctl.abort(); else op.ctl.signal.addEventListener('abort', () => ctl.abort(), { once:true }); }
   try{
-    const res = await fetch(u.href, { method: opts.method || 'GET', headers: opts.headers, body: opts.body, signal: ctl.signal, credentials:'omit', referrerPolicy:'no-referrer', redirect: followRedirects ? 'follow' : 'error' });
+    const res = await fetch(u.href, { method: opts.method || 'GET', headers: opts.headers, body: opts.body, signal: ctl.signal, credentials:'omit', referrerPolicy:'no-referrer', redirect: followRedirects ? 'follow' : 'error', cache: opts.cache });   // v232: opts.cache (p. ej. 'no-store' en Pwned Passwords); sin valor = comportamiento anterior
     if(entry.revoked) throw dropped();
     if(res.url){
       let ru = null; try{ ru = new URL(res.url); }catch(_){ ru = null; }
@@ -2235,7 +2235,7 @@ function eiInternetNlLinks(items){
   return `<div class="result-block"><h3>Prueba manual del correo del dominio</h3>
     <p class="hint">Internet.nl, un servicio público de los Países Bajos, comprueba cómo está configurado el correo de un dominio. Es un acceso manual: Vigía no consulta nada. <b>No dice si este mensaje es auténtico</b>: un dominio bien configurado también puede enviar fraude, y uno mal configurado puede enviar correo legítimo.</p>
     <p class="hint only-avanzado">Comprueba, según el servicio: SPF, DKIM, DMARC, DNSSEC, STARTTLS y DANE. Es una prueba activa: al abrir la página, los servidores de Internet.nl se conectan al DNS y a los servidores de correo del dominio, y el informe queda en un enlace permanente. Vigía no usa su API por lotes.</p>
-    <div class="manual-links">${ok.map(i => privNavLink('internetnl', 'https://internet.nl/mail/' + encodeURIComponent(i.domain) + '/', 'Probar el correo de «' + i.domain + '» ↗')).join('')}</div></div>`;
+    <div class="manual-links">${ok.map(i => privNavLink('internetnl', d => 'https://internet.nl/mail/' + encodeURIComponent(d) + '/', 'Probar el correo de «' + i.domain + '» ↗', { datum: i.domain })).join('')}</div></div>`;
 }
 /* Sección común «Dominios del correo / SMS / QR». cands: [{ domain, role }]. Devuelve '' si no hay nada que ofrecer. */
 function eiDomainSection(cands, uid, origin, opts){
@@ -3282,8 +3282,8 @@ function vgDomainActiveScanBlock(host, isShortener){
   const h = String(host || '').toLowerCase();
   if(!h || isShortener || /^[\d.]+$/.test(h) || h.includes(':') || !h.includes('.') || privInternalHostReason(h)) return '';
   const links = [
-    {dest:'ssllabs', name:'Probar TLS (SSL Labs)', href:'https://www.ssllabs.com/ssltest/analyze.html?d='+encodeURIComponent(h)+'&hideResults=on'},
-    {dest:'securityheaders', name:'Probar cabeceras HTTP (Security Headers)', href:'https://securityheaders.com/?q='+encodeURIComponent(h)+'&hide=on&followRedirects=on'},
+    {dest:'ssllabs', name:'Probar TLS (SSL Labs)', href: d => 'https://www.ssllabs.com/ssltest/analyze.html?d='+encodeURIComponent(d)+'&hideResults=on'},
+    {dest:'securityheaders', name:'Probar cabeceras HTTP (Security Headers)', href: d => 'https://securityheaders.com/?q='+encodeURIComponent(d)+'&hide=on&followRedirects=on'},
   ];
   return `<div class="result-block only-avanzado">
       <h3>Configuración del servidor · escaneo activo</h3>
@@ -3301,16 +3301,16 @@ function renderUrlResult(res){
   const score = computeHeadlineScore(res.findings, 'url');
   saveHistory('url', res.host, score, {unresolved: hasUnknownDestination(res.findings), tags: Object.assign({domain: res.host}, brand?{brand}:{}), findings: res.findings});
   const manualLinks = [
-    {dest:'urlscan', name:'urlscan.io', href:'https://urlscan.io/search/#'+encodeURIComponent(res.host)},
-    {dest:'scanmalware', name:'ScanMalware', href:'https://scanmalware.com/search?q='+encodeURIComponent(res.host)},
-    {dest:'virustotal', name:'VirusTotal', href:'https://www.virustotal.com/gui/domain/'+encodeURIComponent(res.host)},
-    {dest:'gtransparency', name:'Google Transparency Report', href:'https://transparencyreport.google.com/safe-browsing/search?url='+encodeURIComponent(res.host)},
-    {dest:'urlvoid', name:'URLVoid', href:'https://www.urlvoid.com/scan/'+encodeURIComponent(res.host)+'/'},
+    {dest:'urlscan', name:'urlscan.io', href: d => 'https://urlscan.io/search/#'+encodeURIComponent(d)},
+    {dest:'scanmalware', name:'ScanMalware', href: d => 'https://scanmalware.com/search?q='+encodeURIComponent(d)},
+    {dest:'virustotal', name:'VirusTotal', href: d => 'https://www.virustotal.com/gui/domain/'+encodeURIComponent(d)},
+    {dest:'gtransparency', name:'Google Transparency Report', href: d => 'https://transparencyreport.google.com/safe-browsing/search?url='+encodeURIComponent(d)},
+    {dest:'urlvoid', name:'URLVoid', href: d => 'https://www.urlvoid.com/scan/'+encodeURIComponent(d)+'/'},
     {dest:'phishtank', name:'PhishTank (pega tú el enlace)', href:'https://phishtank.com/'},
-    {dest:'whois', name:'Whois', href:'https://who.is/whois/'+encodeURIComponent(res.host)},
-    {dest:'crtsh', name:'crt.sh (certificados emitidos)', href:'https://crt.sh/?q='+encodeURIComponent(res.host)},
-    {dest:'mxtoolbox', name:'MXToolbox (listas de bloqueo del dominio)', href:'https://mxtoolbox.com/SuperTool.aspx?action=blacklist%3a'+encodeURIComponent(res.host)+'&run=toolpage'},
-    {dest:'viewdns', name:'ViewDNS (historial de IP del dominio)', href:'https://viewdns.info/iphistory/?domain='+encodeURIComponent(res.host)},
+    {dest:'whois', name:'Whois', href: d => 'https://who.is/whois/'+encodeURIComponent(d)},
+    {dest:'crtsh', name:'crt.sh (certificados emitidos)', href: d => 'https://crt.sh/?q='+encodeURIComponent(d)},
+    {dest:'mxtoolbox', name:'MXToolbox (listas de bloqueo del dominio)', href: d => 'https://mxtoolbox.com/SuperTool.aspx?action=blacklist%3a'+encodeURIComponent(d)+'&run=toolpage'},
+    {dest:'viewdns', name:'ViewDNS (historial de IP del dominio)', href: d => 'https://viewdns.info/iphistory/?domain='+encodeURIComponent(d)},
   ];
   const intelUid = 'intel' + Math.random().toString(36).slice(2,10);
   const uid = 'u' + Math.random().toString(36).slice(2,10);
@@ -3836,15 +3836,15 @@ function renderIpResult(res){
     disclaimer:'Análisis heurístico de formato y rango. Vigía no mantiene una base de datos propia de IPs maliciosas; la reputación real debe verificarse en las fuentes externas enlazadas.'
   });
   const manualLinks = [
-    {dest:'abuseipdb', name:'AbuseIPDB', href:'https://www.abuseipdb.com/check/'+encodeURIComponent(res.ip)},
-    {dest:'virustotal', name:'VirusTotal', href:'https://www.virustotal.com/gui/ip-address/'+encodeURIComponent(res.ip)},
-    {dest:'shodan', name:'Shodan', href:'https://www.shodan.io/host/'+encodeURIComponent(res.ip)},
-    {dest:'ipinfo', name:'IPinfo', href:'https://ipinfo.io/'+encodeURIComponent(res.ip)},
-    {dest:'greynoise', name:'GreyNoise Visualizer', href:'https://viz.greynoise.io/ip/'+encodeURIComponent(res.ip)},
-    {dest:'ripestat', name:'RIPEstat', href:'https://stat.ripe.net/app/launchpad/'+encodeURIComponent(res.ip)},
-    {dest:'threatfox', name:'ThreatFox', href:'https://threatfox.abuse.ch/browse.php?search=ioc%3A'+encodeURIComponent(res.ip)},
-    {dest:'mxtoolbox', name:'MXToolbox (listas de bloqueo de la IP)', href:'https://mxtoolbox.com/SuperTool.aspx?action=blacklist%3a'+encodeURIComponent(res.ip)+'&run=toolpage'},
-    {dest:'viewdns', name:'ViewDNS (otros sitios en esta IP)', href:'https://viewdns.info/reverseip/?host='+encodeURIComponent(res.ip)+'&t=1'},
+    {dest:'abuseipdb', name:'AbuseIPDB', href: d => 'https://www.abuseipdb.com/check/'+encodeURIComponent(d)},
+    {dest:'virustotal', name:'VirusTotal', href: d => 'https://www.virustotal.com/gui/ip-address/'+encodeURIComponent(d)},
+    {dest:'shodan', name:'Shodan', href: d => 'https://www.shodan.io/host/'+encodeURIComponent(d)},
+    {dest:'ipinfo', name:'IPinfo', href: d => 'https://ipinfo.io/'+encodeURIComponent(d)},
+    {dest:'greynoise', name:'GreyNoise Visualizer', href: d => 'https://viz.greynoise.io/ip/'+encodeURIComponent(d)},
+    {dest:'ripestat', name:'RIPEstat', href: d => 'https://stat.ripe.net/app/launchpad/'+encodeURIComponent(d)},
+    {dest:'threatfox', name:'ThreatFox', href: d => 'https://threatfox.abuse.ch/browse.php?search=ioc%3A'+encodeURIComponent(d)},
+    {dest:'mxtoolbox', name:'MXToolbox (listas de bloqueo de la IP)', href: d => 'https://mxtoolbox.com/SuperTool.aspx?action=blacklist%3a'+encodeURIComponent(d)+'&run=toolpage'},
+    {dest:'viewdns', name:'ViewDNS (otros sitios en esta IP)', href: d => 'https://viewdns.info/reverseip/?host='+encodeURIComponent(d)+'&t=1'},
   ];
   const geoUid = uid + 'g';
   return `<div class="card">

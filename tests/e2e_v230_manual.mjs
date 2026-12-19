@@ -12,7 +12,9 @@ await p.route('**/*', r => r.request().url().startsWith(base) ? r.continue() : (
 await p.goto(base + '/'); await p.waitForFunction(() => typeof renderUrlResult === 'function' && typeof renderIpResult === 'function');
 let n = 0, bad = 0; const ok = (name, c, x) => { n++; if(!c){ bad++; console.log('FAIL ' + name + (x !== undefined ? ' ' + JSON.stringify(x) : '')); } else console.log('PASS ' + name); };
 const ev = (f, a) => p.evaluate(f, a);
-const links = html => ev(h => { const d = document.createElement('div'); d.innerHTML = h; return [...d.querySelectorAll('a[data-vg-nav]')].map(a => ({ dest:a.dataset.vgNav, href:a.href, rel:a.rel, target:a.target })); }, html);
+// v232 (B08): los destinos con datos son botones con ficha en memoria (sin href); la dirección se construye tras el consentimiento.
+const links = html => ev(h => { const d = document.createElement('div'); d.innerHTML = h; const out = [...d.querySelectorAll('a[data-vg-nav]')].map(a => ({ dest:a.dataset.vgNav, href:a.href, rel:a.rel, target:a.target }));
+  d.querySelectorAll('button[data-vg-go]').forEach(b => { const spec = _privNavSpecs.get(b.dataset.vgGo); out.push({ dest:b.dataset.vgNav, href:privNavResolve(spec), btn:true, noHref:!b.hasAttribute('href'), token:b.dataset.vgGo }); }); return out; }, html);
 
 let html = await ev(() => renderUrlResult(analyzeSingleUrl('https://ejemplo-prueba.com/a')));
 let l = await links(html);
@@ -20,7 +22,7 @@ const mx = l.find(x => x.dest === 'mxtoolbox'), vd = l.find(x => x.dest === 'vie
 ok('dominio: MXToolbox solo con el dominio', mx && mx.href.startsWith('https://mxtoolbox.com/SuperTool.aspx?action=blacklist%3aejemplo-prueba.com'), mx);
 ok('dominio: ViewDNS historial de IP', vd && vd.href === 'https://viewdns.info/iphistory/?domain=ejemplo-prueba.com', vd);
 ok('dominio: CyberChef sin datos', cc && cc.href === 'https://gchq.github.io/CyberChef/' && !/input=|#/.test(cc.href), cc);
-ok('enlaces con noopener/noreferrer y pestaña nueva', [mx, vd, cc].every(x => x && /noopener/.test(x.rel) && /noreferrer/.test(x.rel) && x.target === '_blank'));
+ok('enlace informativo con noopener/noreferrer y pestaña nueva; los de datos son botones', cc && /noopener/.test(cc.rel) && /noreferrer/.test(cc.rel) && cc.target === '_blank' && mx.btn && vd.btn && mx.noHref && vd.noHref);
 ok('MXToolbox/ViewDNS avisan antes de abrir (data)', await ev(() => EXTERNAL_NAV.mxtoolbox.data === true && EXTERNAL_NAV.viewdns.data === true && EXTERNAL_NAV.cyberchef.data === false));
 ok('bloque técnico: solo en modo avanzado', /only-avanzado[\s\S]*mxtoolbox/.test(html.replace(/\s+/g, ' ')) || html.includes('only-avanzado'));
 

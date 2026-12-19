@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('privacy/privacy-center@v231');
+(self.__vigiaParts = self.__vigiaParts || []).push('privacy/privacy-center@v232');
 /* =========================================================================
    v209 — CENTRO DE PRIVACIDAD (núcleo)
    Un único punto de decisión para todo lo que puede salir del dispositivo y para lo que se guarda en él.
@@ -187,20 +187,49 @@ function privNavAllowed(dest, url){
   const d = EXTERNAL_NAV[dest];
   return d ? safeHttpUrl(url, { hosts: d.hosts }) : null;
 }
-/* Enlace externo validado. opts.cls / opts.style opcionales. Si el destino o la dirección no son válidos, no se genera enlace. */
+/* v232 (B08) — Enlaces externos.
+   · Destino SIN datos del análisis (data:false: páginas informativas, CyberChef vacío, PhishTank sin dirección…): enlace <a> normal con noopener noreferrer.
+   · Destino QUE RECIBE datos del análisis (data:true): NUNCA un <a href> con los datos. Se genera un <button type="button"> accesible (teclado y lector de pantalla)
+     que solo lleva una ficha en memoria { destino, dato, constructor }. Así el dato no aparece en el DOM, ni en «copiar dirección del enlace», ni en el menú contextual,
+     ni en el clic central, el arrastre, la vista previa del navegador o las extensiones que leen enlaces.
+   · La dirección se CONSTRUYE después del consentimiento (botón «Abrir» o «Copiar dirección» del diálogo) y se vuelve a validar entonces: proveedor del registro, https,
+     sin credenciales, host del destino, red no interna, que viaje el dato autorizado y que el modo exclusivamente local no esté activo.
+   · `href` puede ser un texto (dirección ya construida por quien llama: solo para direcciones que no contienen datos del análisis, p. ej. el informe que ya devolvió el servicio)
+     o una función dato => dirección. `opts.datum` es el dato que se muestra en el diálogo y con el que se construye. */
+const PRIV_NAV_MAX_SPECS = 400;
+const _privNavSpecs = new Map();   // ficha -> { dest, build, datum }: solo en memoria; se vacía al borrar la sesión
+let _privNavSeq = 0, _privNavBusy = false;
+function privNavRegister(dest, build, datum){
+  const token = 'vgn' + (++_privNavSeq).toString(36);
+  _privNavSpecs.set(token, { dest, build, datum });
+  while(_privNavSpecs.size > PRIV_NAV_MAX_SPECS) _privNavSpecs.delete(_privNavSpecs.keys().next().value);
+  return token;
+}
 function privNavLink(dest, href, label, opts){
   opts = opts || {};
   const d = EXTERNAL_NAV[dest];
-  const url = privNavAllowed(dest, href);
-  if(!d || !url) return '<span class="hint">' + privEsc(label) + ' (enlace no disponible)</span>';
-  return '<a href="' + privEsc(url) + '" target="_blank" rel="noopener noreferrer" data-vg-nav="' + privEsc(dest) + '"' + (d.data ? ' data-vg-data="1"' : '') +
+  const none = '<span class="hint">' + privEsc(label) + ' (enlace no disponible)</span>';
+  if(!d) return none;
+  const datum = opts.datum == null ? '' : String(opts.datum).slice(0, 300);
+  if(d.data === true){
+    let build = href;
+    if(typeof href === 'string'){ if(!privNavAllowed(dest, href)) return none; build = () => href; }
+    if(typeof build !== 'function') return none;
+    const token = privNavRegister(dest, build, datum);
+    return '<button type="button" class="vg-nav-btn' + (opts.cls ? ' ' + privEsc(opts.cls) : '') + '" data-vg-go="' + token + '" data-vg-nav="' + privEsc(dest) + '" aria-haspopup="dialog"' +
+      (opts.style ? ' style="' + privEsc(opts.style) + '"' : '') + '>' + privEsc(label) + '</button>';
+  }
+  const url = privNavAllowed(dest, typeof href === 'function' ? href(datum) : href);
+  if(!url) return none;
+  return '<a href="' + privEsc(url) + '" target="_blank" rel="noopener noreferrer" data-vg-nav="' + privEsc(dest) + '"' +
     (opts.cls ? ' class="' + privEsc(opts.cls) + '"' : '') + (opts.style ? ' style="' + privEsc(opts.style) + '"' : '') + '>' + privEsc(label) + '</a>';
 }
-/* Lista de enlaces de verificación manual para un dominio/IP: no se generan si el objetivo es interno/privado. */
+/* Lista de enlaces de verificación manual para un dominio/IP: no se generan si el objetivo es interno/privado.
+   Cada elemento: { dest, name, href (texto o función dato => dirección), datum? }; si no trae `datum` se usa `target`. */
 function privNavLinks(list, target, suffix){
   const bad = target ? privInternalHostReason(target) : null;
   if(bad) return '<span class="hint">Enlaces de verificación no mostrados: ' + privEsc(bad) + '. Vigía no pone nombres ni direcciones de redes internas en enlaces a servicios de terceros.</span>';
-  return list.map(l => privNavLink(l.dest, l.href, l.name + (suffix == null ? '' : suffix))).join('');
+  return list.map(l => privNavLink(l.dest, l.href, l.name + (suffix == null ? '' : suffix), { datum: l.datum != null ? l.datum : target })).join('');
 }
 function privLogName(id){
   if(EXTERNAL_PROVIDERS[id]) return EXTERNAL_PROVIDERS[id].name;
@@ -241,6 +270,52 @@ async function privHandleNavClick(a, e){
   privLogExternal('nav:' + destId, url, true);
   try{ window.open(url, '_blank', 'noopener,noreferrer'); }catch(_){ /* nada */ }
 }
+/* v232 (B08) — construye y REVALIDA la dirección en el momento de usarla (tras el consentimiento). Devuelve la dirección o null. */
+function privNavResolve(spec){
+  const d = spec && EXTERNAL_NAV[spec.dest];
+  if(!d || d.data !== true || typeof spec.build !== 'function') return null;                // proveedor/destino no registrado
+  let raw; try{ raw = spec.build(spec.datum); }catch(_){ return null; }
+  const url = typeof raw === 'string' ? privNavAllowed(spec.dest, raw) : null;              // https, sin credenciales ni espacios, host del registro
+  if(!url) return null;
+  let u; try{ u = new URL(url); }catch(_){ return null; }
+  if(privInternalHostReason(u.hostname)) return null;                                      // nunca nombres ni redes internas
+  if(spec.datum && raw.indexOf(encodeURIComponent(spec.datum)) < 0 && raw.indexOf(spec.datum) < 0) return null;   // debe viajar el dato autorizado
+  return url;
+}
+async function privHandleNavGo(btn){
+  const token = btn.getAttribute('data-vg-go');
+  const spec = _privNavSpecs.get(token);
+  const d = spec ? EXTERNAL_NAV[spec.dest] : null;
+  if(!spec || !d || d.data !== true || _privNavBusy) return;   // ficha ausente (sesión borrada o botón manipulado) o diálogo ya abierto: no se abre nada
+  _privNavBusy = true;
+  try{
+    const local = isLocalOnlyMode();
+    const what = spec.datum || d.name;
+    const sens = spec.datum ? privDetectSensitiveText(spec.datum) : [];
+    const warn = sens.length ? '<ul class="vg-warn"><li>El dato parece contener ' + sens.map(privEsc).join(', ') + '. Si abres el enlace, esa web lo recibirá.</li></ul>' : '';
+    const body = `<p>${local ? 'Modo exclusivamente local activado: Vigía no abre enlaces que lleven datos de tu análisis a un tercero.' : 'Vas a abrir un sitio externo en otra pestaña. Es navegación voluntaria: Vigía no consulta nada por ti.'}</p>
+      <section class="vg-prov"><h3>${privEsc(d.name)} <code>${privEsc(d.hosts.join(', '))}</code></h3><dl>${spec.datum ? '<dt>Dato que se enviará</dt><dd><code>' + privEsc(spec.datum.length > 300 ? spec.datum.slice(0, 300) + '…' : spec.datum) + '</code></dd>' : ''}<dt>Qué datos viajan en la dirección</dt><dd>${privEsc(d.sends)}</dd></dl></section>
+      ${d.active ? '<ul class="vg-warn"><li><b>Escaneo activo:</b> al abrir la página, sus servidores se conectan al dominio indicado y lo prueban ahora mismo (no es una consulta histórica). Úsalo solo con dominios tuyos o con permiso de su titular.</li></ul>' : ''}${warn}
+      <p class="vg-small">${local ? 'La dirección no se ha generado. Si lo decides, puedes copiarla y abrirla tú.' : 'La dirección se genera solo si eliges «Abrir» o «Copiar dirección». Esa web verá tu IP y lo que lleva la dirección, y se rige por su propia política de privacidad. Se abre sin enviar la página de origen (noopener, noreferrer).'}</p>`;
+    const buttons = local
+      ? [{ id:'cancel', label:'Cerrar', focus:true }, { id:'copy', label:'Copiar dirección' }]
+      : [{ id:'cancel', label:'Cancelar', focus:true }, { id:'open', label:'Abrir', primary:true }, { id:'copy', label:'Copiar dirección' }];
+    const r = await vgDialog({ title: local ? 'Enlace bloqueado por el modo local' : 'Abrir un sitio externo', bodyHtml: body, buttons });
+    if(r.act === 'copy'){
+      const url = privNavResolve(spec);
+      if(!url){ privLogExternal('nav:' + spec.dest, what, false); await vgDialog({ title:'No se puede generar la dirección', bodyHtml:'<p>La dirección no supera la comprobación de seguridad (destino o dato no autorizado). No se ha copiado nada.</p>', buttons:[{ id:'ok', label:'Entendido', primary:true, focus:true }] }); return; }
+      const ok = await privCopyText(url); privLogExternal('nav:' + spec.dest, 'dirección copiada: ' + url, false);
+      if(!ok) await vgDialog({ title:'No se pudo copiar', bodyHtml:'<p>Tu navegador no permite copiar desde aquí. Selecciona y copia la dirección manualmente:</p><div class="vg-now"><pre>' + privEsc(url.length > 600 ? url.slice(0, 600) + '…' : url) + '</pre></div>', buttons:[{ id:'ok', label:'Entendido', primary:true, focus:true }] });
+      return;
+    }
+    if(r.act !== 'open' || isLocalOnlyMode()){ privLogExternal('nav:' + spec.dest, what, false); return; }   // el modo local se revisa DE NUEVO antes de abrir
+    const url = privNavResolve(spec);
+    if(!url){ privLogExternal('nav:' + spec.dest, what, false); await vgDialog({ title:'No se puede abrir el enlace', bodyHtml:'<p>La dirección no supera la comprobación de seguridad (destino o dato no autorizado). No se ha abierto nada.</p>', buttons:[{ id:'ok', label:'Entendido', primary:true, focus:true }] }); return; }
+    privLogExternal('nav:' + spec.dest, url, true);
+    try{ window.open(url, '_blank', 'noopener,noreferrer'); }catch(_){ /* nada */ }
+  }finally{ _privNavBusy = false; }
+}
+document.addEventListener('click', e => { const b = e.target && e.target.closest ? e.target.closest('button[data-vg-go]') : null; if(b){ e.preventDefault(); e.stopPropagation(); privHandleNavGo(b); } }, true);
 document.addEventListener('click', e => { const a = e.target && e.target.closest ? e.target.closest('a[data-vg-nav]') : null; if(a) privHandleNavClick(a, e); }, true);
 document.addEventListener('auxclick', e => { const a = e.target && e.target.closest ? e.target.closest('a[data-vg-nav][data-vg-data]') : null; if(a){ e.preventDefault(); e.stopPropagation(); if(e.button === 1) privHandleNavClick(a, e); } }, true);
 /* Limpiar resultados cancela las comprobaciones externas en curso (su respuesta ya no se mostraría). */
@@ -708,7 +783,7 @@ let _privSessionBlock = false, _privSessionEpoch = 0;
 function privSessionBlocked(){ return _privSessionBlock; }
 function privSessionUnblock(){ _privSessionBlock = false; }
 function privGuardOutputs(){
-  const ids = ['url-results', 'email-results', 'apps-results', 'sms-results', 'archivos-results', 'ir-results', 'myip-result', 'webrtc-leak-result'];
+  const ids = ['url-results', 'email-results', 'apps-results', 'sms-results', 'archivos-results', 'ir-results', 'myip-result', 'webrtc-leak-result', 'pwn-result'];
   const desc = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
   ids.forEach(id => {
     const el = document.getElementById(id); if(!el || el._vgGuarded) return; el._vgGuarded = true;
@@ -746,10 +821,11 @@ function privClearSession(){
     if(t === 'file'){ try{ el.value = ''; }catch(_){ /* nada */ } done.forms++; return; }
     if(el.value){ el.value = ''; done.forms++; }
   });
-  ['url-results', 'email-results', 'apps-results', 'sms-results', 'archivos-results', 'ir-results', 'myip-result', 'webrtc-leak-result'].forEach(id => {
+  ['url-results', 'email-results', 'apps-results', 'sms-results', 'archivos-results', 'ir-results', 'myip-result', 'webrtc-leak-result', 'pwn-result'].forEach(id => {
     const el = document.getElementById(id); if(el && el.innerHTML !== ''){ el.innerHTML = ''; done.results++; }
   });
   document.querySelectorAll('.panel' + keepPanels + ' [id$="-status"], #url-count-hint, #share-status').forEach(el => { el.textContent = ''; if(el.id === 'share-status') el.style.display = 'none'; });
+  try{ if(typeof window.vigiaPwnReset === 'function') window.vigiaPwnReset('session_cleared'); }catch(_){ /* v232: pwn-input, pwn-show y pwn-result; cancela la consulta en curso y descarta resultados tardíos */ }
   try{ shareClearChoice(); }catch(_){ /* nada */ }
   try{ if(typeof setShotPreview === 'function') setShotPreview(null); }catch(_){ /* nada */ }
   document.querySelectorAll('.panel' + keepPanels + ' img[src^="blob:"]').forEach(i => { i.removeAttribute('src'); i.style.display = 'none'; });
@@ -759,6 +835,7 @@ function privClearSession(){
   privFreeTemporaryData({ all: true });
   try{ Object.keys(emailAuthCache).forEach(k => { delete emailAuthCache[k]; }); }catch(_){ /* nada */ }
   try{ if(typeof ceClearAll === 'function') ceClearAll(); }catch(_){ /* v217: evidencia externa en memoria */ }
+  try{ _privNavSpecs.clear(); }catch(_){ /* v232: fichas de enlaces con datos */ }
   return done;
 }
 

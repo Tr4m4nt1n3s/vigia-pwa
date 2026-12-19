@@ -62,7 +62,7 @@
      - Alojamiento: en GitHub Pages NO se pueden fijar cabeceras HTTP. Si algún día se aloja donde sí (Netlify/Cloudflare
        Pages _headers, Vercel, nginx...), añadir como cabeceras: Content-Security-Policy con la misma política MÁS
        frame-ancestors 'none'; X-Content-Type-Options: nosniff; Referrer-Policy: no-referrer;
-       Permissions-Policy: camera=(self), microphone=(), geolocation=(), payment=(); Cross-Origin-Opener-Policy: same-origin;
+       Permissions-Policy: camera=(self) y el resto de funciones sensibles cerradas (la lista completa la genera tools/gen-headers.mjs); Cross-Origin-Opener-Policy: same-origin;
        Strict-Transport-Security (si es dominio propio). Ninguna de ellas puede aplicarse desde <meta>. -->
 <!-- v223 — CSP sin 'unsafe-inline' en scripts NI en hojas de estilo (verificado en Chromium real, sin una sola violación en consola):
      - script-src ya NO lleva 'unsafe-inline': los 16 bloques <script> inline pasaron a archivos externos de js/ (scripts clásicos, mismo orden y

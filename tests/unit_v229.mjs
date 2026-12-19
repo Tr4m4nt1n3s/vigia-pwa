@@ -12,7 +12,7 @@ t('PhishTank no envía datos y los demás sí', () => { assert.equal(NAV.phishta
 t('el diálogo muestra el aviso de escaneo activo', () => assert.match(src, /d\.active \? .*Escaneo activo/));
 t('PhishTank se enlaza sin dominio (se pega a mano)', () => assert.match(url, /dest:'phishtank'[^\n]*href:'https:\/\/phishtank\.com\/'/));
 t('escaneos activos: solo bloque técnico, con hide y sin IP/acortador/interno', () => {
-  assert.match(url, /hideResults=on/); assert.match(url, /q='\+encodeURIComponent\(h\)\+'&hide=on/);
+  assert.match(url, /hideResults=on/); assert.match(url, /q='\+encodeURIComponent\(d\)\+'&hide=on/);
   const f = /function vgDomainActiveScanBlock[\s\S]*?\n\}\n/.exec(url)[0];
   assert.match(f, /isShortener/); assert.match(f, /privInternalHostReason/); assert.match(f, /only-avanzado/); assert.ok(!/only-sencillo/.test(f));
 });
