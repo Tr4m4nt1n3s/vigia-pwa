@@ -1,1 +1,10 @@
+# Sistema
 .DS_Store
+# Dependencias de desarrollo (se restauran con npm ci; package-lock.json SI se versiona)
+node_modules/
+# Salida del empaquetado publicable y temporales de las herramientas
+dist/
+.syntax-check.js
+.syntax-check.mjs
+# Parches de entrega entre versiones: no forman parte del repositorio ni del paquete publicable
+*.patch
