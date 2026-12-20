@@ -31,5 +31,5 @@ imagen (+ OCR opcional, worker terminado al cancelar), documento (señal hasta e
 - Las fases síncronas largas de un motor (p. ej. un parser) no se interrumpen: su resultado se descarta. Solo cancelan de verdad el ZIP/OOXML/APK/IPA, el recorrido profundo de comprimidos, el OCR, la cámara y las peticiones externas.
 - Si se cancela mientras el diálogo de permiso de un servicio está abierto, el diálogo sigue visible hasta cerrarlo; después la consulta se descarta (la operación ya no está viva).
 - La navegación fuera de un módulo abandona su análisis sin avisar (decisión del enunciado: «abandonar el flujo»).
-- `e2e_update.mjs` necesita el historial git (commits v225/v230/v231); el ZIP recibido no lo trae.
+- `e2e_update.mjs`: el recuento de entradas precacheadas pasa de 34 a 35 porque `js/core/runs.js` entra en la lista del Service Worker (corregido tras el fallo de CI). Esa prueba necesita el historial git; se comprobó con un repositorio temporal que usa la v233 como versión previa (TODO OK).
 - Sin verificar: lector de pantalla real, dispositivos físicos, PDF extremo a extremo.
