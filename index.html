@@ -817,7 +817,7 @@
         <button class="btn" id="shot-analyze-btn">Extraer texto y analizar</button>
         <button class="btn ghost" id="shot-cancel-btn" style="display:none;">Cancelar</button>
         <button class="btn ghost" id="shot-clear-btn">Limpiar</button>
-        <span id="shot-status" class="hint"></span>
+        <span id="shot-status" class="hint" role="status" aria-live="polite"></span>
       </div>
       <img id="shot-preview" style="max-width:100%;max-height:360px;width:auto;object-fit:contain;border-radius:8px;margin-top:12px;display:none;border:1px solid var(--line);">
       <!-- Petición del usuario: la vista previa de la captura solo tenía max-width:100%, sin
@@ -938,7 +938,7 @@
       <div class="row mt">
         <button class="btn" id="store-analyze-btn">Buscar aplicación</button>
         <button class="btn ghost" id="store-clear-btn">Limpiar</button>
-        <span id="store-status" class="hint"></span>
+        <span id="store-status" class="hint" role="status" aria-live="polite"></span>
       </div>
     </div>
 
@@ -1017,7 +1017,7 @@
       <div class="row mt">
         <button class="btn" id="appfile-analyze-btn">Extraer y analizar app</button>
         <button class="btn ghost" id="appfile-clear-btn">Limpiar</button>
-        <span id="appfile-status" class="hint"></span>
+        <span id="appfile-status" class="hint" role="status" aria-live="polite"></span>
       </div>
     </div>
 
@@ -1125,7 +1125,7 @@
         <label class="chip" style="display:inline-flex;gap:6px;align-items:center;margin:6px 0;"><input type="checkbox" id="image-ocr-opt"> <span>Reconocer también el texto de la imagen (OCR; descarga el motor la primera vez)</span></label>
         <button class="btn" id="image-analyze-btn">Analizar imagen</button>
         <button class="btn ghost" id="image-clear-btn">Limpiar</button>
-        <span id="image-status" class="hint"></span>
+        <span id="image-status" class="hint" role="status" aria-live="polite"></span>
       </div>
     </div>
 
@@ -1145,7 +1145,7 @@
         <button class="btn" id="qr-analyze-btn">Analizar QR subido</button>
         <button class="btn ghost" id="qr-live-btn"><svg aria-hidden="true" style="width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px;margin-right:6px;"><use href="#icon-camera"></use></svg>Escanear en directo con la cámara</button>
         <button class="btn ghost" id="qr-clear-btn">Limpiar</button>
-        <span id="qr-status" class="hint"></span>
+        <span id="qr-status" class="hint" role="status" aria-live="polite"></span>
       </div>
       <div id="qr-live-wrap" class="mt" style="display:none;">
         <video id="qr-video" playsinline style="width:100%;border-radius:8px;border:1px solid var(--line);background:#000;"></video>
@@ -1163,7 +1163,7 @@
       <div class="row mt">
         <button class="btn" id="exe-analyze-btn">Analizar ejecutable/script</button>
         <button class="btn ghost" id="exe-clear-btn">Limpiar</button>
-        <span id="exe-status" class="hint"></span>
+        <span id="exe-status" class="hint" role="status" aria-live="polite"></span>
       </div>
     </div>
 
@@ -1175,7 +1175,7 @@
       <div class="row mt">
         <button class="btn" id="archive-analyze-btn">Analizar comprimido</button>
         <button class="btn ghost" id="archive-clear-btn">Limpiar</button>
-        <span id="archive-status" class="hint"></span>
+        <span id="archive-status" class="hint" role="status" aria-live="polite"></span>
       </div>
     </div>
 
@@ -1187,7 +1187,7 @@
       <div class="row mt">
         <button class="btn" id="doc-analyze-btn">Analizar documento</button>
         <button class="btn ghost" id="doc-clear-btn">Limpiar</button>
-        <span id="doc-status" class="hint"></span>
+        <span id="doc-status" class="hint" role="status" aria-live="polite"></span>
       </div>
     </div>
 
@@ -1314,11 +1314,14 @@
 </div>
 </footer>
 
+<div id="vg-run-live" class="visually-hidden" role="status" aria-live="polite" aria-atomic="true"></div>
 <script src="js/ui/navigation.js"></script>
 
 <script src="js/privacy/privacy-center.js"></script>
 
 <script src="js/core/platform.js"></script>
+
+<script src="js/core/runs.js"></script>
 <script type="module" src="js/modules/export.js"></script>
 
 <script src="js/core/utils-scoring.js"></script>

@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/files@v233');
+(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/files@v234');
 /* =========================================================================
    MÓDULO 5 — Análisis de archivos: imágenes y documentos ofimáticos/PDF
    ========================================================================= */
@@ -1097,6 +1097,7 @@ async function ocrImageToText(file, opts){
   await ensureTesseract(); let worker = null, timer = null;
   try{
     worker = await Tesseract.createWorker('spa+eng', Tesseract.OEM.LSTM_ONLY, { ...ocrWorkerOptions(), logger: opts.onProgress ? (m => { try{ opts.onProgress(m); }catch(_){ /* nada */ } }) : undefined });
+    if(typeof run.onWorker === 'function') run.onWorker(worker);   // v234: la ejecución puede terminar el worker al cancelar
     timer = setTimeout(() => { run.timedOut = true; if(worker) worker.terminate().catch(() => {}); }, OCR_TIMEOUT_MS);
     const { data } = await worker.recognize(prepared); return { text:String(data.text || '').slice(0, 50000), confidence: data.confidence != null ? Number(data.confidence) : null, engine:'tesseract' };
   } finally { if(timer) clearTimeout(timer); if(worker){ try{ await worker.terminate(); }catch(_){ /* ya terminado */ } } }
@@ -2148,7 +2149,7 @@ function analyzeRtfBytes(bytes){
   return { findings, hyperlinks: [...new Set(urls)], meta:'documento RTF', fieldCoverage: struct.coverage };
 }
 
-async function analyzeDocumentFile(file){
+async function analyzeDocumentFile(file, opts){   // v234: opts.signal llega al lector de ZIP/OOXML
   const buf = await readFileAsArrayBuffer(file);
   const bytes = new Uint8Array(buf);
   const sig = detectMagicSignature(bytes);
@@ -2156,7 +2157,7 @@ async function analyzeDocumentFile(file){
   let result;
 
   if(sig.type === 'ZIP'){
-    result = await analyzeOoxmlZip(file, bytes);
+    result = await analyzeOoxmlZip(file, bytes, { signal: opts && opts.signal });
   } else if(sig.type === 'OLE2'){
     result = analyzeOle2Legacy(bytes, ext);
   } else if(sig.type === 'PDF'){
@@ -2185,24 +2186,27 @@ function renderFileHyperlinks(hyperlinks){
 }
 
 document.getElementById('image-analyze-btn').addEventListener('click', async ()=>{
-  const f = document.getElementById('image-file').files[0];
+  const fileInput = document.getElementById('image-file'); const f = fileInput.files[0];
   const status = document.getElementById('image-status');
   const out = document.getElementById('archivos-results');
-  if(!f){ out.innerHTML = '<p class="hint">Selecciona una imagen.</p>'; return; }
+  if(!f){ VigiaRuns.say('archivos-results', '<p class="hint">Selecciona una imagen.</p>'); return; }
   const sizeErr = validateFileSize(f, MAX_GENERIC_FILE_SIZE);
-  if(sizeErr){ out.innerHTML = sizeErr; return; }
+  if(sizeErr){ VigiaRuns.say('archivos-results', sizeErr); return; }
+  const run = VigiaRuns.begin('archivos-results', { key:'image', button: document.getElementById('image-analyze-btn'), statusEl: status, mode:'image', inputs:[fileInput], label:'Análisis de imagen' });   // v234
+  if(!run) return;
   try{
-    status.innerHTML = '<span class="spinner"></span> analizando cabeceras y contenido…';
-    const res = await analyzeImageFile(f);
+    run.stage('analizando cabeceras y contenido…');
+    const res = await run.guard(analyzeImageFile(f));
     let ocrRes = null;
     if(document.getElementById('image-ocr-opt') && document.getElementById('image-ocr-opt').checked && !res.blocked){
-      status.innerHTML = '<span class="spinner"></span> reconociendo el texto de la imagen (OCR)…';
-      const run = {}; ocrRes = await analyzeImageOcr(f, { run, onProgress: m => { if(m && m.status === 'recognizing text') status.innerHTML = `<span class="spinner"></span> reconociendo texto… ${Math.round((m.progress || 0) * 100)}%`; } });
+      run.stage('reconociendo el texto de la imagen (OCR)…');
+      const ocrState = { onWorker: w => run.onCancel(() => { try{ w.terminate(); }catch(_){ /* ya terminado */ } }) };
+      ocrRes = await run.guard(analyzeImageOcr(f, { run: ocrState, onProgress: m => { if(m && m.status === 'recognizing text') run.stage('reconociendo texto…', { pct: (m.progress || 0) * 100 }); } }));
       res.findings = res.findings.concat(ocrRes.findings); if(ocrRes.urls && ocrRes.urls.length) res.urls = [...new Set([...(res.urls || []), ...ocrRes.urls])];
     }
     if(res.blocked){
       // v202 (IMG-R1): límite superado -> no se calcula hash (leería el archivo completo), ni puntuación, ni historial.
-      status.textContent = 'listo';
+      run.check(); run.done('listo');
       out.innerHTML = `<div class="card">
         ${renderAnalyzedSubject('Archivo', `${f.name} (${res.sizeKB} KB)`)}
         <div class="result-block"><h3>Análisis detenido por seguridad</h3><p>Esta imagen no se ha analizado porque supera un límite de seguridad. No se ha abierto, decodificado ni leído por completo.</p>
@@ -2210,10 +2214,11 @@ document.getElementById('image-analyze-btn').addEventListener('click', async ()=
         ${renderImageCoverageBlock(res)}${renderImageStegoBlock(res)}</div>`;
       return;
     }
-    const hash = await computeFileHash(f);
+    const hash = await run.guard(computeFileHash(f));
+    run.check();   // v234: a partir de aquí todo es síncrono (historial, informe y resultado) y solo si esta ejecución sigue vigente
     checkHashCorrelation(hash, res.findings);
     noteFileLinks(res.findings, res.urls);
-    status.textContent = 'listo';
+    run.done('listo');
     const score = computeHeadlineScore(res.findings, 'archivos');
     saveHistory('archivo', f.name, score, {hash, findings: res.findings});
     const uid = 'im' + Math.random().toString(36).slice(2,10);
@@ -2236,9 +2241,9 @@ document.getElementById('image-analyze-btn').addEventListener('click', async ()=
     <p class="disclaimer">Análisis heurístico local: cabeceras, datos tras el final del archivo, metadatos EXIF y (en SVG) estructura y código fuente. No sustituye un antivirus ni una sandbox especializada en esteganografía.</p>`;
     pulseSignal(score);
   }catch(err){
-    status.textContent = '';
-    out.innerHTML = `<p class="hint">No se pudo analizar la imagen (${escapeHtml(err.message||'error desconocido')}).</p>`;
-  }
+    if(run.isStale(err)) return;   // v234: cancelada, limpiada o sustituida: no se escribe nada
+    run.fail(`<p class="hint">No se pudo analizar la imagen (${escapeHtml(err.message||'error desconocido')}).</p>`);
+  }finally{ run.end(); }
 });
 document.getElementById('image-clear-btn').addEventListener('click', ()=>{
   document.getElementById('image-file').value='';
@@ -2247,19 +2252,23 @@ document.getElementById('image-clear-btn').addEventListener('click', ()=>{
 });
 
 document.getElementById('doc-analyze-btn').addEventListener('click', async ()=>{
-  const f = document.getElementById('doc-file').files[0];
+  const fileInput = document.getElementById('doc-file'); const f = fileInput.files[0];
   const status = document.getElementById('doc-status');
   const out = document.getElementById('archivos-results');
-  if(!f){ out.innerHTML = '<p class="hint">Selecciona un documento.</p>'; return; }
+  if(!f){ VigiaRuns.say('archivos-results', '<p class="hint">Selecciona un documento.</p>'); return; }
   const sizeErr = validateFileSize(f, MAX_GENERIC_FILE_SIZE);
-  if(sizeErr){ out.innerHTML = sizeErr; return; }
+  if(sizeErr){ VigiaRuns.say('archivos-results', sizeErr); return; }
+  const run = VigiaRuns.begin('archivos-results', { key:'doc', button: document.getElementById('doc-analyze-btn'), statusEl: status, mode:'doc', inputs:[fileInput], label:'Análisis de documento' });   // v234
+  if(!run) return;
   try{
-    status.innerHTML = '<span class="spinner"></span> analizando documento…';
-    const res = await analyzeDocumentFile(f);
-    const hash = await computeFileHash(f);
+    run.stage('analizando documento…');
+    const res = await run.guard(analyzeDocumentFile(f, { signal: run.signal }));
+    run.stage('calculando la huella del archivo…');
+    const hash = await run.guard(computeFileHash(f));
+    run.check();   // v234: lo que sigue es síncrono y solo si esta ejecución sigue vigente
     checkHashCorrelation(hash, res.findings);
     noteFileLinks(res.findings, res.hyperlinks);
-    status.textContent = 'listo';
+    run.done('listo');
     const score = computeHeadlineScore(res.findings, 'archivos');
     saveHistory('archivo', f.name, score, {hash, findings: res.findings});
     const uid = 'doc' + Math.random().toString(36).slice(2,10);
@@ -2284,9 +2293,9 @@ document.getElementById('doc-analyze-btn').addEventListener('click', async ()=>{
     <p class="disclaimer">Análisis heurístico local: macros, acciones automáticas, plantillas/objetos remotos e hipervínculos. No sustituye un antivirus ni un sandbox de detonación de documentos. Trata con especial cautela cualquier documento con macros de origen desconocido.</p>`;
     pulseSignal(score);
   }catch(err){
-    status.textContent = '';
-    out.innerHTML = `<p class="hint">No se pudo analizar el documento (${escapeHtml(err.message||'error desconocido')}).</p>`;
-  }
+    if(run.isStale(err)) return;
+    run.fail(`<p class="hint">No se pudo analizar el documento (${escapeHtml(err.message||'error desconocido')}).</p>`);
+  }finally{ run.end(); }
 });
 document.getElementById('doc-clear-btn').addEventListener('click', ()=>{
   document.getElementById('doc-file').value='';
@@ -2975,22 +2984,26 @@ function renderQrOutcome(decodedText, imgLabel){
 }
 
 document.getElementById('qr-analyze-btn').addEventListener('click', async ()=>{
-  const f = document.getElementById('qr-file').files[0] || document.getElementById('qr-camera-file').files[0];
+  const qrInputs = [document.getElementById('qr-file'), document.getElementById('qr-camera-file')];
+  const f = qrInputs[0].files[0] || qrInputs[1].files[0];
   const status = document.getElementById('qr-status');
   const out = document.getElementById('archivos-results');
-  if(!f){ out.innerHTML = '<p class="hint">Sube una imagen con un código QR, o haz una foto con el otro campo.</p>'; return; }
+  if(!f){ VigiaRuns.say('archivos-results', '<p class="hint">Sube una imagen con un código QR, o haz una foto con el otro campo.</p>'); return; }
   // Mismo riesgo que el OCR de capturas (sección 6 del documento de límites de tamaño): decodificar
   // la imagen y llamar a getImageData() materializa TODOS sus píxeles sin comprimir en memoria.
   // Reutiliza el límite YA EXISTENTE de OCR (misma categoría de archivo: decodificación de imagen),
   // en vez de inventar un tercer valor.
   const sizeErr = validateFileSize(f, MAX_OCR_FILE_SIZE);
-  if(sizeErr){ out.innerHTML = sizeErr; return; }
+  if(sizeErr){ VigiaRuns.say('archivos-results', sizeErr); return; }
+  const run = VigiaRuns.begin('archivos-results', { key:'qr-file', button: document.getElementById('qr-analyze-btn'), statusEl: status, mode:'qr', inputs: qrInputs, label:'Lectura de un código QR en una imagen' });   // v234
+  if(!run) return;
   const preview = document.getElementById('qr-preview');
   previewFromFile(preview, f); // v209: URL blob: revocada al cargar la vista previa, al sustituirla o al cerrar la página
   try{
-    status.innerHTML = '<span class="spinner"></span> decodificando…';
-    const code = await decodeQrFromFile(f);
-    status.textContent = 'listo';
+    run.stage('decodificando la imagen…');
+    const code = await run.guard(decodeQrFromFile(f));
+    run.check();
+    run.done('listo');
     if(!code){
       out.innerHTML = '<p class="hint">No se detectó ningún código QR legible en esta imagen. Prueba con una foto más nítida, mejor iluminada o más recortada alrededor del código.</p>';
       return;
@@ -2998,9 +3011,9 @@ document.getElementById('qr-analyze-btn').addEventListener('click', async ()=>{
     out.innerHTML = renderQrOutcome(code.data, f.name);
     pulseSignal();
   }catch(err){
-    status.textContent = '';
-    out.innerHTML = `<p class="hint">No se pudo procesar la imagen (${escapeHtml(err.message||'error desconocido')}).</p>`;
-  }
+    if(run.isStale(err)) return;
+    run.fail(`<p class="hint">No se pudo procesar la imagen (${escapeHtml(err.message||'error desconocido')}).</p>`);
+  }finally{ run.end(); }
 });
 document.getElementById('qr-clear-btn').addEventListener('click', ()=>{
   document.getElementById('qr-file').value='';
@@ -3030,17 +3043,22 @@ function getQrLiveStats(){ const c = qrLive || qrLastStats; return c ? { backend
 async function startQrCamera(){
   const wrap = document.getElementById('qr-live-wrap'); const video = document.getElementById('qr-video'); const status = document.getElementById('qr-status'); const out = document.getElementById('archivos-results');
   if(qrLive) return; // evita arranques dobles (un segundo clic abría otro flujo de cámara)
-  const ctl = { backend:null, frames:0, processed:0, skipped:0, busy:false, lastMs:0, interval:QR_LIVE.minMs, lastTickAt:0, scaled:null, stopped:false, stopReason:null, cancel:null, idleTimer:null, stream:null, detector:null };
-  qrLive = ctl; status.textContent = 'iniciando la cámara…';
+  const run = VigiaRuns.begin('archivos-results', { key:'qr-camera', button: document.getElementById('qr-live-btn'), statusEl: status, mode:'qr', label:'Escaneo en directo con la cámara', cancelLabel:'Cancelar el arranque o detener la cámara', cancelMessage:'Cámara detenida. No se ha leído ningún código QR.' });   // v234
+  if(!run) return;
+  const ctl = { run, stopping:false, backend:null, frames:0, processed:0, skipped:0, busy:false, lastMs:0, interval:QR_LIVE.minMs, lastTickAt:0, scaled:null, stopped:false, stopReason:null, cancel:null, idleTimer:null, stream:null, detector:null };
+  qrLive = ctl; run.stage('iniciando la cámara…');
+  run.onCancel(() => { if(qrLive === ctl && !ctl.stopping) stopQrCamera(run.reason || 'cancelled'); });   // v234: cancelar, limpiar, sustituir o salir libera la cámara
+  run.onEnd(() => { if(qrLive === ctl && !ctl.stopping) stopQrCamera('ended'); });
   try{
     ctl.detector = await qrCreateNativeDetector(); ctl.backend = ctl.detector ? 'native' : 'jsqr'; if(!ctl.detector) await ensureJsQR();
-    if(ctl.stopped) return;
+    if(ctl.stopped || !run.alive()) return;
     const stream = await navigator.mediaDevices.getUserMedia({ video:{ facingMode:{ ideal:'environment' }, width:{ ideal:QR_LIVE.idealW }, height:{ ideal:QR_LIVE.idealH }, frameRate:{ ideal:QR_LIVE.idealFps, max:30 } }, audio:false });
-    if(ctl.stopped){ stream.getTracks().forEach(t => t.stop()); return; }
+    if(ctl.stopped || !run.alive()){ stream.getTracks().forEach(t => t.stop()); return; }
     ctl.stream = stream; qrStream = stream; video.muted = true; video.setAttribute('playsinline', ''); video.srcObject = stream; await video.play();
-    wrap.style.display = ''; status.textContent = `cámara activa (${ctl.backend === 'native' ? 'detector nativo' : 'jsQR'}), buscando un código QR…`;
+    if(!run.alive()){ stopQrCamera(run.reason || 'cancelled'); return; }
+    wrap.style.display = ''; run.stage(`cámara activa (${ctl.backend === 'native' ? 'detector nativo' : 'jsQR'}), buscando un código QR…`);
     const canvas = document.getElementById('qr-canvas'); const cx = ctl.backend === 'jsqr' ? canvas.getContext('2d', { willReadFrequently:true }) : null;
-    ctl.idleTimer = setTimeout(() => { if(qrLive === ctl){ status.textContent = `la cámara se apagó tras ${Math.round(QR_LIVE.idleMs / 1000)} s sin detectar un código QR`; stopQrCamera('idle'); } }, QR_LIVE.idleMs);
+    ctl.idleTimer = setTimeout(() => { if(qrLive === ctl){ stopQrCamera('idle'); status.textContent = `La cámara se apagó tras ${Math.round(QR_LIVE.idleMs / 1000)} s sin detectar un código QR.`; VigiaRuns.announce(status.textContent); } }, QR_LIVE.idleMs);
     const scanOnce = async () => {
       if(ctl.backend === 'native'){ const r = await ctl.detector.detect(video); return r && r[0] && r[0].rawValue ? r[0].rawValue : null; }
       const [w, h] = qrScaledSize(video.videoWidth || 640, video.videoHeight || 480, QR_LIVE.maxSide); if(canvas.width !== w || canvas.height !== h){ canvas.width = w; canvas.height = h; } ctl.scaled = [w, h];
@@ -3050,19 +3068,21 @@ async function startQrCamera(){
       if(ctl.stopped) return; ctl.frames++; const t = performance.now();
       if(ctl.busy || t - ctl.lastTickAt < ctl.interval || video.readyState < 2){ ctl.skipped++; schedule(); return; }
       ctl.lastTickAt = t; ctl.busy = true; ctl.processed++;
-      scanOnce().then(text => { if(text && !ctl.stopped){ status.textContent = 'código QR detectado'; out.innerHTML = renderQrOutcome(text, 'captura en directo'); pulseSignal(); stopQrCamera('detected'); } })
+      scanOnce().then(text => { if(text && !ctl.stopped && run.alive()){ run.done('código QR detectado'); out.innerHTML = renderQrOutcome(text, 'captura en directo'); pulseSignal(); stopQrCamera('detected'); } })
         .catch(() => { /* un fotograma fallido no detiene el escaneo */ })
         .finally(() => { ctl.busy = false; ctl.lastMs = performance.now() - t; ctl.interval = Math.min(QR_LIVE.maxMs, Math.max(QR_LIVE.minMs, ctl.lastMs * 2)); if(!ctl.stopped) schedule(); });
     };
     schedule();
   }catch(err){
-    if(qrLive === ctl) stopQrCamera('error');
-    status.textContent = '';
-    out.innerHTML = `<p class="hint">No se pudo acceder a la cámara (${escapeHtml(err.message||'permiso denegado')}). Puedes usar en su lugar el campo "hacer una foto ahora", que abre la cámara nativa del sistema.</p>`;
+    if(run.isStale(err) || !run.alive()){ if(qrLive === ctl && !ctl.stopping) stopQrCamera(run.reason || 'cancelled'); return; }   // v234: cancelada mientras se esperaba el permiso o la cámara
+    run.fail(`<p class="hint">No se pudo acceder a la cámara (${escapeHtml(err.message||'permiso denegado')}). Puedes usar en su lugar el campo "hacer una foto ahora", que abre la cámara nativa del sistema.</p>`);
+    if(qrLive === ctl && !ctl.stopping) stopQrCamera('error');
   }
 }
 function stopQrCamera(reason){
-  const ctl = qrLive; if(qrScanTimer){ try{ cancelAnimationFrame(qrScanTimer); }catch(_){ /* nada */ } qrScanTimer = null; }
+  const ctl = qrLive;
+  if(ctl){ ctl.stopping = true; const r = ctl.run; if(r && r.state === 'running'){ if(reason === 'detected') r.end(); else r.cancel(typeof reason === 'string' ? reason : 'user'); } }   // v234: la ejecución y la cámara terminan juntas
+  if(qrScanTimer){ try{ cancelAnimationFrame(qrScanTimer); }catch(_){ /* nada */ } qrScanTimer = null; }
   if(ctl){ ctl.stopped = true; ctl.stopReason = typeof reason === 'string' ? reason : 'user'; if(ctl.cancel) ctl.cancel(); if(ctl.idleTimer) clearTimeout(ctl.idleTimer); qrLastStats = ctl; qrLive = null; }
   const stream = (ctl && ctl.stream) || qrStream; if(stream) stream.getTracks().forEach(t => t.stop()); qrStream = null;
   const video = document.getElementById('qr-video'); if(video){ try{ video.pause(); }catch(_){ /* nada */ } video.srcObject = null; }
@@ -4221,18 +4241,22 @@ async function analyzeExecutableFile(file){
 }
 
 document.getElementById('exe-analyze-btn').addEventListener('click', async ()=>{
-  const f = document.getElementById('exe-file').files[0];
+  const fileInput = document.getElementById('exe-file'); const f = fileInput.files[0];
   const status = document.getElementById('exe-status');
   const out = document.getElementById('archivos-results');
-  if(!f){ out.innerHTML = '<p class="hint">Selecciona un ejecutable o script.</p>'; return; }
+  if(!f){ VigiaRuns.say('archivos-results', '<p class="hint">Selecciona un ejecutable o script.</p>'); return; }
   const sizeErr = validateFileSize(f, MAX_GENERIC_FILE_SIZE);
-  if(sizeErr){ out.innerHTML = sizeErr; return; }
+  if(sizeErr){ VigiaRuns.say('archivos-results', sizeErr); return; }
+  const run = VigiaRuns.begin('archivos-results', { key:'exe', button: document.getElementById('exe-analyze-btn'), statusEl: status, mode:'exe', inputs:[fileInput], label:'Análisis de ejecutable o script' });   // v234
+  if(!run) return;
   try{
-    status.innerHTML = '<span class="spinner"></span> analizando…';
-    const res = await analyzeExecutableFile(f);
-    const hash = await computeFileHash(f);
+    run.stage('analizando el archivo…');
+    const res = await run.guard(analyzeExecutableFile(f));
+    run.stage('calculando la huella del archivo…');
+    const hash = await run.guard(computeFileHash(f));
+    run.check();   // v234
     checkHashCorrelation(hash, res.findings);
-    status.textContent = 'listo';
+    run.done('listo');
     const score = computeHeadlineScore(res.findings, 'archivos');
     saveHistory('archivo', f.name, score, {hash, findings: res.findings});
     const uid = 'ex' + Math.random().toString(36).slice(2,10);
@@ -4255,9 +4279,9 @@ document.getElementById('exe-analyze-btn').addEventListener('click', async ()=>{
     <p class="disclaimer">Análisis estático local (cabeceras binarias, entropía, secciones de empaquetadores, y patrones de texto en scripts). Vigía nunca ejecuta el archivo. Esto no sustituye un antivirus ni una sandbox de análisis dinámico.</p>`;
     pulseSignal(score);
   }catch(err){
-    status.textContent = '';
-    out.innerHTML = `<p class="hint">No se pudo analizar el archivo (${escapeHtml(err.message||'error desconocido')}).</p>`;
-  }
+    if(run.isStale(err)) return;
+    run.fail(`<p class="hint">No se pudo analizar el archivo (${escapeHtml(err.message||'error desconocido')}).</p>`);
+  }finally{ run.end(); }
 });
 document.getElementById('exe-clear-btn').addEventListener('click', ()=>{
   document.getElementById('exe-file').value='';
@@ -4757,6 +4781,7 @@ async function archiveRunDeep(ctx, queue){
   B.deep = B.deep || { entries:0, bytes:0 }; ctx.startedAt = ctx.startedAt || performance.now(); ctx.deepSummary = ctx.deepSummary || [];
   queue.sort((a, b) => a.prio - b.prio || a.idx - b.idx);
   for(const it of queue){
+    if(ctx.signal && ctx.signal.aborted) break;   // v234: ejecución cancelada o sustituida; el resultado ya se descarta
     const childPath = (ctx.sourcePath ? ctx.sourcePath + ' › ' : '') + it.name; const skip = why => covMark(cov, 'skipped_deep_limit', `no analizado en profundidad (${why})`, childPath);
     if(B.stopped){ skip('presupuesto global agotado'); continue; }
     if(B.deep.entries >= D.maxEntries){ skip(`límite de ${D.maxEntries} entradas en profundidad`); continue; }
@@ -5032,14 +5057,14 @@ function renderArchiveCoverageBlock(c){
     <p class="hint" style="margin-top:6px;">Vigía no ejecuta ni extrae nada a disco: solo lee el contenedor dentro de límites de tamaño, entradas, ratio y anidamiento. Ausencia de hallazgos no equivale a ausencia de riesgo en lo que no se ha revisado.</p></div>`;
 }
 
-async function analyzeArchiveFile(file){
+async function analyzeArchiveFile(file, opts){   // v234: opts.signal cancela de forma cooperativa el recorrido profundo
   const buf = await readFileAsArrayBuffer(file);
   const bytes = new Uint8Array(buf);
   const sig = detectMagicSignature(bytes);
   const findings = [], listing = [];
   const coverage = newArchiveCoverage(), budget = newArchiveBudget(), visited = new Set();
   try{ visited.add(await sha256Hex(bytes)); }catch(_){ /* sin hash no hay detección de ciclos exactos; el límite de profundidad sigue protegiendo */ }
-  const ctx = { depth:0, totalBudget:budget, visited, sourcePath:'', findings, listing, coverage, nestedDepthLimit:[], deepSummary:[], startedAt: performance.now() };
+  const ctx = { depth:0, totalBudget:budget, visited, sourcePath:'', findings, listing, coverage, nestedDepthLimit:[], deepSummary:[], startedAt: performance.now(), signal: opts && opts.signal };
   let meta = '';
   try{ const r = await analyzeArchiveContainer(bytes, ctx); meta = r.meta || ''; }
   catch(e){ coverage.state = 'partial'; coverage.notes.push('error interno controlado: ' + String(e && e.message || e).slice(0,80)); findings.push({ sev:'low', id:'file.archive_internal_error', confidence:1, evidence:{ state:'unavailable' }, title:'Error interno controlado al analizar el comprimido', basic:'Se produjo un error al leer el archivo; el análisis es parcial.', eli5:'Algo ha fallado a mitad de la lectura de la caja.', desc:'No se afirma nada del contenido que no se pudo leer.' }); }
@@ -5078,7 +5103,7 @@ async function analyzeArchiveFile(file){
    liberación de datos temporales (URLs blob:, informes, cachés de correo) y PDF con datos enmascarados. Ver el bloque «v209» al inicio de los scripts. */
 /* v213 — Technical Consolidation: componentes de terceros autohospedados (vendor/) con respaldo a CDN bajo consentimiento, extracción de cadenas
    en Web Worker para binarios grandes, exportación JSON + indicadores observados (IOC) y pruebas/documentación en tests/ y docs/. Ver el bloque «v213». */
-const VIGIA_BUILD = 'v233'; // versión de esta compilación; el nombre de caché del Service Worker (vigia-shell-v233) debe coincidir
+const VIGIA_BUILD = 'v234'; // versión de esta compilación; el nombre de caché del Service Worker (vigia-shell-v234) debe coincidir
 try{ const vEl = document.getElementById('vigia-version'); if(vEl) vEl.textContent = 'Vigía ' + VIGIA_BUILD; }catch(_){ /* sin pie */ }
 const ARTIFACT_EXT_KINDS = Object.freeze({
   png:'image', jpg:'image', jpeg:'image', gif:'image', bmp:'image', webp:'image', svg:'image',
@@ -5324,18 +5349,22 @@ function renderArchiveListing(listing){
 }
 
 document.getElementById('archive-analyze-btn').addEventListener('click', async ()=>{
-  const f = document.getElementById('archive-file').files[0];
+  const fileInput = document.getElementById('archive-file'); const f = fileInput.files[0];
   const status = document.getElementById('archive-status');
   const out = document.getElementById('archivos-results');
-  if(!f){ out.innerHTML = '<p class="hint">Selecciona un archivo comprimido.</p>'; return; }
+  if(!f){ VigiaRuns.say('archivos-results', '<p class="hint">Selecciona un archivo comprimido.</p>'); return; }
   const sizeErr = validateFileSize(f, MAX_GENERIC_FILE_SIZE);
-  if(sizeErr){ out.innerHTML = sizeErr; return; }
+  if(sizeErr){ VigiaRuns.say('archivos-results', sizeErr); return; }
+  const run = VigiaRuns.begin('archivos-results', { key:'archive', button: document.getElementById('archive-analyze-btn'), statusEl: status, mode:'archive', inputs:[fileInput], label:'Análisis de archivo comprimido' });   // v234
+  if(!run) return;
   try{
-    status.innerHTML = '<span class="spinner"></span> analizando comprimido…';
-    const res = await analyzeArchiveFile(f);
-    const hash = await computeFileHash(f);
+    run.stage('analizando el comprimido…');
+    const res = await run.guard(analyzeArchiveFile(f, { signal: run.signal }));
+    run.stage('calculando la huella del archivo…');
+    const hash = await run.guard(computeFileHash(f));
+    run.check();   // v234
     checkHashCorrelation(hash, res.findings);
-    status.textContent = 'listo';
+    run.done('listo');
     const score = computeHeadlineScore(res.findings, 'archivos');
     saveHistory('archivo', f.name, score, {hash, findings: res.findings});
     const uid = 'zp' + Math.random().toString(36).slice(2,10);
@@ -5359,9 +5388,9 @@ document.getElementById('archive-analyze-btn').addEventListener('click', async (
     <p class="disclaimer">Análisis heurístico local del contenedor. Revisa individualmente cualquier archivo interno sospechoso en el sub-módulo correspondiente (imágenes, ejecutables/scripts, documentos) antes de abrirlo.</p>`;
     pulseSignal(score);
   }catch(err){
-    status.textContent = '';
-    out.innerHTML = `<p class="hint">No se pudo analizar el archivo comprimido (${escapeHtml(err.message||'error desconocido')}).</p>`;
-  }
+    if(run.isStale(err)) return;
+    run.fail(`<p class="hint">No se pudo analizar el archivo comprimido (${escapeHtml(err.message||'error desconocido')}).</p>`);
+  }finally{ run.end(); }
 });
 document.getElementById('archive-clear-btn').addEventListener('click', ()=>{
   document.getElementById('archive-file').value='';

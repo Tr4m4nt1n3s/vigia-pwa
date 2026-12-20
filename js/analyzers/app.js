@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/app@v233');
+(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/app@v234');
 /* =========================================================================
    MÓDULO 3 — Análisis de apps móviles (complemento a MTD)
    ========================================================================= */
@@ -720,7 +720,7 @@ function axmlBuildDeepLinkFindings(components){
 function normalizeFingerprint(hex){
   return (hex||'').replace(/[^0-9a-fA-F]/g,'').toUpperCase();
 }
-async function verifyAssetLinks(host, packageName, certFingerprintHex, fetchFn){
+async function verifyAssetLinks(host, packageName, certFingerprintHex, fetchFn, signal){   // v234: signal cancela la petición (cancelar el análisis)
   /* v221: sin fetchFn inyectada (uso real) la petición sale endurecida: sin cookies ni Referer, sin redirecciones, con tiempo máximo y
      cancelable por «Borrar datos»/revocar permisos. Las pruebas siguen inyectando su propia fetchFn. */
   let f = fetchFn || null, op = null, timer = null;
@@ -729,6 +729,7 @@ async function verifyAssetLinks(host, packageName, certFingerprintHex, fetchFn){
     if(privInternalHostReason(host)) return { status:'network-error', error:'destino interno o privado: no se consulta' };
     op = privOpBegin('App Links · ' + host); const ctl = new AbortController();
     op.ctl.signal.addEventListener('abort', () => ctl.abort(), { once:true }); timer = setTimeout(() => ctl.abort(), 8000);
+    if(signal){ if(signal.aborted) ctl.abort(); else signal.addEventListener('abort', () => ctl.abort(), { once:true }); }
     f = (u, o) => fetch(u, Object.assign({}, o, { credentials:'omit', referrerPolicy:'no-referrer', redirect:'error', signal: ctl.signal }));
   }
   const url = `https://${host}/.well-known/assetlinks.json`;
@@ -2121,7 +2122,7 @@ async function analyzeApkFileCore(zipCtx, file, opts){
     const uniqueHosts = [...new Set(manifestInfo.appLinkDomains.map(d=>d.host))].slice(0, 15);
     for(const host of uniqueHosts){
       try{
-        const r = await verifyAssetLinks(host, packageName, certFingerprint || '');
+        const r = await verifyAssetLinks(host, packageName, certFingerprint || '', null, opts.signal);
         if(r.status === 'verified'){
           findings.push({sev:'ok', dim:'authenticity', id:'manifest.applink_assetlinks_verified', confidence:0.9, evidence:{host}, title:`App Link confirmado con ${host}`, desc:`El dominio publica un /.well-known/assetlinks.json que autoriza explícitamente a "${packageName}" con la huella de certificado de este APK. La relación dominio↔paquete↔certificado queda verificada.`});
         } else if(r.status === 'fingerprint-mismatch'){
@@ -3282,20 +3283,24 @@ async function analyzeIpaFileCore(zipCtx, file){
 }
 
 document.getElementById('appfile-analyze-btn').addEventListener('click', async ()=>{
-  const f = document.getElementById('app-file').files[0];
+  const fileInput = document.getElementById('app-file'); const f = fileInput.files[0];
   const status = document.getElementById('appfile-status');
   const out = document.getElementById('apps-results');
-  if(!f){ out.innerHTML = '<p class="hint">Selecciona un archivo .apk o .ipa.</p>'; return; }
+  if(!f){ VigiaRuns.say('apps-results', '<p class="hint">Selecciona un archivo .apk o .ipa.</p>'); return; }
   const sizeErr = validateFileSize(f, MAX_GENERIC_FILE_SIZE);
-  if(sizeErr){ out.innerHTML = sizeErr; return; }
+  if(sizeErr){ VigiaRuns.say('apps-results', sizeErr); return; }
+  const run = VigiaRuns.begin('apps-results', { key:'appfile', button: document.getElementById('appfile-analyze-btn'), statusEl: status, mode:'file', inputs:[fileInput], label:'Análisis de un paquete de app' });   // v234
+  if(!run) return;
   try{
-    status.innerHTML = '<span class="spinner"></span> leyendo y analizando paquete…';
+    run.stage('leyendo y analizando el paquete…');
     const isApk = f.name.toLowerCase().endsWith('.apk');
     const appLinksBox = document.getElementById('appfile-applinks');
-    const res = isApk ? await analyzeApkFile(f, { checkAppLinks: !!(appLinksBox && appLinksBox.checked) }) : await analyzeIpaFile(f);
-    const hash = await computeFileHash(f);
+    const res = await run.guard(isApk ? analyzeApkFile(f, { checkAppLinks: !!(appLinksBox && appLinksBox.checked), signal: run.signal }) : analyzeIpaFile(f, { signal: run.signal }));
+    run.stage('calculando la huella del archivo…');
+    const hash = await run.guard(computeFileHash(f));
+    run.check();   // v234: lo que sigue (hash, historial, informe, resultado) es síncrono y solo si esta ejecución sigue vigente
     checkHashCorrelation(hash, res.findings);
-    status.textContent = 'listo';
+    run.done('listo');
     const brand = extractBrandTag(res.findings);
     checkDomainBrandCorrelation(null, brand, 'app', res.findings);
     const score = computeHeadlineScore(res.findings, 'apps');
@@ -3325,9 +3330,9 @@ document.getElementById('appfile-analyze-btn').addEventListener('click', async (
     </div>`;
     pulseSignal(score);
   }catch(err){
-    status.textContent = '';
-    out.innerHTML = `<p class="hint">No se pudo leer el paquete (${escapeHtml(err.message||'error desconocido')}). Comprueba que sea un .apk/.ipa válido.</p>`;
-  }
+    if(run.isStale(err)) return;
+    run.fail(`<p class="hint">No se pudo leer el paquete (${escapeHtml(err.message||'error desconocido')}). Comprueba que sea un .apk/.ipa válido.</p>`);
+  }finally{ run.end(); }
 });
 document.getElementById('appfile-clear-btn').addEventListener('click', ()=>{
   document.getElementById('app-file').value='';
@@ -3614,17 +3619,21 @@ document.addEventListener('click', async e => {
   if(!f){ out.innerHTML = '<p class="hint">Selecciona el segundo archivo .apk.</p>'; return; }
   if(!/\.apk$/i.test(f.name)){ out.innerHTML = '<p class="hint">La comparación solo admite archivos .apk.</p>'; return; }
   const sizeErr = validateFileSize(f, MAX_GENERIC_FILE_SIZE); if(sizeErr){ out.innerHTML = sizeErr; return; }
-  const epoch = _privSessionEpoch; btn.disabled = true; st.innerHTML = '<span class="spinner"></span> analizando el segundo archivo…'; out.innerHTML = '';
+  const epoch = _privSessionEpoch;
+  const run = VigiaRuns.child(btn, { box: out, statusEl: st, inputs:[inp], label:'Comparación de dos APK' }); if(!run) return;   // v234
+  run.stage('analizando el segundo archivo…'); out.innerHTML = '';
   try{
-    const res = await analyzeApkFile(f, { skipExternal:true });
-    const h = await computeFileHash(f);
+    const res = await run.guard(analyzeApkFile(f, { skipExternal:true, signal: run.signal }));
+    const h = await run.guard(computeFileHash(f));
+    run.check();
     if(epoch !== _privSessionEpoch || privSessionBlocked() || !document.contains(wrap)) return;
     if(!res || !res.appFacts) throw new Error('no se pudieron extraer datos comparables');
     out.innerHTML = renderApkComparison(compareApkFacts(base, Object.assign({}, res.appFacts, { fileSha256: h })));
-    st.textContent = 'listo';
+    run.done('listo');
   }catch(err){
+    if(run.isStale(err)) return;
     st.textContent = ''; out.innerHTML = `<p class="hint">No se pudo comparar (${escapeHtml((err && err.message) || 'error desconocido')}). Comprueba que sea un .apk válido.</p>`;
-  }finally{ btn.disabled = false; }
+  }finally{ run.end(); }
 });
 window.VigiaAppIntel = Object.freeze({ compareReport: xvCompareReport, normFingerprint: xvNormFingerprint, parseVersion: xvParseVersion, validPackage: xvValidPackage, contrastRows: appContrastRows,
   compareApk: compareApkFacts, factsCount: () => Object.keys(appFactsStore).length, iosManual: renderIosManualAlternative });
@@ -3694,11 +3703,12 @@ function parseStoreQuery(raw, platform){
   return { platform, term:text };
 }
 
-async function lookupIosApp(parsed){
+async function lookupIosApp(parsed, ctx){   // v234: ctx.run (opcional) ata la petición a la ejecución: cancelar la aborta y una respuesta tardía se descarta
   const base = parsed.appId
     ? `https://itunes.apple.com/lookup?id=${encodeURIComponent(parsed.appId)}&country=es`
     : `https://itunes.apple.com/search?term=${encodeURIComponent(parsed.term)}&country=es&entity=software&limit=5`;
-  const data = await fetchExternalJson(base, { maxBytes: 1024 * 1024 });
+  const op = ctx && ctx.run ? ctx.run.privOp('App Store · búsqueda de app') : undefined;
+  const data = await fetchExternalJson(base, { maxBytes: 1024 * 1024, op });
   // v221: una respuesta sin «results» NO es «sin resultados» (antes se leía como lista vacía → «no se encontró ninguna app»)
   if(!data || typeof data !== 'object' || Array.isArray(data) || !Array.isArray(data.results)) throw extError('unexpected_shape', 'Respuesta de Apple con forma inesperada');
   return sanitizeItunesResults(data.results);
@@ -3825,27 +3835,30 @@ document.getElementById('store-analyze-btn').addEventListener('click', async ()=
   const platform = document.querySelector('input[name="store-platform"]:checked').value;
   const status = document.getElementById('store-status');
   const out = document.getElementById('apps-results');
-  if(!raw.trim()){ out.innerHTML = '<p class="hint">Escribe un nombre, desarrollador o pega la URL de la tienda.</p>'; return; }
+  if(!raw.trim()){ VigiaRuns.say('apps-results', '<p class="hint">Escribe un nombre, desarrollador o pega la URL de la tienda.</p>'); return; }
   const parsed = parseStoreQuery(raw, platform);
+  const run = VigiaRuns.begin('apps-results', { key:'store', button: document.getElementById('store-analyze-btn'), statusEl: status, mode:'store', inputs:[document.getElementById('store-query')], label:'Búsqueda de una app en la tienda' });   // v234
+  if(!run) return;
   try{
     if(parsed.platform === 'ios'){
-      status.innerHTML = '<span class="spinner"></span> consultando la API pública de Apple…';
-      const results = await lookupIosApp(parsed);
-      status.textContent = 'listo';
+      run.stage('consultando la API pública de Apple…');
+      const results = await run.guard(lookupIosApp(parsed, { run }));
+      run.check(); run.done('listo');
       if(!results.length){
         out.innerHTML = '<p class="hint">No se encontró ninguna app con ese nombre/ID en el App Store. Prueba con el nombre exacto o pega la URL completa de la ficha.</p>';
         return;
       }
       out.innerHTML = results.slice(0,5).map(renderIosResult).join('');
     } else {
-      status.textContent = '';
+      run.done('');
       out.innerHTML = renderAndroidResult(parsed);
     }
     pulseSignal();
   }catch(err){
-    status.textContent = '';
+    if(run.isStale(err)) return;   // v234: cancelada, limpiada o sustituida: nada se escribe
+    run.done('');
     if(isPrivacyBlockError(err)) out.innerHTML = '<p class="hint">' + escapeHtml(err.message) + '.</p>'; else if(parsed.platform === 'ios') out.innerHTML = renderIosManualAlternative(parsed, err); else out.innerHTML = `<p class="hint">No se pudo completar la búsqueda (${escapeHtml(err.message||'error de red')}). El servicio de consulta pública puede estar limitando peticiones temporalmente. Inténtalo de nuevo en un momento.</p>`;
-  }
+  }finally{ run.end(); }
 });
 document.getElementById('store-clear-btn').addEventListener('click', ()=>{
   document.getElementById('store-query').value='';
@@ -4183,26 +4196,29 @@ document.addEventListener('click', async (e)=>{
   if(!hosts.length) return;
   const progress = document.getElementById('netlog-geo-progress-' + uid);
   const limit = Math.min(hosts.length, NETLOG_GEO_LIMIT);
-  btn.disabled = true;
+  const run = VigiaRuns.child(btn, { box: progress, busyHtml:'<span class="spinner" aria-hidden="true"></span> consultando…', label:'IP, ASN y país de las conexiones' });   // v234
+  if(!run) return;
   const countryTally = {};
   for(let i=0; i<limit; i++){
+    if(!run.alive()) break;   // cancelada, limpiada o sustituida: no se sigue consultando
     const host = hosts[i];
     if(progress) progress.textContent = `Consultando ${i+1}/${limit}: ${host}…`;
     const box = document.getElementById(`netconn-geo-${uid}-${i}`);
     try{
-      const geo = await lookupIpGeoInfo(host);
+      const geo = await run.guard(lookupIpGeoInfo(host, run.privOp('Geolocalización de conexiones · ' + host)));
       const parts = [geo.city, geo.country_name].filter(Boolean).join(', ');
       if(geo.country_name) countryTally[geo.country_name] = (countryTally[geo.country_name]||0)+1;
       if(box) box.textContent = `📍 ${parts || 'ubicación desconocida'}${geo.org?` · ${geo.org}`:''}${geo.asn?` · ASN ${geo.asn}`:''}${networkTypeSuffix(geo.asn, geo.org)}`;
     }catch(err){
+      if(run.isStale(err)) break;
       if(box && isPrivacyBlockError(err)) box.textContent = err.message + '.'; else if(box) box.textContent = `No se pudo resolver (${err.message||'error de red'}).`;
     }
     if(i<limit-1) await new Promise(res=>setTimeout(res, 300));
   }
+  if(!run.alive()){ run.end(); return; }
   const tallyEntries = Object.entries(countryTally).sort((a,b)=>b[1]-a[1]);
   if(progress) progress.textContent = `Consulta completada (${limit} de ${hosts.length} conexión(es) única(s))` + (tallyEntries.length ? `. Países detectados: ${tallyEntries.map(([c,n])=>`${c} (${n})`).join(', ')}.` : '.');
-  btn.disabled = false;
-  btn.textContent = 'Consultar IP/ASN/país en vivo';
+  run.end();
 });
 document.getElementById('netlog-clear-btn').addEventListener('click', ()=>{
   document.getElementById('netlog-appname').value='';

@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/url@v233');
+(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/url@v234');
 /* =========================================================================
    MÓDULO 1 — Análisis de URLs, dominios e IPs
    ========================================================================= */
@@ -1263,23 +1263,24 @@ document.addEventListener('click', async (e)=>{
   const box = document.getElementById(btn.dataset.target);
   const originalText = btn.textContent;
   { const _pv = privInternalHostReason(domain); if(_pv){ if(box) box.innerHTML = privPrivateTargetHtml(_pv); return; } }
-  btn.disabled = true;
-  const _op = privOpBegin('Certificate Transparency · dominios similares a ' + brand);
-  btn.innerHTML = '<span class="spinner"></span> buscando en crt.sh (puede tardar con marcas populares)…';
+  const run = VigiaRuns.child(btn, { box, busyHtml:'<span class="spinner" aria-hidden="true"></span> buscando en crt.sh (puede tardar con marcas populares)…', label:'Certificate Transparency' });   // v234
+  if(!run) return;
+  const _op = run.privOp('Certificate Transparency · dominios similares a ' + brand);
   const controller = new AbortController();
   const timeoutId = setTimeout(()=>controller.abort(), 20000);
+  run.onCancel(() => controller.abort());
   try{
-    const siblings = await findBrandSiblingDomains(brand, domain, controller.signal, _op);
+    const siblings = await run.guard(findBrandSiblingDomains(brand, domain, controller.signal, _op));
+    run.check();
     recordExternalCheck(btn.closest('.card')?.querySelector('.url-intel-btn')?.dataset.reportUid, 'url.tls', 'partial', 'Solo se buscaron dominios similares en CT; el detalle está en pantalla');
     box.innerHTML = renderFindings(analyzeSiblingDomains(brand, siblings), 'url');
   }catch(err){
+    if(run.isStale(err)) return;
     box.innerHTML = renderFindings([{sev:'low', id:'ct.siblings_query_unavailable', confidence:1, evidence:{errorMessage:err.message||null}, title:'Consulta externa no disponible: búsqueda de dominios similares', desc:isPrivacyBlockError(err) ? (privBlockLead(err) + err.message + '). Esto no es una señal sobre el dominio.') : `crt.sh no ha respondido a tiempo aquí (${err.name==='AbortError'?'tardó demasiado':(err.message||'error de red')}). Puedes intentarlo de nuevo, o buscar manualmente en crt.sh.`}], 'url');
   }finally{
     clearTimeout(timeoutId);
+    run.end();
   }
-  privOpEnd(_op);
-  btn.disabled = false;
-  btn.textContent = originalText;
 });
 
 /* =========================================================================
@@ -2357,8 +2358,8 @@ document.addEventListener('click', async e => {
   const keyOf = id => perHost(id) ? id + '@' + host : id;   // varias IP en un mismo informe: una evidencia por IP
   const reusable = id => { if(!perHost(id)) return null; const s = ceStore[uid] && ceStore[uid][keyOf(id)];
     return (s && s.findings && ['found', 'not_found', 'inconclusive'].indexOf(s.evidence.status) >= 0 && Date.now() - Date.parse(s.evidence.queriedAt) < NI_REUSE_MS) ? s : null; };
-  const original = btn.innerHTML; btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> comprobando…';
-  const op = privOpBegin(ids.every(id => CE_ADAPTERS[id].scope === 'file') ? 'Archivo conocido (hash)' : (isIp ? 'Comprobaciones de red · ' + host : 'Comprobaciones complementarias · ' + host));
+  const run = VigiaRuns.child(btn, { box: out, busyHtml:'<span class="spinner" aria-hidden="true"></span> comprobando…', label:'Comprobaciones complementarias' }); if(!run) return;   // v234
+  const op = run.privOp(ids.every(id => CE_ADAPTERS[id].scope === 'file') ? 'Archivo conocido (hash)' : (isIp ? 'Comprobaciones de red · ' + host : 'Comprobaciones complementarias · ' + host));
   try{
     const reused = {}; ids.forEach(id => { const s = reusable(id); if(s) reused[id] = s; });
     const toRun = ids.filter(id => !reused[id]);
@@ -2379,7 +2380,7 @@ document.addEventListener('click', async e => {
       if(r) r.key = keyOf(id);
       return r;
     }));
-    if(!document.contains(wrap) || privSessionBlocked()) return;
+    if(!run.alive() || !document.contains(wrap) || privSessionBlocked()) return;
     results.forEach(r => {
       if(r.dropped) return;
       let box = [...out.children].find(c => c.dataset && c.dataset.ceBox === r.key);
@@ -2388,7 +2389,7 @@ document.addEventListener('click', async e => {
       if(!r.reused) ceRemember(uid, r.evidence, r.key, r.findings);
     });
   }finally{
-    privOpEnd(op); btn.disabled = false; btn.innerHTML = original;
+    run.end();
   }
 });
 document.addEventListener('change', e => {
@@ -2408,10 +2409,10 @@ document.addEventListener('click', async (e)=>{
   const open = e.target.closest('.dns-adv-btn'); const run = e.target.closest('.dns-adv-run');
   if(open){ const domain = decodeURIComponent(open.dataset.domain); const box = document.getElementById(open.dataset.target); if(!box) return; if(box.dataset.open === '1'){ box.innerHTML = ''; box.dataset.open = ''; return; } box.dataset.open = '1';
     box.innerHTML = `<div class="result-block"><h3>Análisis DNS avanzado de <span style="font-family:var(--mono)">${escapeHtml(domain)}</span></h3><p class="hint">Al confirmar, Vigía enviará a <b>cloudflare-dns.com</b> (DNS sobre HTTPS) el nombre <b>${escapeHtml(domain)}</b> y los nombres de su cadena CNAME, para comprobar: <b>DNSSEC</b> (seguro / sin firmar / roto), la <b>cadena CNAME</b> (CDN, plataformas de terceros, destino colgante) y, si lo pegas, tu <b>certificado TLS</b> (se analiza sin red). No se envía nada más. Al terminar verás la lista exacta de consultas realizadas.</p><label class="hint" for="${open.dataset.target}-pem">Certificado TLS opcional (PEM). Un navegador no puede leer el certificado de un servidor remoto; pégalo aquí si quieres analizarlo:</label><textarea id="${open.dataset.target}-pem" class="dns-adv-pem" rows="4" placeholder="-----BEGIN CERTIFICATE-----&#10;…&#10;-----END CERTIFICATE-----" style="width:100%;font-family:var(--mono);font-size:12px;"></textarea><div class="row mt"><button class="btn dns-adv-run" data-domain="${encodeURIComponent(domain)}" data-target="${open.dataset.target}">Confirmar y ejecutar</button></div><div id="${open.dataset.target}-out" class="mt"></div></div>`; return; }
-  if(run){ const domain = decodeURIComponent(run.dataset.domain); const out = document.getElementById(run.dataset.target + '-out'); const pem = (document.getElementById(run.dataset.target + '-pem') || {}).value || ''; run.disabled = true; const orig = run.textContent; run.innerHTML = '<span class="spinner"></span> consultando…';
-    const _op = privOpBegin('DNS avanzado · ' + domain); try{ const _pv = privInternalHostReason(domain); if(_pv) throw privError('private_target', 'No se consulta «' + domain + '»: ' + _pv); const r = await runDnsAdvanced(domain, { pem }); out.innerHTML = renderFindings(r.findings, 'url'); const ruid = run.closest('.card')?.querySelector('.url-intel-btn')?.dataset.reportUid; recordExternalCheck(ruid, 'url.tls', 'partial', 'Consultado; el detalle DNS/TLS está solo en pantalla'); }
-      catch(err){ out.innerHTML = `<p class="hint">El análisis DNS avanzado no se pudo completar (${escapeHtml(err.message || 'error')}).</p>`; }
-    finally { privOpEnd(_op); run.disabled = false; run.textContent = orig; } return; }
+  if(run){ const domain = decodeURIComponent(run.dataset.domain); const out = document.getElementById(run.dataset.target + '-out'); const pem = (document.getElementById(run.dataset.target + '-pem') || {}).value || ''; const vr = VigiaRuns.child(run, { box: out, busyHtml:'<span class="spinner" aria-hidden="true"></span> consultando…', label:'DNS avanzado' }); if(!vr) return;   // v234
+    const _op = vr.privOp('DNS avanzado · ' + domain); try{ const _pv = privInternalHostReason(domain); if(_pv) throw privError('private_target', 'No se consulta «' + domain + '»: ' + _pv); const r = await vr.guard(runDnsAdvanced(domain, { pem, op: _op })); vr.check(); out.innerHTML = renderFindings(r.findings, 'url'); const ruid = run.closest('.card')?.querySelector('.url-intel-btn')?.dataset.reportUid; recordExternalCheck(ruid, 'url.tls', 'partial', 'Consultado; el detalle DNS/TLS está solo en pantalla'); }
+      catch(err){ if(vr.isStale(err)) return; out.innerHTML = `<p class="hint">El análisis DNS avanzado no se pudo completar (${escapeHtml(err.message || 'error')}).</p>`; }
+    finally { vr.end(); } return; }
 });
 document.addEventListener('click', async (e)=>{
   const btn = e.target.closest('.url-intel-btn');
@@ -2420,9 +2421,9 @@ document.addEventListener('click', async (e)=>{
   const box = document.getElementById(btn.dataset.target);
   const originalText = btn.textContent;
   { const _pv = privInternalHostReason(domain); if(_pv){ if(box) box.innerHTML = privPrivateTargetHtml(_pv); return; } }
-  btn.disabled = true;
-  const _op = privOpBegin('DNS y RDAP · ' + domain);
-  btn.innerHTML = '<span class="spinner"></span> consultando DNS y RDAP…';
+  const run = VigiaRuns.child(btn, { box, busyHtml:'<span class="spinner" aria-hidden="true"></span> consultando DNS y RDAP…', label:'DNS y RDAP' });   // v234
+  if(!run) return;
+  const _op = run.privOp('DNS y RDAP · ' + domain);
   const findings = [];
   let nxdomain = false, notRegistered = false, privacyStop = false, relatedIps = [];
   try{
@@ -2567,6 +2568,7 @@ document.addEventListener('click', async (e)=>{
       findings.push({sev:'low', dim:'authenticity', id:'dns.rdap_unavailable', confidence:1, evidence:{errorMessage:err.message||null}, title:'Consulta externa no disponible: RDAP (WHOIS)', desc:isPrivacyBlockError(err) ? (privBlockLead(err) + err.message + '). Esto no es una señal sobre el dominio.') : `No es una señal sobre el dominio: el registro puede no exponer RDAP públicamente, o el servicio no ha respondido aquí (${err.message||'error'}). El análisis de patrones de la URL, más arriba, no depende de esto y sigue siendo válido.`});
     }
   }
+  if(!run.alive()){ run.end(); return; }   // v234: cancelada, limpiada o sustituida mientras se esperaba: no se registra ni se pinta nada
   { const ruid = btn.dataset.reportUid;
     if(!privacyStop){
       const has = id => findings.some(f => f.id === id);
@@ -2574,9 +2576,7 @@ document.addEventListener('click', async (e)=>{
       recordExternalCheck(ruid, 'url.rdap', has('dns.rdap_unavailable') ? 'failed' : 'completed');
     }
     box.innerHTML = renderFindings(findings, 'url') + (ruid && relatedIps.length ? '<p class="hint mt"><b>IP a las que resuelve este dominio.</b> Cada IP es un dato distinto: se comprueba por separado y pide su propio permiso.</p>' + relatedIps.map(ip => renderNetworkChecks(ip, ruid)).join('') : ''); }
-  privOpEnd(_op);
-  btn.disabled = false;
-  btn.textContent = originalText;
+  run.end();
 });
 
 function normalizeCandidate(raw){
@@ -3419,13 +3419,15 @@ document.getElementById('url-clear-btn').addEventListener('click', ()=>{
    (no requiere clave). Delegado en <body> para funcionar también con
    los enlaces que aparecen dentro de los módulos de correo y SMS.
    --------------------------------------------------------------------- */
-async function resolveRedirectChain(url){
+async function resolveRedirectChain(url, ctx){   // v234: ctx.run (opcional) ata la petición a la ejecución
   // v209: la dirección sale SIN usuario:contraseña@, SIN fragmento y con los valores sensibles de la query sustituidos.
   const red = privRedactUrl(url);
   let _rh = null; try{ _rh = new URL(red.url).hostname; }catch(_){ _rh = null; }
   const _bad = _rh ? privInternalHostReason(_rh) : 'no es una dirección web válida';
   if(_bad) throw privError('private_target', 'No se envía a redirectcheck.org porque ' + _bad);
+  const op = ctx && ctx.run ? ctx.run.privOp('Redirecciones · redirectcheck.org') : undefined;
   const data = await fetchExternalJson('https://www.redirectcheck.org/api/check', {
+    op,
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ url: red.url, followMetaRefresh: true, maxHops: 20 }),
@@ -3511,22 +3513,23 @@ document.addEventListener('click', async (e)=>{
   const rawUrl = storedReport && storedReport.rawUrl;
   const box = document.getElementById('chain-' + btn.dataset.uid);
   if(!rawUrl){ box.innerHTML = '<p class="hint">No se encuentra la URL original de este análisis (puede que la página se haya recargado). Vuelve a analizar el enlace.</p>'; return; }
-  btn.disabled = true;
-  btn.innerHTML = '<span class="spinner"></span> trazando…';
+  const run = VigiaRuns.child(btn, { box, busyHtml:'<span class="spinner" aria-hidden="true"></span> trazando…', label:'Trazado de redirecciones' });   // v234
+  if(!run) return;
   box.innerHTML = '';
   try{
-    const data = await resolveRedirectChain(rawUrl);
+    const data = await run.guard(resolveRedirectChain(rawUrl, { run }));
+    run.check();
     recordExternalCheck(btn.dataset.uid, 'url.redirects', 'completed');
     box.innerHTML = renderChainHops(data) + ((data.privacyRedactions && data.privacyRedactions.length)
       ? `<p class="hint mt">Antes de enviar el enlace se eliminaron ${data.privacyRedactions.length === 1 ? 'un valor sensible' : data.privacyRedactions.length + ' valores sensibles'} (${escapeHtml(data.privacyRedactions.map(r => r.name).join(', '))}); el resultado puede diferir del que verías con el enlace completo.</p>` : '');
   }catch(err){
+    if(run.isStale(err)) return;
     if(!isPrivacyBlockError(err)) recordExternalCheck(btn.dataset.uid, 'url.redirects', 'failed', 'No se pudo trazar la cadena de redirecciones');
     box.innerHTML = isPrivacyBlockError(err)
       ? `<p class="hint">${escapeHtml(err.message)}.</p>`
       : `<p class="hint">No se pudo contactar con el servicio de trazado de redirecciones (${escapeHtml(err.message||'error de red')}). Comprueba tu conexión o inténtalo de nuevo en unos segundos — esto no afecta al análisis de patrones de la URL de más arriba, que ya ha terminado.</p>`;
   } finally {
-    btn.disabled = false;
-    btn.textContent = 'Ver dirección final y saltos ↴';
+    run.end();
   }
 });
 
@@ -3539,18 +3542,21 @@ document.getElementById('myip-detect-btn').addEventListener('click', async ()=>{
   const btn = document.getElementById('myip-detect-btn');
   const out = document.getElementById('myip-result');
   const linkWrap = document.getElementById('myip-incibe-link-wrap');
-  btn.disabled = true;
-  out.innerHTML = '<span class="spinner"></span> detectando…';
+  const run = VigiaRuns.child(btn, { scope:'myip-result', box: out, busyHtml:'<span class="spinner" aria-hidden="true"></span> detectando…', label:'Detección de tu IP pública' });   // v234
+  if(!run) return;
+  out.innerHTML = '<span class="spinner" aria-hidden="true"></span> detectando…';
   try{
-    const data = sanitizeIpifyResponse(await fetchExternalJson('https://api.ipify.org?format=json', { maxBytes: 4096, timeoutMs: 10000 }));
+    const data = sanitizeIpifyResponse(await run.guard(fetchExternalJson('https://api.ipify.org?format=json', { maxBytes: 4096, timeoutMs: 10000, op: run.privOp('Detectar tu IP pública (api.ipify.org)') })));
+    run.check();
     out.textContent = 'Tu IP pública actual: ' + data.ip;
     linkWrap.style.display = '';
   }catch(err){
+    if(run.isStale(err)) return;
     out.textContent = '';
     linkWrap.style.display = '';
     document.getElementById('url-results').innerHTML = `<p class="hint">No se pudo detectar tu IP automáticamente (${escapeHtml(err.message||'error de red')}). Puedes abrir igualmente el comprobador oficial de INCIBE, que detecta tu IP por sí mismo al visitarlo.</p>`;
   } finally {
-    btn.disabled = false;
+    run.end();
   }
 });
 
@@ -3877,21 +3883,21 @@ document.addEventListener('click', async (e)=>{
   const ip = decodeURIComponent(btn.dataset.ip);
   const box = document.getElementById('geo-' + btn.dataset.uid);
   { const _pv = privInternalHostReason(ip); if(_pv){ if(box) box.innerHTML = privPrivateTargetHtml(_pv); return; } }
-  btn.disabled = true;
-  const _op = privOpBegin('Geolocalización de IP · ' + ip);
-  btn.innerHTML = '<span class="spinner"></span> consultando…';
+  const run = VigiaRuns.child(btn, { box, busyHtml:'<span class="spinner" aria-hidden="true"></span> consultando…', label:'Geolocalización de IP' });   // v234
+  if(!run) return;
+  const _op = run.privOp('Geolocalización de IP · ' + ip);
   try{
-    const geo = await lookupIpGeoInfo(ip, _op);
+    const geo = await run.guard(lookupIpGeoInfo(ip, _op));
+    run.check();
     const parts = [geo.city, geo.region, geo.country_name].filter(Boolean).join(', ');
     const netType = classifyNetworkType(geo.asn, geo.org);
     const netTypeLine = netType.type==='unknown' ? '' : `<p class="hint" style="margin-top:6px;"><b style="color:var(--text);">Tipo de red: ${escapeHtml(netType.label)}</b>${netType.provider && netType.provider.toLowerCase()!==(geo.org||'').toLowerCase() ? ` (${escapeHtml(netType.provider)})` : ''} — clasificación heurística a partir del ASN/organización conocidos, no un dato oficial de ipapi.co. Una IP de un proveedor de nube/CDN grande no tiene el mismo significado por defecto que una de un VPS pequeño y desconocido: es habitual que ambas cosas alojen servicios totalmente legítimos, pero conviene interpretarlo junto con el resto de señales, no de forma aislada.</p>`;
     box.innerHTML = renderFinding({dim:'privacy', sev:'ok', title: parts || 'Datos de geolocalización obtenidos', desc:`Organización/ISP: ${geo.org || 'desconocida'}. ${geo.asn ? 'ASN: '+geo.asn+'. ' : ''}Esta información describe quién opera la IP, no si está comprometida. Sigue siendo necesario comprobar su reputación en las fuentes externas.`}) + netTypeLine;
   }catch(err){
+    if(run.isStale(err)) return;
     if(isPrivacyBlockError(err)) box.innerHTML = '<p class="hint">' + escapeHtml(err.message) + '.</p>'; else box.innerHTML = `<p class="hint">No se pudo obtener geolocalización (${escapeHtml(err.message||'error de red')}). El servicio externo puede estar limitando peticiones o no reconocer esta IP.</p>`;
   } finally {
-    privOpEnd(_op);
-  btn.disabled = false;
-    btn.textContent = 'Consultar geolocalización / organización';
+    run.end();
   }
 });
 
@@ -3902,19 +3908,19 @@ document.addEventListener('click', async (e)=>{
   const box = document.getElementById('iprdap-' + btn.dataset.uid);
   const originalText = btn.textContent;
   { const _pv = privInternalHostReason(ip); if(_pv){ if(box) box.innerHTML = privPrivateTargetHtml(_pv); return; } }
-  btn.disabled = true;
-  const _op = privOpBegin('RDAP de IP · ' + ip);
-  btn.innerHTML = '<span class="spinner"></span> consultando RDAP…';
+  const run = VigiaRuns.child(btn, { box, busyHtml:'<span class="spinner" aria-hidden="true"></span> consultando RDAP…', label:'RDAP de IP' });   // v234
+  if(!run) return;
+  const _op = run.privOp('RDAP de IP · ' + ip);
   try{
-    const data = await lookupIpRdap(ip, _op);
+    const data = await run.guard(lookupIpRdap(ip, _op));
+    run.check();
     const info = parseIpRdapResponse(data);
     box.innerHTML = renderFindings(analyzeIpRdapInfo(info), 'url');
   }catch(err){
+    if(run.isStale(err)) return;
     box.innerHTML = `<p class="hint">No se pudo obtener el registro RDAP (${escapeHtml(err.message||'error de red')}). Algunos bloques de IP muy antiguos o ciertos registros regionales pueden no exponer esta información vía RDAP.</p>`;
   } finally {
-    privOpEnd(_op);
-  btn.disabled = false;
-    btn.textContent = originalText;
+    run.end();
   }
 });
 
@@ -3994,9 +4000,10 @@ function classifyWebrtcAddress(raw){
 document.getElementById('webrtc-leak-btn').addEventListener('click', async ()=>{
   const btn = document.getElementById('webrtc-leak-btn');
   const box = document.getElementById('webrtc-leak-result');
-  btn.disabled = true;
-  box.innerHTML = '<p class="hint"><span class="spinner"></span> recogiendo candidatos ICE y comprobando tu IP pública (unos segundos)…</p>';
-  const _op = privOpBegin('Fugas de IP (WebRTC y api.ipify.org)');
+  const run = VigiaRuns.child(btn, { scope:'webrtc-leak-result', box, busyHtml:'<span class="spinner" aria-hidden="true"></span> comprobando…', label:'Comprobación de fugas de IP' });   // v234
+  if(!run) return;
+  box.innerHTML = '<p class="hint"><span class="spinner" aria-hidden="true"></span> recogiendo candidatos ICE y comprobando tu IP pública (unos segundos)…</p>';
+  const _op = run.privOp('Fugas de IP (WebRTC y api.ipify.org)');
   try{
     // v209: un único diálogo para los dos servicios que usa esta comprobación (STUN + ipify)
     await requestExternalConsent(['webrtc_stun', 'ipify'], { op: _op, preview: 'Solicitud STUN a stun.l.google.com y petición a api.ipify.org (sin datos tuyos, salvo tu IP)' });
@@ -4004,6 +4011,7 @@ document.getElementById('webrtc-leak-btn').addEventListener('click', async ()=>{
       gatherWebrtcCandidates(4000),
       fetchExternalJson('https://api.ipify.org?format=json', { op: _op, maxBytes: 4096, timeoutMs: 10000 }).then(sanitizeIpifyResponse).catch(()=>null)
     ]);
+    run.check();   // v234: si se canceló o se salió del módulo durante la espera, no se registra ni se pinta nada
     const httpIp = httpIpRes ? httpIpRes.ip : null;
     const findings = [];
 
@@ -4055,11 +4063,11 @@ document.getElementById('webrtc-leak-btn').addEventListener('click', async ()=>{
     </div>`;
     pulseSignal(score);
   }catch(err){
+    if(run.isStale(err)) return;
     box.innerHTML = isPrivacyBlockError(err)
       ? `<p class="hint">${escapeHtml(err.message)}.</p>`
       : `<p class="hint">No se pudo completar la comprobación (${escapeHtml(err.message||'error desconocido')}).</p>`;
   } finally {
-    privOpEnd(_op);
-    btn.disabled = false;
+    run.end();
   }
 });

@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('ui/pwa@v233');
+(self.__vigiaParts = self.__vigiaParts || []).push('ui/pwa@v234');
 /* =========================================================================
    PWA — manifest.json y sw.js son archivos reales (ver más abajo), no
    generados por blob: en tiempo de ejecución. Un blob: no es un recurso
@@ -31,6 +31,7 @@ const vigiaSwStatus = { state:'checking', detail:'', updated:false, shellCached:
 let _vigiaSwReg = null;
 function vigiaAnalysisInProgress(){
   try{
+    if(window.VigiaRuns && window.VigiaRuns.busy()) return true;   // v234
     if(typeof _privOps !== 'undefined' && _privOps.size) return true;
     if(typeof qrLive !== 'undefined' && qrLive) return true;
     if(typeof activeOcrWorker !== 'undefined' && activeOcrWorker) return true;

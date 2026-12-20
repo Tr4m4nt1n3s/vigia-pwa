@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/email@v233');
+(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/email@v234');
 /* =========================================================================
    MÓDULO 2 — Análisis de correo electrónico
    ========================================================================= */
@@ -905,11 +905,12 @@ document.addEventListener('click', async (e)=>{
   if(btn){
     const uid = btn.dataset.uid;
     const box = document.getElementById('auth-' + uid);
-    btn.disabled = true;
-    btn.innerHTML = '<span class="spinner"></span> consultando DNS y verificando…';
-    const _op = privOpBegin('Autenticidad del remitente (SPF, DKIM, DMARC)');
+    const run = VigiaRuns.child(btn, { box, busyHtml:'<span class="spinner" aria-hidden="true"></span> consultando DNS y verificando…', label:'Autenticidad del remitente' });   // v234
+    if(!run) return;
+    const _op = run.privOp('Autenticidad del remitente (SPF, DKIM, DMARC)');
     try{
-      const res = await runFullEmailAuthCheck(uid, _op);
+      const res = await run.guard(runFullEmailAuthCheck(uid, _op));
+      run.check();
       recordExternalCheck(emailAuthCache[uid] && emailAuthCache[uid].reportUid, 'email.auth', res && res.findings.length && !res.findings.some(limitsCoverage) ? 'completed' : 'partial');
       box.innerHTML = (res && res.findings.length ? renderFindings(res.findings, 'email') : '<p class="hint">No se pudo determinar nada adicional (sin dominio de remitente reconocible).</p>') + ((res && res.extraHtml) || '');
       const layersBox = document.getElementById('auth-layers-' + uid);
@@ -918,12 +919,11 @@ document.addEventListener('click', async (e)=>{
       const ctx = emailAuthCache[uid];
       if(authFail.length && ctx && ctx.historyTs) augmentHistoryEntry(ctx.historyTs, {authFail});
     }catch(err){
+      if(run.isStale(err)) return;
       if(!isPrivacyBlockError(err)) recordExternalCheck(emailAuthCache[uid] && emailAuthCache[uid].reportUid, 'email.auth', 'failed', 'La verificación SPF/DKIM/DMARC falló');
       if(isPrivacyBlockError(err)) box.innerHTML = '<p class="hint">' + escapeHtml(err.message) + '.</p>'; else box.innerHTML = `<p class="hint">No se pudo completar la verificación (${escapeHtml(err.message||'error de red')}). No es una señal sobre el correo: el servicio DNS consultado no ha respondido aquí. El análisis del cuerpo y remitente de más arriba no depende de esto y sigue siendo válido.</p>`;
     } finally {
-      privOpEnd(_op);
-      btn.disabled = false;
-      btn.textContent = 'Verificar autenticidad del remitente';
+      run.end();
     }
     return;
   }
@@ -931,17 +931,19 @@ document.addEventListener('click', async (e)=>{
   if(hopBtn){
     const ip = decodeURIComponent(hopBtn.dataset.ip);
     const box = document.getElementById(hopBtn.dataset.target);
-    hopBtn.disabled = true;
-    hopBtn.textContent = '…';
+    const run = VigiaRuns.child(hopBtn, { box, busyHtml:'…', cancel:false, restore:false, label:'Geolocalización del salto' });   // v234
+    if(!run) return;
     try{
-      const geo = await lookupIpGeoInfo(ip);
+      const geo = await run.guard(lookupIpGeoInfo(ip, run.privOp('Geolocalización de un salto · ' + ip)));
+      run.check();
       const parts = [geo.city, geo.region, geo.country_name].filter(Boolean).join(', ');
       box.innerHTML = `${escapeHtml(parts || 'ubicación desconocida')}${geo.org?' · '+escapeHtml(geo.org):''}${escapeHtml(networkTypeSuffix(geo.asn, geo.org))}`;
     }catch(err){
+      if(run.isStale(err)) return;
       if(isPrivacyBlockError(err)) box.innerHTML = '<p class="hint">' + escapeHtml(err.message) + '.</p>'; else box.innerHTML = `No se pudo geolocalizar (${escapeHtml(err.message||'error')})`;
     } finally {
-      hopBtn.disabled = false;
-      hopBtn.style.display = 'none';
+      const keep = run.alive(); run.end();
+      if(keep) hopBtn.style.display = 'none';   // solo si la consulta terminó de verdad; una cancelada deja el botón para reintentar
     }
   }
 });
@@ -2163,7 +2165,9 @@ function parseMsgFile(bytes){
   return { source, attachments, subject, senderName, senderEmail, hadTransportHeaders: !!(transportHeaders && transportHeaders.trim()) };
 }
 
+let emlReadSeq = 0;   // v234: identificador de lectura; elegir otro archivo o limpiar invalida la lectura anterior (su texto tardío no pisa el campo)
 document.getElementById('eml-file').addEventListener('change', async (e)=>{
+  const seq = ++emlReadSeq;
   const f = e.target.files[0];
   if(!f) return;
   const status = document.getElementById('eml-file-status');
@@ -2182,6 +2186,7 @@ document.getElementById('eml-file').addEventListener('change', async (e)=>{
     status.innerHTML = '<span class="spinner"></span> leyendo archivo .msg…';
     try{
       const buf = await f.arrayBuffer();
+      if(seq !== emlReadSeq) return;
       const bytes = new Uint8Array(buf);
       if(!bytesEqual(bytes,0,[0xD0,0xCF,0x11,0xE0,0xA1,0xB1,0x1A,0xE1])){
         throw new Error('el archivo no tiene la cabecera OLE/CFBF esperada de un .msg');
@@ -2192,6 +2197,7 @@ document.getElementById('eml-file').addEventListener('change', async (e)=>{
         ? '.msg leído correctamente (con cabeceras SMTP originales).'
         : '.msg leído correctamente (sin cabeceras SMTP originales, análisis basado en asunto, remitente y cuerpo).';
     }catch(err){
+      if(seq !== emlReadSeq) return;
       status.textContent = '';
       document.getElementById('eml-text').value = '';
       alert('No se pudo leer el archivo .msg: ' + (err.message || 'formato no reconocido'));
@@ -2199,6 +2205,7 @@ document.getElementById('eml-file').addEventListener('change', async (e)=>{
   } else {
     status.textContent = '';
     const text = await f.text();
+    if(seq !== emlReadSeq) return;
     document.getElementById('eml-text').value = text;
   }
 });
@@ -2237,6 +2244,7 @@ document.getElementById('eml-analyze-btn').addEventListener('click', ()=>{
   pulseSignal(score);
 });
 document.getElementById('eml-clear-btn').addEventListener('click', ()=>{
+  emlReadSeq++;   // v234
   document.getElementById('eml-text').value='';
   document.getElementById('eml-file').value='';
   document.getElementById('email-results').innerHTML='';
@@ -2287,8 +2295,8 @@ function analyzeSenderAddress(addr){
   return { findings, domain };
 }
 
-async function checkDomainHasMX(domain){
-  return lookupDnsRecordType(domain, 'MX'); // v208: respuesta validada, con tiempo y tamaño máximos
+async function checkDomainHasMX(domain, op){   // v234: op (opcional) ata la consulta a la ejecución que la cancela
+  return lookupDnsRecordType(domain, 'MX', op); // v208: respuesta validada, con tiempo y tamaño máximos
 }
 
 document.getElementById('sender-analyze-btn').addEventListener('click', ()=>{
@@ -2334,12 +2342,14 @@ document.addEventListener('click', async (e)=>{
   const uid = btn.dataset.uid;
   const domain = decodeURIComponent(btn.dataset.domain);
   const box = document.getElementById('mx-'+uid);
-  btn.disabled = true;
-  box.innerHTML = '<span class="hint"><span class="spinner"></span> consultando cloudflare-dns.com…</span>';
   const _pvMx = privInternalHostReason(domain);
-  if(_pvMx){ box.innerHTML = privPrivateTargetHtml(_pvMx); btn.disabled = false; return; }
+  if(_pvMx){ box.innerHTML = privPrivateTargetHtml(_pvMx); return; }
+  const run = VigiaRuns.child(btn, { box, busyHtml:'<span class="spinner" aria-hidden="true"></span> consultando…', label:'Registros MX' });   // v234
+  if(!run) return;
+  box.innerHTML = '<span class="hint"><span class="spinner" aria-hidden="true"></span> consultando cloudflare-dns.com…</span>';
   try{
-    const data = await checkDomainHasMX(domain);
+    const data = await run.guard(checkDomainHasMX(domain, run.privOp('Registros MX · ' + domain)));
+    run.check();
     const answers = (data.Answer||[]).filter(a=>a.type===15);
     if(data.Status === 3){
       box.innerHTML = renderFinding({ dim:'authenticity',sev:'high', title:'El dominio no existe (NXDOMAIN)', desc:`"${domain}" no está registrado o no resuelve en DNS público. Un remitente con un dominio inexistente es prácticamente siempre falso.`});
@@ -2349,9 +2359,10 @@ document.addEventListener('click', async (e)=>{
       box.innerHTML = renderFinding({ dim:'threat',sev:'ok', title:`${answers.length} registro(s) MX encontrado(s)`, desc:'El dominio tiene servidores de correo configurados. Esto confirma que puede enviar/recibir correo, pero no garantiza que este mensaje en concreto sea legítimo.'});
     }
   }catch(err){
+    if(run.isStale(err)) return;
     box.innerHTML = `<p class="hint">No se pudo consultar el DNS público (${escapeHtml(err.message||'error de red')}). Puede que no tengas conexión en este momento.</p>`;
   } finally {
-    btn.disabled = false;
+    run.end();
   }
 });
 
@@ -2497,24 +2508,26 @@ document.getElementById('shot-file').addEventListener('change', (e)=>{
 let activeOcrWorker = null;
 let currentOcrRun = null; // estado compartido entre el manejador de análisis y el botón "Cancelar"
 document.getElementById('shot-analyze-btn').addEventListener('click', async ()=>{
-  const f = document.getElementById('shot-file').files[0];
+  const fileInput = document.getElementById('shot-file'); const f = fileInput.files[0];
   const status = document.getElementById('shot-status');
   const out = document.getElementById('email-results');
   const analyzeBtn = document.getElementById('shot-analyze-btn');
   const cancelBtn = document.getElementById('shot-cancel-btn');
-  if(!f){ out.innerHTML = '<p class="hint">Sube primero una captura de pantalla.</p>'; return; }
+  if(!f){ VigiaRuns.say('email-results', '<p class="hint">Sube primero una captura de pantalla.</p>'); return; }
 
+  // v234: una ejecución por ámbito de resultados del correo; «Cancelar» (el botón de siempre) nunca queda bloqueado y el botón principal
+  // solo se marca aria-disabled (conserva el foco). `ocr` guarda los indicadores que ya usaban los mensajes y el Centro de privacidad.
+  const vrun = VigiaRuns.begin('email-results', { key:'shot', button: analyzeBtn, cancelBtn, statusEl: status, mode:'shot', inputs:[fileInput], label:'Lectura de una captura de pantalla (OCR)', cancelLabel:'Cancelar la lectura de la captura' });
+  if(!vrun) return;
   const run = { userCancelled:false, timedOut:false };
   currentOcrRun = run;
   let timeoutId = null, worker = null;
-  analyzeBtn.disabled = true;
-  cancelBtn.style.display = '';
-  out.innerHTML = '';
+  vrun.onCancel(() => { run.userCancelled = true; if(worker){ worker.terminate().catch(()=>{}); } });
   try{
-    status.innerHTML = '<span class="spinner"></span> validando imagen…';
-    const bitmap = await validateAndDecodeOcrImage(f);
+    vrun.stage('validando la imagen…');
+    const bitmap = await vrun.guard(validateAndDecodeOcrImage(f));
 
-    status.innerHTML = '<span class="spinner"></span> preparando imagen…';
+    vrun.stage('preparando la imagen…');
     // Tesseract.js NUNCA debe recibir un ImageBitmap directamente: no es una entrada soportada
     // por worker.recognize() (admite File/Blob/<img>/<canvas>, entre otros, pero no ImageBitmap),
     // y pasarlo produce justo los errores de Leptonica vistos en consola ("truncated file" /
@@ -2525,36 +2538,39 @@ document.getElementById('shot-analyze-btn').addEventListener('click', async ()=>
     const prepared = preprocessOcrImage(bitmap) || f;
     try{ bitmap.close(); }catch(_){}
 
-    status.innerHTML = '<span class="spinner"></span> cargando motor OCR…';
-    await ensureTesseract();
+    vrun.stage('cargando el motor de lectura de texto…');
+    await vrun.guard(ensureTesseract());
 
-    worker = await vigiaOcrInit(Tesseract.createWorker('spa+eng', Tesseract.OEM.LSTM_ONLY, {
+    const creating = vigiaOcrInit(Tesseract.createWorker('spa+eng', Tesseract.OEM.LSTM_ONLY, {
       ...ocrWorkerOptions(),   // v223: copia local si existe
       logger: (m)=>{
         if(!m || !m.status) return;
         if(m.status === 'recognizing text'){
-          status.innerHTML = `<span class="spinner"></span> analizando captura… ${Math.round((m.progress||0)*100)}%`;
+          vrun.stage('analizando la captura…', { pct: (m.progress||0)*100 });
         } else if(m.status === 'loading language traineddata'){
-          status.innerHTML = '<span class="spinner"></span> cargando idioma…';
+          vrun.stage('cargando el idioma…');
         } else {
-          status.innerHTML = '<span class="spinner"></span> preparando motor…';
+          vrun.stage('preparando el motor…');
         }
       }
     }));
+    creating.then(w => { if(!vrun.alive()){ try{ w.terminate().catch(()=>{}); }catch(_){ /* nada */ } } }, () => {});   // v234: si se canceló mientras se creaba, el worker no queda vivo
+    worker = await vrun.guard(creating);
     activeOcrWorker = worker;
     timeoutId = setTimeout(()=>{ run.timedOut = true; if(worker) worker.terminate().catch(()=>{}); }, OCR_TIMEOUT_MS);
 
-    const { data } = await worker.recognize(prepared);
+    const { data } = await vrun.guard(worker.recognize(prepared));
     clearTimeout(timeoutId); timeoutId = null;
 
     const text = data.text || '';
     if(text.trim().length < MIN_OCR_TEXT_LENGTH){
-      status.textContent = '';
+      vrun.done('');
       out.innerHTML = '<p class="hint">No se ha podido extraer texto suficiente de la captura. Prueba con una imagen más nítida o con el texto más grande.</p>';
       return;
     }
 
-    status.innerHTML = '<span class="spinner"></span> analizando correo…';
+    vrun.stage('analizando el correo…');
+    vrun.check();   // v234: a partir de aquí todo es síncrono (historial, informe y resultado) y solo si esta ejecución sigue vigente
     const res = analyzeEmailSource(text);
     const brand = extractBrandTag(res.findings);
     checkDomainBrandCorrelation(res.fromDomain, brand, 'email', res.findings);
@@ -2567,7 +2583,7 @@ document.getElementById('shot-analyze-btn').addEventListener('click', async ()=>
       extraTitle: 'Texto reconocido por OCR', extraText: text,
       disclaimer: 'Basado en texto reconocido por OCR de una captura de pantalla, no en las cabeceras técnicas originales del correo (sin SPF/DKIM/DMARC reales, sin cadena Received, sin Message-ID). El análisis de remitente y autenticidad es, por tanto, limitado.'
     });
-    status.textContent = 'análisis completado';
+    vrun.done('análisis completado');
     out.innerHTML = `<div class="card">
       <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:4px;">
         <span class="status-chip" style="font-size:calc(11px * var(--fs-scale));">📷 Fuente: captura analizada mediante OCR</span>
@@ -2581,6 +2597,7 @@ document.getElementById('shot-analyze-btn').addEventListener('click', async ()=>
     </div>${res.urlSection}`;
     pulseSignal(score);
   }catch(err){
+    if(vrun.isStale(err)) return;   // v234: cancelada, limpiada o sustituida: no se escribe nada (el aviso de cancelación ya lo dio la ejecución)
     let type;
     if(run.timedOut) type = 'timeout';
     else if(run.userCancelled) type = 'cancelled';
@@ -2592,21 +2609,14 @@ document.getElementById('shot-analyze-btn').addEventListener('click', async ()=>
       timeout: 'El OCR ha tardado demasiado y se ha cancelado (tiempo de espera agotado). Prueba con una imagen más pequeña o más nítida.',
       engine: 'El motor OCR no ha podido procesar la captura. Comprueba tu conexión (se descarga la primera vez) o prueba con otra imagen.',
     };
-    status.textContent = '';
-    out.innerHTML = `<p class="hint">${escapeHtml(messages[type])}</p>`;
+    vrun.fail(`<p class="hint">${escapeHtml(messages[type])}</p>`);
   } finally {
     if(timeoutId) clearTimeout(timeoutId);
     if(worker){ try{ await worker.terminate(); }catch(_){} }
-    activeOcrWorker = null;
+    if(activeOcrWorker === worker) activeOcrWorker = null;   // v234: solo libera el suyo; otra ejecución posterior puede haber registrado el suyo
     if(currentOcrRun === run) currentOcrRun = null;
-    analyzeBtn.disabled = false;
-    cancelBtn.style.display = 'none';
+    vrun.end();
   }
-});
-document.getElementById('shot-cancel-btn').addEventListener('click', ()=>{
-  document.getElementById('shot-status').textContent = 'cancelando…';
-  if(currentOcrRun) currentOcrRun.userCancelled = true;
-  if(activeOcrWorker) activeOcrWorker.terminate().catch(()=>{});
 });
 document.getElementById('shot-clear-btn').addEventListener('click', ()=>{
   if(currentOcrRun) currentOcrRun.userCancelled = true;

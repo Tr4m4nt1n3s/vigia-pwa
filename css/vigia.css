@@ -1143,3 +1143,12 @@ footer .credits .license-line{letter-spacing:0.01em;}
   /* v233: en móvil cada filtro ocupa su línea para que las opciones no se corten */
   #history-filter-tipo,#history-filter-nivel,#history-filter-cobertura,#history-filter-fecha{flex:1 1 100% !important;min-width:100% !important;min-height:44px;}
 }
+
+/* ---------- v234 · Concurrencia, cancelación y progreso ---------- */
+/* El botón principal NO se desactiva (así no pierde el foco del teclado): se marca aria-disabled y sus clics se ignoran. Se distingue sin color:
+   texto «En curso» no hace falta, porque la etapa se anuncia en la región de estado; aquí van opacidad, cursor y borde discontinuo. */
+.btn[aria-disabled="true"]{opacity:.6;cursor:progress;box-shadow:none;border-style:dashed;}
+.vg-cancel-btn{min-height:44px;}
+.vg-progress{display:block;width:100%;max-width:360px;height:10px;margin-top:6px;accent-color:var(--signal);}
+.vg-run-note{border-left:4px solid var(--line);padding-left:10px;}
+@media (prefers-reduced-motion:reduce){ .btn[aria-disabled="true"] .spinner,.hint .spinner{animation-duration:2.4s;} }

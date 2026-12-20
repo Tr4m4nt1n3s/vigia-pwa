@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('privacy/privacy-center@v233');
+(self.__vigiaParts = self.__vigiaParts || []).push('privacy/privacy-center@v234');
 /* =========================================================================
    v209 — CENTRO DE PRIVACIDAD (núcleo)
    Un único punto de decisión para todo lo que puede salir del dispositivo y para lo que se guarda en él.
@@ -807,6 +807,7 @@ function privInstallSessionUnblockers(){
 function privClearSession(){
   _privSessionEpoch++; _privSessionBlock = true;
   const done = { forms:0, results:0, reports:0, urls:0, workers:0, camera:false, ocr:false, ops:0 };
+  try{ if(window.VigiaRuns) window.VigiaRuns.invalidateAll('session_cleared'); }catch(_){ /* v234: ninguna ejecución vigente escribe después de borrar la sesión */ }
   try{ done.ops = (typeof _privOps !== 'undefined') ? _privOps.size : 0; privRevokeAllGrants('session_cleared'); }catch(_){ /* nada */ }
   try{ if(typeof qrLive !== 'undefined' && qrLive){ done.camera = true; } stopQrCamera('cleared'); }catch(_){ /* nada */ }
   try{

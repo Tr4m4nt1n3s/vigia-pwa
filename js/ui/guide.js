@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('ui/guide@v233');
+(self.__vigiaParts = self.__vigiaParts || []).push('ui/guide@v234');
 /* =========================================================================
    GUÍA — Glosario, preguntas frecuentes y explicación de niveles de riesgo.
    Contenido de referencia estático (no depende del historial de análisis),

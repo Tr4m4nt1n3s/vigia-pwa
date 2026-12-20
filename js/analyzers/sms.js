@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/sms@v233');
+(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/sms@v234');
 /* =========================================================================
    MÓDULO 4 — Análisis de SMS (smishing) y números de teléfono
    ========================================================================= */
@@ -68,8 +68,8 @@ function classifyBinNetwork(bin){
   if(/^62/.test(bin)) return 'UnionPay';
   return null;
 }
-async function lookupBinInfo(bin){
-  const d = await fetchExternalJson(`https://lookup.binlist.net/${encodeURIComponent(bin)}`, { maxBytes: 64 * 1024, statusHints:{ 429:' (límite de consultas del servicio alcanzado, prueba en un rato)' } });
+async function lookupBinInfo(bin, op){   // v234: op (opcional) ata la consulta a la ejecución que la cancela
+  const d = await fetchExternalJson(`https://lookup.binlist.net/${encodeURIComponent(bin)}`, { op, maxBytes: 64 * 1024, statusHints:{ 429:' (límite de consultas del servicio alcanzado, prueba en un rato)' } });
   // v208: forma validada — solo cadenas acotadas en los campos que se muestran.
   const s = v => typeof v === 'string' ? v.slice(0, 120) : null;
   return { scheme: s(d.scheme), brand: s(d.brand), type: s(d.type), country: { name: d.country && typeof d.country === 'object' ? s(d.country.name) : null }, bank: { name: d.bank && typeof d.bank === 'object' ? s(d.bank.name) : null } };
@@ -416,19 +416,20 @@ document.addEventListener('click', async (e)=>{
   if(!btn) return;
   const bin = decodeURIComponent(btn.dataset.bin);
   const box = document.getElementById('bin-' + btn.dataset.uid);
-  btn.disabled = true;
-  btn.innerHTML = '<span class="spinner"></span> consultando…';
+  const run = VigiaRuns.child(btn, { box, busyHtml:'<span class="spinner" aria-hidden="true"></span> consultando…', label:'Consulta de BIN' });   // v234
+  if(!run) return;
   try{
-    const data = await lookupBinInfo(bin);
+    const data = await run.guard(lookupBinInfo(bin, run.privOp('BIN de tarjeta · binlist.net')));
+    run.check();
     const bankName = data.bank && data.bank.name ? data.bank.name : 'desconocido';
     const scheme = data.scheme ? data.scheme.toUpperCase() : (data.brand || 'desconocida');
     const country = data.country && data.country.name ? data.country.name : 'desconocido';
     box.innerHTML = renderFinding({ dim:'threat',sev:'ok', title:`Emisor: ${bankName}`, desc:`Red: ${scheme}. Tipo: ${data.type||'desconocido'}. País de emisión: ${country}. Esto identifica de qué entidad es la tarjeta mencionada. No confirma si el SMS es legítimo ni si la tarjeta está comprometida.`});
   }catch(err){
+    if(run.isStale(err)) return;
     if(isPrivacyBlockError(err)) box.innerHTML = '<p class="hint">' + escapeHtml(err.message) + '.</p>'; else box.innerHTML = `<p class="hint">No se pudo consultar el BIN (${escapeHtml(err.message||'error de red')}). El servicio externo puede estar limitando peticiones (5/hora) o no reconocer este BIN — esto no afecta al análisis del SMS de más arriba, que ya ha terminado.</p>`;
   } finally {
-    btn.disabled = false;
-    btn.textContent = 'Consultar BIN en binlist.net';
+    run.end();
   }
 });
 
