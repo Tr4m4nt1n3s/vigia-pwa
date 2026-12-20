@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('core/utils-scoring@v232');
+(self.__vigiaParts = self.__vigiaParts || []).push('core/utils-scoring@v233');
 /* =========================================================================
    VIGÍA — utilidades compartidas
    ========================================================================= */
@@ -1283,28 +1283,140 @@ function isPrivateMode(){
 function redactSecretsForHistory(text){
   return String(text == null ? '' : text).replace(/\b\d{4,8}\b/g, m => '•'.repeat(m.length));
 }
-// v226: una entrada con destino sin comprobar no se presenta como tranquilizadora.
+/* v233 — CLASIFICACIÓN DE PRESENTACIÓN ÚNICA (etiqueta, filtro, resumen y exportación salen de aquí).
+   Cuatro datos independientes, nunca fundidos en uno solo:
+     · estado     status: signals | no_signals | indeterminate   (dictamen real de assessFindings)
+     · nivel      level:  critico | alto | medio | bajo | ninguno  (por puntuación del titular)
+     · cobertura  coverage: complete | partial | unavailable | unknown   («unknown» = registro antiguo sin dato)
+     · destino    destinationUnknown: true/false
+   La categoría de presentación (excluyente, suma el total) es: «No concluyente» si el estado es indeterminado; «Sin señales
+   relevantes» solo si el estado es «sin señales» con cobertura completa; en otro caso, el nivel (nunca «ninguno» si hay señales).
+   Una cobertura parcial puede coexistir con riesgo alto: no lo rebaja ni lo convierte en «No concluyente». */
+const HISTORY_CATEGORY_ORDER = Object.freeze(['critico','alto','medio','bajo','no_concluyente','ninguno']);
+const HISTORY_CATEGORY_LABEL = Object.freeze({ critico:'Riesgo crítico', alto:'Riesgo alto', medio:'Riesgo medio', bajo:'Riesgo bajo', no_concluyente:'No concluyente', ninguno:'Sin señales relevantes' });
+const HISTORY_CATEGORY_COLOR = Object.freeze({ critico:'var(--danger)', alto:'var(--risk-high)', medio:'var(--warn)', bajo:'var(--signal)', no_concluyente:'var(--warn)', ninguno:'var(--safe)' });
+const HISTORY_CATEGORY_MARK = Object.freeze({ critico:'⛔', alto:'▲', medio:'◆', bajo:'●', no_concluyente:'?', ninguno:'✓' });   // señal que se entiende sin color
+const HISTORY_COVERAGE_LABEL = Object.freeze({ complete:'Revisión completa', partial:'Revisión parcial', unavailable:'Sin datos suficientes', unknown:'Cobertura no registrada' });
+const HISTORY_STATUS_VALUES = Object.freeze(['signals','no_signals','indeterminate']);
+function presentationFromParts(p){
+  const score = Number.isFinite(p.score) ? Math.max(0, p.score) : 0;
+  const status = HISTORY_STATUS_VALUES.indexOf(p.status) >= 0 ? p.status : 'indeterminate';
+  let level = scoreTier(score);
+  if(status === 'signals' && level === 'ninguno') level = 'bajo';   // hay señales (p. ej. solo privacidad): nunca «sin señales relevantes»
+  const category = status === 'indeterminate' ? 'no_concluyente' : (status === 'no_signals' ? 'ninguno' : level);
+  const coverage = ['complete','partial','unavailable'].indexOf(p.coverage) >= 0 ? p.coverage : 'unknown';
+  return { status, level, coverage, destinationUnknown: !!p.destinationUnknown, score, category,
+    label: HISTORY_CATEGORY_LABEL[category], color: HISTORY_CATEGORY_COLOR[category], mark: HISTORY_CATEGORY_MARK[category],
+    coverageLabel: HISTORY_COVERAGE_LABEL[coverage] };
+}
+/* Desde un análisis recién hecho (assessFindings). */
+function presentationFromAssessment(asm, score){
+  return presentationFromParts({ status: asm.status, score: score == null ? asm.headline : score, coverage: asm.coverage.state, destinationUnknown: asm.destination === 'unknown' });
+}
+/* Desde un registro guardado. v233+: usa el estado guardado. Registros anteriores: nunca se infiere cobertura completa;
+   se conserva el criterio conservador de v226/v227 (destino sin comprobar o cobertura no completa con puntuación baja ⇒ no concluyente). */
+function historyPresentation(h){
+  h = h || {};
+  const score = Number.isFinite(h.score) ? h.score : 0;
+  if(HISTORY_STATUS_VALUES.indexOf(h.status) >= 0){
+    const pr = presentationFromParts({ status:h.status, score, coverage:h.coverage, destinationUnknown:!!h.unresolved });
+    if(typeof h.level === 'string' && HISTORY_CATEGORY_ORDER.indexOf(h.level) >= 0 && h.level !== 'no_concluyente' && pr.status === 'signals') pr.level = h.level === 'ninguno' ? 'bajo' : h.level;
+    if(pr.status === 'signals') { pr.category = pr.level; pr.label = HISTORY_CATEGORY_LABEL[pr.category]; pr.color = HISTORY_CATEGORY_COLOR[pr.category]; pr.mark = HISTORY_CATEGORY_MARK[pr.category]; }
+    return pr;
+  }
+  const covKnown = ['complete','partial','unavailable'].indexOf(h.coverage) >= 0;
+  let status;
+  if(score < 35 && (h.unresolved || h.coverage === 'partial' || h.coverage === 'unavailable')) status = 'indeterminate';
+  else if(score > 0) status = 'signals';
+  else status = (covKnown && h.coverage === 'complete') ? 'no_signals' : 'indeterminate';   // sin dato de cobertura no se da por completo
+  return presentationFromParts({ status, score, coverage:h.coverage, destinationUnknown:!!h.unresolved });
+}
 function historyVerdict(h){
-  return (h.unresolved || h.coverage === 'partial') && h.score < 35 ? { label:'No concluyente', color:'var(--warn)' } : scoreLabel(h.score);
+  const pr = historyPresentation(h);
+  return { label: pr.label, color: pr.color, mark: pr.mark, presentation: pr };
+}
+/* Recuentos con categorías EXCLUYENTES: cada análisis cuenta en una sola; la suma es siempre el total. */
+function historyCategoryCounts(list){
+  const counts = {}; HISTORY_CATEGORY_ORDER.forEach(k => { counts[k] = 0; });
+  let total = 0;
+  (list || []).forEach(h => { if(!h) return; counts[historyPresentation(h).category]++; total++; });
+  return { counts, total };
+}
+/* Filtros del historial: nivel (categoría excluyente) y cobertura (independiente). */
+function historyMatchesFilters(h, f){
+  const pr = historyPresentation(h);
+  if(f.nivel && pr.category !== f.nivel) return false;
+  if(f.cobertura && pr.coverage !== f.cobertura) return false;
+  return true;
 }
 function hasUnknownDestination(findings){ return (findings||[]).some(f=>f && f.id==='url.destination_unknown'); }
+/* v233 — resultado del último intento de guardado, para avisar sin ruido y distinguir «historial desactivado» de un fallo real. */
+let lastHistorySave = { ok:false, reason:'none', ts:null };
+function historyStorageErrorReason(e){
+  if(e && (e.name === 'QuotaExceededError' || e.name === 'NS_ERROR_DOM_QUOTA_REACHED' || e.code === 22 || e.code === 1014)) return 'quota';
+  if(e && (e.name === 'SecurityError' || e.name === 'InvalidAccessError')) return 'blocked';
+  return 'error';
+}
+const HISTORY_SAVE_MESSAGES = Object.freeze({
+  private: { kind:'info', title:'Este análisis no se guarda en el historial.', body:'Tienes activada la opción «No guardar historial» (Ajustes). El resultado que ves no cambia.' },
+  quota:   { kind:'warn', title:'No se ha podido guardar este análisis en el historial.', body:'El espacio del navegador está lleno. El resultado que ves sigue siendo válido. Para hacer sitio, borra análisis antiguos en Historial → «Borrar historial» o reduce el máximo en Ajustes.' },
+  blocked: { kind:'warn', title:'No se ha podido guardar este análisis en el historial.', body:'Tu navegador no permite guardar datos de Vigía (por ejemplo, por una navegación privada del propio navegador o por bloqueo de almacenamiento). El resultado que ves sigue siendo válido.' },
+  corrupt: { kind:'warn', title:'No se ha podido guardar este análisis en el historial.', body:'El historial guardado no se puede leer y no se ha modificado. Puedes vaciarlo en Historial → «Borrar historial» para empezar de nuevo. El resultado que ves sigue siendo válido.' },
+  error:   { kind:'warn', title:'No se ha podido guardar este análisis en el historial.', body:'Ha ocurrido un error al guardar. El resultado que ves sigue siendo válido.' }
+});
+let _historyPrivateNoticeShown = false;
+function showHistorySaveNotice(reason){
+  const el = document.getElementById('history-save-notice');
+  if(!el) return;
+  const m = HISTORY_SAVE_MESSAGES[reason];
+  if(!m){ el.hidden = true; el.innerHTML = ''; return; }
+  if(reason === 'private'){ if(_historyPrivateNoticeShown) return; _historyPrivateNoticeShown = true; }   // información: una vez por sesión
+  el.className = 'history-notice ' + (m.kind === 'warn' ? 'is-warn' : 'is-info');
+  el.setAttribute('role', m.kind === 'warn' ? 'alert' : 'status');
+  el.setAttribute('aria-live', m.kind === 'warn' ? 'assertive' : 'polite');
+  el.dataset.reason = reason;
+  el.innerHTML = '<span class="hn-mark" aria-hidden="true">' + (m.kind === 'warn' ? '⚠' : 'ℹ') + '</span><div class="hn-body"><b>' + escapeHtml((m.kind === 'warn' ? 'Aviso: ' : '') + m.title) + '</b> ' + escapeHtml(m.body) + '</div>'
+    + '<button type="button" class="hn-close" aria-label="Cerrar este aviso">Cerrar</button>';
+  el.hidden = false;
+  const btn = el.querySelector('.hn-close');
+  if(btn) btn.addEventListener('click', () => { el.hidden = true; el.innerHTML = ''; });
+}
+function clearHistorySaveNotice(){
+  const el = document.getElementById('history-save-notice');
+  if(el && !el.hidden && el.dataset.reason && el.dataset.reason !== 'private'){ el.hidden = true; el.innerHTML = ''; }
+}
 function saveHistory(kind, subject, score, extra){ // v209: asunto saneado (sin tokens/tarjetas/IBAN), retención y máximo configurables
   // El aviso de instalación se basa en "¿ha completado ya un análisis?", no en si
   // se guarda o no en el historial — por eso se cuenta aquí, antes de mirar el modo privado.
   try{ maybeShowInstallBanner(); }catch(e){}
-  if(isPrivateMode()) return null;
-  if(typeof privSessionBlocked === 'function' && privSessionBlocked()) return null;   // v216: no repoblar tras borrar la sesión
+  if(isPrivateMode()){ lastHistorySave = { ok:false, reason:'private', ts:null }; showHistorySaveNotice('private'); return null; }   // v233: no es un fallo; se informa una vez
+  if(typeof privSessionBlocked === 'function' && privSessionBlocked()){ lastHistorySave = { ok:false, reason:'session_cleared', ts:null }; return null; }   // v216: no repoblar tras borrar la sesión
   try{
-    const hist = JSON.parse(localStorage.getItem('vigia_history')||'[]');
+    let hist;
+    try{
+      const raw = localStorage.getItem('vigia_history');
+      hist = JSON.parse(raw || '[]');
+      if(!Array.isArray(hist)) throw new Error('historial con formato inesperado');
+    }catch(readErr){
+      // v233: un historial ilegible NO se sobrescribe en silencio (se perdería): se avisa y se deja intacto.
+      lastHistorySave = { ok:false, reason: (readErr && readErr.name === 'SyntaxError') || /formato/.test(String(readErr && readErr.message)) ? 'corrupt' : historyStorageErrorReason(readErr), ts:null };
+      showHistorySaveNotice(lastHistorySave.reason); return null;
+    }
+    // v233: solo metadatos mínimos. Estado, nivel, cobertura y destino desconocido se guardan por separado y nunca el contenido.
     const entry = {kind, subject: sanitizeHistorySubject(kind, subject).slice(0,120), score, ts: Date.now()};
     if(extra && extra.hash) entry.hash = extra.hash;
-    if(extra && extra.unresolved) entry.unresolved = true;
+    let unresolved = !!(extra && extra.unresolved);
     if(extra && Array.isArray(extra.findings)){   // v227: solo estado y número de limitaciones; nunca el contenido
       const module = extra.module || (kind === 'archivo' ? 'documento' : kind);
       noteModuleRun(extra.findings, module);
-      const cov = assessFindings(extra.findings, module).coverage;
+      const asm = assessFindings(extra.findings, module);
+      const cov = asm.coverage;
       entry.coverage = cov.state; entry.limitations = cov.limitations.length;
+      unresolved = unresolved || asm.destination === 'unknown';
+      const pr = presentationFromAssessment(asm, score);
+      entry.status = pr.status; entry.level = pr.level;
     }
+    if(unresolved) entry.unresolved = true;
     // "tags" son señales ligeras (dominio, marca imitada, editor sospechoso, trackers...)
     // extraídas de los propios hallazgos ya generados por cada motor — no se guarda el
     // informe completo, solo lo mínimo para que el Centro de Inteligencia pueda agregar
@@ -1316,9 +1428,16 @@ function saveHistory(kind, subject, score, extra){ // v209: asunto saneado (sin 
     // detectar patrones repetidos; la lista visible de "Últimos análisis" sigue
     // mostrando solo las más recientes.
     localStorage.setItem('vigia_history', JSON.stringify(pruneHistoryList(hist)));
-    renderHistory();
+    lastHistorySave = { ok:true, reason:'saved', ts:entry.ts };
+    clearHistorySaveNotice();
+    try{ renderHistory(); }catch(_){ /* el guardado ya se hizo; un fallo de pintado no es un fallo de guardado */ }
     return entry.ts;
-  }catch(e){ /* localStorage no disponible: se ignora silenciosamente */ return null; }
+  }catch(e){
+    // v233: antes se ignoraba en silencio. Ahora se avisa y se distingue cuota llena, almacenamiento bloqueado y otros errores.
+    lastHistorySave = { ok:false, reason: historyStorageErrorReason(e), ts:null };
+    showHistorySaveNotice(lastHistorySave.reason);
+    return null;
+  }
 }
 /* Añade (o completa) tags de una entrada de historial ya guardada, identificada por su
    timestamp — usado cuando una señal solo está disponible después de guardar el análisis
@@ -1388,56 +1507,82 @@ function extractTrackerTags(findings){
   });
   return trackers.length ? [...new Set(trackers)].slice(0,15) : [];
 }
+/* v233 — una fila de historial: etiqueta, marca que se entiende sin color, puntuación y cobertura (todo desde la clasificación central). */
+function renderHistoryRow(h, kindLabel){
+  const v = historyVerdict(h), pr = v.presentation;
+  const d = new Date(h.ts);
+  const cov = pr.coverage === 'complete' ? '' : ' · ' + pr.coverageLabel;
+  const dest = pr.destinationUnknown ? ' · Destino sin comprobar' : '';
+  return `<div class="history-item" data-category="${pr.category}" data-coverage="${pr.coverage}">
+      <div><b>${kindLabel[h.kind]||escapeHtml(String(h.kind))}</b>: ${escapeHtml(h.subject)}
+        <div class="h-meta">${d.toLocaleString('es-ES')}${escapeHtml(cov + dest)}</div>
+      </div>
+      <div class="h-verdict" style="color:${v.color};"><span aria-hidden="true">${v.mark} </span>${escapeHtml(v.label)} <span class="h-score">(${Number.isFinite(h.score) ? h.score : 0})</span></div>
+    </div>`;
+}
+/* Recuentos en lenguaje llano para el modo Sencillo: categorías excluyentes, siempre suman el total mostrado. */
+function renderHistoryCounts(list){
+  const { counts, total } = historyCategoryCounts(list);
+  const parts = HISTORY_CATEGORY_ORDER.filter(k => counts[k] > 0).map(k => HISTORY_CATEGORY_MARK[k] + ' ' + HISTORY_CATEGORY_LABEL[k] + ': ' + counts[k]);
+  return { total, text: parts.join(' · '), counts };
+}
 function renderHistory(){
   const el = document.getElementById('history-list');
   if(!el) return;
   let hist = [];
   try{ hist = JSON.parse(localStorage.getItem('vigia_history')||'[]'); }catch(e){}
+  if(!Array.isArray(hist)) hist = [];
   const countEl = document.getElementById('history-count');
+  const sumEl = document.getElementById('history-summary');
+  const offEl = document.getElementById('history-off-note');
+  if(offEl){
+    offEl.hidden = !isPrivateMode();
+    offEl.textContent = isPrivateMode() ? 'El historial está desactivado («No guardar historial»): los análisis nuevos no se guardan. Lo que ya había guardado sigue aquí hasta que lo borres.' : '';
+  }
   if(!hist.length){
     el.innerHTML = '<p class="hint">Todavía no hay análisis guardados.' + (isPrivateMode() ? ' El historial está desactivado: puedes activarlo en Ajustes → «No guardar historial» (desmárcalo). Si lo activas, se guarda un resumen de cada análisis durante el tiempo y hasta el máximo que elijas.' : '') + '</p>';
     if(countEl) countEl.textContent = '';
+    if(sumEl) sumEl.innerHTML = '';
     return;
   }
   const kindLabel = {url:'URL', email:'Correo', app:'App', sms:'SMS/Tel', archivo:'Archivo'};
   const fTipo = document.getElementById('history-filter-tipo');
   const fNivel = document.getElementById('history-filter-nivel');
+  const fCob = document.getElementById('history-filter-cobertura');
   const fFecha = document.getElementById('history-filter-fecha');
   const tipoVal = fTipo ? fTipo.value : '';
   const nivelVal = fNivel ? fNivel.value : '';
+  const cobVal = fCob ? fCob.value : '';
   const fechaVal = fFecha ? fFecha.value : '';
   const now = Date.now();
   const DAY = 24*60*60*1000;
   const filtered = hist.filter(h=>{
+    if(!h) return false;
     if(tipoVal && h.kind !== tipoVal) return false;
-    if(nivelVal && scoreTier(h.score) !== nivelVal) return false;
+    if(!historyMatchesFilters(h, { nivel:nivelVal, cobertura:cobVal })) return false;   // v233: misma clasificación que la etiqueta
     if(fechaVal === 'hoy' && !isToday(h.ts)) return false;
     if(fechaVal === '7d' && (now - h.ts) > 7*DAY) return false;
     if(fechaVal === '30d' && (now - h.ts) > 30*DAY) return false;
     return true;
   });
+  const anyFilter = !!(tipoVal||nivelVal||cobVal||fechaVal);
   if(countEl){
-    countEl.textContent = (tipoVal||nivelVal||fechaVal)
+    countEl.textContent = anyFilter
       ? `Mostrando ${filtered.length} de ${hist.length} análisis`
       : `${hist.length} análisis guardados`;
+  }
+  if(sumEl){
+    const rc = renderHistoryCounts(filtered);
+    sumEl.innerHTML = filtered.length ? `<b>Resumen de lo mostrado (${rc.total}):</b> ${escapeHtml(rc.text)}` : '';
   }
   if(!filtered.length){
     el.innerHTML = '<p class="hint">Ningún análisis coincide con estos filtros.</p>';
     return;
   }
-  el.innerHTML = filtered.map(h=>{
-    const {label,color} = historyVerdict(h);
-    const d = new Date(h.ts);
-    return `<div class="history-item">
-      <div><b>${kindLabel[h.kind]||h.kind}</b>: ${escapeHtml(h.subject)}
-        <div class="h-meta">${d.toLocaleString('es-ES')}</div>
-      </div>
-      <div style="color:${color};font-family:var(--sans);font-size:calc(12px * var(--fs-scale));white-space:nowrap;">${label} (${h.score})</div>
-    </div>`;
-  }).join('');
+  el.innerHTML = filtered.map(h => renderHistoryRow(h, kindLabel)).join('');
 }
 document.addEventListener('DOMContentLoaded', renderHistory);
-['history-filter-tipo','history-filter-nivel','history-filter-fecha'].forEach(id=>{
+['history-filter-tipo','history-filter-nivel','history-filter-cobertura','history-filter-fecha'].forEach(id=>{
   const sel = document.getElementById(id);
   if(sel) sel.addEventListener('change', renderHistory);
 });
@@ -1565,7 +1710,8 @@ const DASH_KIND_META = {
 const DASH_THREAT_THRESHOLD = 35; // a partir de "Riesgo alto" (ver scoreLabel)
 
 function getHistory(){
-  try{ return JSON.parse(localStorage.getItem('vigia_history')||'[]'); }catch(e){ return []; }
+  // v233: un historial con un elemento nulo o ajeno (dato antiguo o manipulado) no debe romper el resumen ni los filtros.
+  try{ const a = JSON.parse(localStorage.getItem('vigia_history')||'[]'); return Array.isArray(a) ? a.filter(h => h && typeof h === 'object') : []; }catch(e){ return []; }
 }
 function isToday(ts){
   const d = new Date(ts), now = new Date();
@@ -1605,33 +1751,33 @@ function renderDashboard(){
     return `<div class="stat-row"><span><svg aria-hidden="true" style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;vertical-align:-2px;margin-right:6px;color:var(--text-dim);"><use href="#${meta.icon}"></use></svg>${escapeHtml(meta.label)}</span><span class="stat-value">${n}</span></div>`;
   }).join('');
 
-  // Amenazas detectadas hoy (riesgo alto o crítico)
-  const threats = today.filter(h => h.score >= DASH_THREAT_THRESHOLD).length;
+  // v233: recuentos de hoy con categorías EXCLUYENTES (cada análisis cuenta en una sola; la suma es el total de hoy).
+  const todayCounts = historyCategoryCounts(today);
+  // Amenazas detectadas hoy (riesgo alto o crítico): una cobertura parcial no lo rebaja.
+  const threats = todayCounts.counts.alto + todayCounts.counts.critico;
   const threatColor = threats > 0 ? 'var(--danger-fill)' : 'var(--safe-fill)';
   threatsEl.innerHTML = `
     <div style="font-family:var(--sans);font-size:calc(34px * var(--fs-scale));font-weight:700;color:${threatColor};line-height:1;">${threats}</div>
     <div class="hint mt" style="margin-top:6px;">Amenazas detectadas hoy</div>`;
 
-  // Nivel medio de riesgo hoy
-  const avgRisk = today.length ? Math.round(today.reduce((s,h)=>s+h.score,0) / today.length) : 0;
-  const {fill: riskColor} = scoreLabel(avgRisk);
-  riskEl.innerHTML = `
-    <div style="font-family:var(--sans);font-size:calc(34px * var(--fs-scale));font-weight:700;color:${today.length?riskColor:'var(--text-dim)'};line-height:1;">${today.length ? avgRisk+'%' : '—'}</div>
-    <div class="hint mt" style="margin-top:6px;">Nivel medio de riesgo${today.length?' hoy':' (sin análisis hoy)'}</div>`;
+  // Resultados de hoy: en modo Sencillo solo recuentos (sin porcentaje de «riesgo medio»); en modo Técnico, además, una media
+  // técnica con su denominador explicado. Los «no concluyentes» no entran en la media: su puntuación no representa lo comprobado.
+  const conclusive = today.filter(h => historyPresentation(h).category !== 'no_concluyente');
+  const meanPts = conclusive.length ? Math.round(conclusive.reduce((sum,h)=>sum + (Number.isFinite(h.score) ? h.score : 0), 0) / conclusive.length) : null;
+  const countRows = today.length
+    ? HISTORY_CATEGORY_ORDER.map(k => `<li class="dash-count-row" data-category="${k}"><span><span aria-hidden="true">${HISTORY_CATEGORY_MARK[k]} </span>${escapeHtml(HISTORY_CATEGORY_LABEL[k])}</span><b>${todayCounts.counts[k]}</b></li>`).join('')
+    : '';
+  const excluded = today.length - conclusive.length;
+  riskEl.innerHTML = today.length ? `
+    <h3 class="dash-card-title">Resultados de hoy</h3>
+    <ul class="dash-counts" aria-label="Análisis de hoy por resultado; cada análisis cuenta en un solo resultado">${countRows}<li class="dash-count-row dash-count-total"><span>Total de hoy</span><b>${todayCounts.total}</b></li></ul>
+    <p class="hint only-avanzado dash-mean" style="margin-top:8px;">Media técnica: <b>${meanPts == null ? '—' : meanPts + ' puntos sobre 100'}</b>, calculada con ${conclusive.length} de ${today.length} análisis de hoy${excluded ? ` (se excluyen ${excluded} no concluyente${excluded === 1 ? '' : 's'}, porque su puntuación no refleja lo que no se pudo comprobar)` : ''}. Son puntos de la escala de Vigía, no un porcentaje ni una probabilidad.</p>`
+    : `<h3 class="dash-card-title">Resultados de hoy</h3><div class="hint mt" style="margin-top:6px;">Sin análisis hoy.</div>`;
 
   // Últimos análisis (los más recientes de todo el historial, no solo de hoy).
   // El caso "sin historial" ya no llega aquí: isFirstVisit hace return antes.
   const kindLabel = {url:'URL', email:'Correo', app:'App', sms:'SMS/Tel', archivo:'Archivo'};
-  recentEl.innerHTML = hist.slice(0,8).map(h=>{
-    const {label,color} = historyVerdict(h);
-    const d = new Date(h.ts);
-    return `<div class="history-item">
-      <div><b>${kindLabel[h.kind]||h.kind}</b>: ${escapeHtml(h.subject)}
-        <div class="h-meta">${d.toLocaleString('es-ES')}</div>
-      </div>
-      <div style="color:${color};font-family:var(--sans);font-size:calc(12px * var(--fs-scale));white-space:nowrap;">${label} (${h.score})</div>
-    </div>`;
-  }).join('');
+  recentEl.innerHTML = hist.slice(0,8).map(h => renderHistoryRow(h, kindLabel)).join('');
 
   // "Accesos rápidos" vivía aquí antes de que existiera la pestaña "Analizar" dedicada a
   // exactamente eso; se retiró de Mis análisis por redundante (dos caminos al mismo sitio
@@ -1669,7 +1815,7 @@ function computeIntel(hist){
   const patternCounts = {};
   const hashCounts = {};
   const moduleCounts = {};
-  const riskCounts = { crítico:0, alto:0, medio:0, bajo:0, ninguno:0 };
+  const riskCounts = { critico:0, alto:0, medio:0, bajo:0, no_concluyente:0, ninguno:0 };   // v233: categorías excluyentes (misma clasificación que el historial)
   const emailDomainCounts = {};
   const emailAuthFailCounts = {};
   const editorCounts = {};
@@ -1682,14 +1828,7 @@ function computeIntel(hist){
     if(h.hash) hashCounts[h.hash] = (hashCounts[h.hash]||0) + 1;
     if(h.kind && MODULE_LABELS[h.kind]) moduleCounts[h.kind] = (moduleCounts[h.kind]||0) + 1;
 
-    if(typeof h.score === 'number'){
-      const s = h.score;
-      if(s >= 60) riskCounts.crítico++;
-      else if(s >= 35) riskCounts.alto++;
-      else if(s >= 15) riskCounts.medio++;
-      else if(s > 0)   riskCounts.bajo++;
-      else riskCounts.ninguno++;
-    }
+    if(typeof h.score === 'number') riskCounts[historyPresentation(h).category]++;
 
     const t = h.tags || {};
     if(t.brand){ brandCounts[t.brand] = (brandCounts[t.brand]||0) + 1; typosquatTotal++; }
@@ -1836,11 +1975,8 @@ function renderIntelCenter(hist){
   const totalAnalyses = hist.length;
 
   const activityItems = intel.activity.map(([kind,c])=>[MODULE_LABELS[kind].label, c, MODULE_LABELS[kind].icon]);
-  const riskOrder = [['crítico','Riesgo crítico'],['alto','Riesgo alto'],['medio','Riesgo medio'],['bajo','Riesgo bajo'],['ninguno','Sin señales']];
-  const riskItems = riskOrder.filter(([k])=>intel.risk[k]>0).map(([k,label])=>{
-    const pct = totalAnalyses ? Math.round(intel.risk[k]/totalAnalyses*100) : 0;
-    return [label, `${intel.risk[k]} (${pct}%)`];
-  });
+  const riskTotal = HISTORY_CATEGORY_ORDER.reduce((t,k)=>t+(intel.risk[k]||0), 0);
+  const riskItems = HISTORY_CATEGORY_ORDER.filter(k=>intel.risk[k]>0).map(k=>[HISTORY_CATEGORY_MARK[k] + ' ' + HISTORY_CATEGORY_LABEL[k], `${intel.risk[k]} de ${riskTotal}`]);   // v233: recuentos, no porcentajes
 
   el.innerHTML = [
     renderIntelWidget('Actividad por módulo', '<svg aria-hidden="true"><use href="#icon-chart"></use></svg>', activityItems, {truncate:30, emptyText:'Aún no hay análisis registrados.'}),
@@ -2023,6 +2159,8 @@ function writeReportSection(doc, ctx, report, marginX, contentW, pageH){
   let sm = pdfScoreMeta(report.score);
   let smText = `${sm.label} (${report.score}/100)`;
   let asmPdf = report.assessment || null; if(!asmPdf){ try{ asmPdf = assessFindings(report.findings, report.kind); }catch(_){ asmPdf = null; } }
+  // v233: la etiqueta sale de la clasificación central (la misma que el historial y los filtros). Hay señales con puntuación 0 (p. ej. solo privacidad) ⇒ nunca «sin señales».
+  if(asmPdf && asmPdf.status === 'signals' && !(report.score > 0)){ sm = pdfScoreMeta(1); smText = `${sm.label} (${report.score}/100)`; }
   if(asmPdf && asmPdf.status === 'indeterminate'){ sm = { label:'NO CONCLUYENTE', color:[110,120,140] }; smText = `NO CONCLUYENTE (${report.score}/100, cobertura parcial)`; }
   else if(asmPdf && asmPdf.coverage.state === 'partial') smText = `${sm.label} (${report.score}/100, cobertura parcial)`;
   ensureSpace(16);

@@ -1,4 +1,9 @@
-/* Service Worker de Vigía — v232 (ciclo de vida del comprobador de contraseñas, navegación externa con consentimiento y revisión de cabeceras).
+/* Service Worker de Vigía — v233 (historial, filtros y estadísticas).
+
+   Cambios de v233 respecto a v232: ninguno de comportamiento del Service Worker; solo sube CACHE_VERSION y los hashes del bloque INTEGRITY
+   (cambian index.html, css/vigia.css, utils-scoring.js, export.js y las etiquetas de versión de todos los scripts). manifest.json no cambia.
+
+   (v232) Ciclo de vida del comprobador de contraseñas, navegación externa con consentimiento y revisión de cabeceras.
 
    Cambios de v232 respecto a v231: ninguno de comportamiento del Service Worker; solo sube CACHE_VERSION y los hashes del bloque INTEGRITY
    (cambian el HTML-estilos, privacy-center.js, pwned-passwords.js, navigation.js, url.js, app.js, sms.js y utils-scoring.js). Las peticiones a otros
@@ -113,17 +118,17 @@
      consulta, peticiones a otros orígenes, ni respuestas con Cache-Control: no-store.
    - Cada ámbito (scope) usa su propia caché; limpiar una no toca las de otras apps del
      mismo origen. */
-const CACHE_VERSION = 'vigia-shell-v232';
+const CACHE_VERSION = 'vigia-shell-v233';
 const CACHE_PREFIX  = 'vigia-shell-';
 
 const SCOPE_URL  = new URL(self.registration.scope);      // p. ej. https://host/vigia-pwa/
 const SCOPE_PATH = SCOPE_URL.pathname;                    // p. ej. /vigia-pwa/
 
 /* BEGIN INTEGRITY (generado por tools/build.mjs --write; no editar a mano). '' es el documento (index.html). */
-const BUILD_ID = '7b8468f2f0d8';
+const BUILD_ID = '0dbfe7b3eb38';
 const INTEGRITY = {
-  '': 'sha384-Kvwozf8PWlab//J0vg2O3/vGmWEYBZDBZwqFMBk93KkrhdIJeQ6eXHPfv1ykv/FA',
-  'css/vigia.css': 'sha384-pypwruAqgTtqRsI5LJ9oyKt6Pq383xdASmBq41tsPFyjF7keP0iY90OHoSLugfkW',
+  '': 'sha384-ORxIVTiZ3MsxctynXQJvJBQc086gAerfClE4Kb0KjTiIggfNULg+whd7PrRS94BH',
+  'css/vigia.css': 'sha384-WMwRGskBBZA5sgV50Gpe72YZngC4tmtoOxLWCBrn27pDQBEedbkZ7ovtp8leGJic',
   'fonts/AtkinsonHyperlegibleNext-Bold.woff2': 'sha384-4YtkyjfcbUUO+dCpRDsbCnMpuLCUt9Hdahp2Z4VdSCCejWKCtuN2Ye7Yrh61y4uj',
   'fonts/AtkinsonHyperlegibleNext-Medium.woff2': 'sha384-7g6VM/qWDSN/I5daEcVS+NCXXZjViNrWgcOdym0+dFd2eFfRz33Zw1Y6WeBXuXia',
   'fonts/AtkinsonHyperlegibleNext-Regular.woff2': 'sha384-0J8+eAfhx4Z/cBoKjOO8SNmABU9Vk25s4WPqv9etTJq6YVmPo4k+SJpEyfkhtsoM',
@@ -134,24 +139,24 @@ const INTEGRITY = {
   'icons/favicon.svg': 'sha384-18BTvXYCdVtkGXRpj0U0LysAguAs8sl7xKXeesk8g/lj9Lflq3BTVt5RN6QlrIZm',
   'icons/icon-192.png': 'sha384-hvDTE+3MCMlNK7W5H7cQEMCKkrwoGCKzEg/2oiR5XfSRzLfVPHUWC4l6E2fiYlpk',
   'icons/icon-512.png': 'sha384-5/Z8U95BSFH7AeZcxf5l6XSkq0DAIwnI9HFTdNDcrc1L+FeIMJ3vJ9nvvOdb9n8N',
-  'js/analyzers/app.js': 'sha384-xExAhlRNI4FVdyJaK0W4Z/eOsQHBOc/JhyqY4E34vDViHUdcsMq48aOvPZZQ0X9k',
-  'js/analyzers/email.js': 'sha384-uICPwhVlScr1Pow3/myPbrwaGrV2aF+JvqwDgCg3A6H17XmnHhmBggTJpd3QsXIO',
-  'js/analyzers/files.js': 'sha384-Iqmek1jGgif2PtmxCs02qr6vF677BTFYJ18H2GbPHD9khPOtXxdWDCN1z37KchyE',
-  'js/analyzers/sms.js': 'sha384-/Wd7wC59mD7DM8881C2PUli7dtLbcHneitJycSFruvSvTH/nBhOcdohmkbRjzGWB',
-  'js/analyzers/url.js': 'sha384-vdQpKHY27UsN/+Y8O2/mk9GyKisSrmTR4geWL/j/UrE2ONbHMFlCl8W9qU+/D7Fg',
-  'js/boot/antiframe.js': 'sha384-Cp6aEvm/f1NRGlsr4pOavVEvA1mvs5MDhTpU93WKfM3bfgv44vQCkO5j/5tdQpaF',
-  'js/core/platform.js': 'sha384-/LIuJ64x87OoH7tyywqppAD2nj3T3nIDwwLvBoohgrBcbKrT/LVRaS0bj5unAzmh',
-  'js/core/utils-scoring.js': 'sha384-O8vloIfEuTiGIcVk24n0lAe1mOUaM6XYgXOD/SIIYJzBVFfJ2ePr9OkMWwl8kHWt',
-  'js/modules/export.js': 'sha384-hg99raXnT8/GWuEduJYoRpCGhCt7spufK3cgQRn+KhYQV9tq5Kf061nDpmAgdm7w',
-  'js/privacy/privacy-center.js': 'sha384-6ed/ySyea1rxtdq9U4/XaAsGlubPWSttX633G1hIQiO3C1QG2g2EYNxw3R+iVHll',
-  'js/ui/contact.js': 'sha384-elGzmjBz/glkAwjjsON6RJcBii9BpE3Y8JdumV+lMbgRCM9ad+pmfpy+aBhjxhIM',
-  'js/ui/guide.js': 'sha384-7cP9kQphMIz+HFr2Jd0f2NXjBJYd999DuHcVWZbPmB95uoWj1S+0eR3rdr9ETRyJ',
-  'js/ui/incident-response.js': 'sha384-fz0uElRB395t0NSebNjv0I1apMFj0BmoxE/UpVqvNj4aKmblc36ugIpR6r0vu3WM',
-  'js/ui/install-guide.js': 'sha384-Uw3uP0l9JKoD3tgwJ2qjWcqg4U+MZTmLXVflSkzFAjehS4s0Tl97CDqWoMhLN3zB',
-  'js/ui/keyboard.js': 'sha384-9KKnXJyLEnK7ycjHbmI/CpNma7PLgGN9XK4qJnkoVXbcRqMmx4S0QdV6SpNNFrzc',
-  'js/ui/navigation.js': 'sha384-JLksh42zxgCwzzI4E6GGQe29MKeYXDdNt3s9Jm15UhPlUD5LYA5+sd9MACAZmXPg',
-  'js/ui/pwa.js': 'sha384-l19qAzvBpjE5UlpmYO3Y40P/MDaMMqooAdG5pAOWm3poeoz2fMeeqOq1oK3JC0i/',
-  'js/ui/pwned-passwords.js': 'sha384-T1xwzVoc6sBsEL2SAMoxDJyoTac2r9R9FIOdChX2rallMJHwIYO3D6TuqitahRum',
+  'js/analyzers/app.js': 'sha384-+yln8jHJXqWYjOiEwVfrjSWgdTVojkartMYTvEKQMymeJ4qnXR7glJ5J67uqth8h',
+  'js/analyzers/email.js': 'sha384-HSOFGvx3rhF/xtNqbzJ1YMb8pzLy4wnUrN43QqPYSTlPlpJ/bGZBUMlBAkDfyv7C',
+  'js/analyzers/files.js': 'sha384-bo0um9FUwIFhu5zlHmyuRoNdC11ClK1xRecgch0UvZof0PSxtUnNeMFAWaP+uuab',
+  'js/analyzers/sms.js': 'sha384-J7oSnWYLEk78VL9+IUsfTQSF2V0bpDweMa2COB+TeR2NsygLEfDuvNLHTUN2flTd',
+  'js/analyzers/url.js': 'sha384-4hf5xM1oRzaqO1gKKv/vq0kVxQKUZ8IDeOp1JxfQcYWTQdzXKhvSHyUeO7DWz0H6',
+  'js/boot/antiframe.js': 'sha384-d7qZARuBb65HfHGZvP0Awp1ZQolIBxTl8VnQYwDr1v1EDyf/gIF2OR8LMFFCoIw1',
+  'js/core/platform.js': 'sha384-4SvdIf5DghldF4cF0Iqan6FQjy2XJPcZjRvLX6Hps96cy+dWVa5jbSE3I0FV/pXW',
+  'js/core/utils-scoring.js': 'sha384-7KjWbEorDqMZkftr6NqwQEkcxPvDsCpdEKBqVbRcocUdMupYOlY+waFo/WQWlqBW',
+  'js/modules/export.js': 'sha384-XOrAMBdkgdnmnNACuSAFQsro5RJwG1u9CaBfwULukGr5q4NnKKN9GenW6NyG/SRn',
+  'js/privacy/privacy-center.js': 'sha384-xArOe10jcKgV01yxtAPdOGsM/WjS4BcDWKfFBDfed5JRXgjzivIu5RA1ZmRtorAg',
+  'js/ui/contact.js': 'sha384-5BVlbuAQM/ROWJDLgXIoi8i4imW9f0ecYAehN23PXEWLRfaNp8njw+dtkU1kzcA6',
+  'js/ui/guide.js': 'sha384-xL2n9JQR/llt3SOc8sl5dM0uSzBWedZaU+7Wrjtbm208eM9bnqJM2BT+DBdKNrTS',
+  'js/ui/incident-response.js': 'sha384-WPbo9i2bAhwnzlrqaZ5tyPJv8mWEu/bx+aF3HghKhALo3LnsANFqb8dBB3Q1yjzz',
+  'js/ui/install-guide.js': 'sha384-9LNBT/Ea1vYc+J4pzM3lZnpBcFcwCjUvDeXHElOFpAKNe1AE+k3E2OfwRi0pZc0C',
+  'js/ui/keyboard.js': 'sha384-MVheb1FrzfDQ3eRMrMyGaKIcNedXfdaijKHX9UtsmB2vKGFCh7XKxTG7RA3QAdWd',
+  'js/ui/navigation.js': 'sha384-FOEppoRkHObLvGNU5VKx5CTTnZlBKMKYcxmNJVKjbfaqTI9EjiRsWpfdUTuBmxZK',
+  'js/ui/pwa.js': 'sha384-YjMzww4rZ8IKAjrS8eZO8qmr2FEYkvPISR7wHpDTjCVZB3fnNz23crb7H2Bo9D0q',
+  'js/ui/pwned-passwords.js': 'sha384-MIRDZV6ux4F12oKDNdPDxa53lcTr+H0B+FiHGQiHqdAelowzfTBasJae+eEXkhEG',
   'manifest.json': 'sha384-lSD8eVXrEyfNgXJ50/5wkGGOllHBX0SYbgyHm38oYfvMdTUattG6KdOhAvnLlkT/',
   'vendor/jsQR.js': 'sha384-b5Ya4Bq3qCyz39m2ISh+4DxjAIljdeFwK/BsXLuj9gugaNwAcj/ia15fxNZL9Nlx',
   'vendor/jspdf-4.2.1.umd.min.js': 'sha384-qovJwSBbRDPP5cEjCp8S0UP66wrvnjaa60XMOGzTNanrThcrGfXfnZkvgY8N1KT3',

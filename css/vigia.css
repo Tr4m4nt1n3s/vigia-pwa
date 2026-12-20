@@ -1122,3 +1122,24 @@ footer .credits .license-line{letter-spacing:0.01em;}
 .ir-warn{color:var(--danger);}
 .symptom-card.ir-grid-card{grid-column:1 / -1;}
 .verdict-incident{margin-top:10px;}
+
+
+/* ---------- v233 · Historial, filtros y estadísticas ---------- */
+.history-item .h-verdict{font-family:var(--sans);font-size:calc(13px * var(--fs-scale));text-align:right;font-weight:600;flex:none;max-width:48%;}
+.history-item .h-verdict .h-score{font-weight:400;color:var(--text-dim);white-space:nowrap;}
+.dash-card-title{font-family:var(--sans);font-size:calc(12.5px * var(--fs-scale));color:var(--text-dim);text-transform:uppercase;letter-spacing:.06em;margin:0 0 6px;}
+.dash-counts{list-style:none;margin:0;padding:0;text-align:left;}
+.dash-count-row{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--line);font-family:var(--sans);font-size:calc(14px * var(--fs-scale));color:var(--text);}
+.dash-count-row b{font-weight:700;}
+.dash-count-total{border-bottom:none;border-top:2px solid var(--line);font-weight:700;}
+.dash-mean{text-align:left;}
+.history-notice{position:fixed;left:14px;right:14px;top:calc(10px + env(safe-area-inset-top, 0px));z-index:90;max-width:560px;margin:0 auto;display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:var(--radius);background:var(--panel);color:var(--text);border:2px solid var(--signal-dim);box-shadow:0 8px 28px rgba(0,0,0,.35);font-size:calc(14.5px * var(--fs-scale));line-height:1.45;}
+.history-notice[hidden]{display:none;}
+.history-notice.is-warn{border-color:var(--warn-fill);border-style:solid;}
+.history-notice .hn-mark{font-size:calc(18px * var(--fs-scale));line-height:1.2;flex:none;}
+.history-notice .hn-body{flex:1;min-width:0;}
+.history-notice .hn-close{flex:none;min-height:44px;min-width:44px;padding:6px 12px;border-radius:8px;border:1px solid var(--line);background:var(--input-bg);color:var(--text);font:inherit;cursor:pointer;}
+@media (max-width:520px){
+  /* v233: en móvil cada filtro ocupa su línea para que las opciones no se corten */
+  #history-filter-tipo,#history-filter-nivel,#history-filter-cobertura,#history-filter-fecha{flex:1 1 100% !important;min-width:100% !important;min-height:44px;}
+}

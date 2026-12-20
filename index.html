@@ -357,6 +357,7 @@
   <div class="nav-edge-fade" id="nav-edge-fade" aria-hidden="true"></div>
 </div>
 
+<div id="history-save-notice" class="history-notice" hidden></div>
 <main>
   <!-- Los tres paneles y el historial se insertan aquí -->
   <div id="panels-root">
@@ -1273,13 +1274,21 @@
           <option value="sms">SMS/Tel</option>
           <option value="archivo">Archivo</option>
         </select>
-        <select id="history-filter-nivel" aria-label="Filtrar por nivel de riesgo" style="flex:1;min-width:130px;">
-          <option value="">Todos los niveles</option>
+        <select id="history-filter-nivel" aria-label="Filtrar por resultado" style="flex:1;min-width:130px;">
+          <option value="">Todos los resultados</option>
           <option value="critico">Riesgo crítico</option>
           <option value="alto">Riesgo alto</option>
           <option value="medio">Riesgo medio</option>
           <option value="bajo">Riesgo bajo</option>
+          <option value="no_concluyente">No concluyente</option>
           <option value="ninguno">Sin señales relevantes</option>
+        </select>
+        <select id="history-filter-cobertura" aria-label="Filtrar por cobertura de la revisión" style="flex:1;min-width:130px;">
+          <option value="">Cualquier cobertura</option>
+          <option value="complete">Revisión completa</option>
+          <option value="partial">Revisión parcial</option>
+          <option value="unavailable">Sin datos suficientes</option>
+          <option value="unknown">Cobertura no registrada</option>
         </select>
         <select id="history-filter-fecha" aria-label="Filtrar por fecha" style="flex:1;min-width:130px;">
           <option value="">Cualquier fecha</option>
@@ -1288,7 +1297,10 @@
           <option value="30d">Últimos 30 días</option>
         </select>
       </div>
-      <div id="history-count" class="hint mt"></div>
+      <p id="history-off-note" class="hint mt" hidden></p>
+      <div id="history-count" class="hint mt" role="status" aria-live="polite"></div>
+      <div id="history-summary" class="hint mt"></div>
+      <p class="hint mt" style="font-size:calc(12px * var(--fs-scale));">«No concluyente» significa que Vigía no pudo comprobarlo todo (por ejemplo, no se sabe a dónde lleva un enlace): no es lo mismo que «sin señales». El filtro de cobertura es independiente: un análisis con riesgo alto puede tener la revisión incompleta.</p>
       <div id="history-list" class="mt"></div>
     </div>
   </section>

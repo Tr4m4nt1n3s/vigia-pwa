@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('ui/keyboard@v232');
+(self.__vigiaParts = self.__vigiaParts || []).push('ui/keyboard@v233');
 /* Enviar con Enter en modo escritorio (petición del usuario): fuera de los inputs de
    texto sencillos (número de teléfono, remitente, nombre de la app...), pulsar Enter no
    hacía nada — solo el clic en "Analizar X" funcionaba. En los campos de varias líneas
