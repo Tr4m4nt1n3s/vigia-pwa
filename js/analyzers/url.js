@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/url@v234');
+(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/url@v235');
 /* =========================================================================
    MÓDULO 1 — Análisis de URLs, dominios e IPs
    ========================================================================= */
@@ -2408,7 +2408,7 @@ window.VigiaEvidence = Object.freeze({ statuses: CE_STATUSES, adapters: () => CE
 document.addEventListener('click', async (e)=>{
   const open = e.target.closest('.dns-adv-btn'); const run = e.target.closest('.dns-adv-run');
   if(open){ const domain = decodeURIComponent(open.dataset.domain); const box = document.getElementById(open.dataset.target); if(!box) return; if(box.dataset.open === '1'){ box.innerHTML = ''; box.dataset.open = ''; return; } box.dataset.open = '1';
-    box.innerHTML = `<div class="result-block"><h3>Análisis DNS avanzado de <span style="font-family:var(--mono)">${escapeHtml(domain)}</span></h3><p class="hint">Al confirmar, Vigía enviará a <b>cloudflare-dns.com</b> (DNS sobre HTTPS) el nombre <b>${escapeHtml(domain)}</b> y los nombres de su cadena CNAME, para comprobar: <b>DNSSEC</b> (seguro / sin firmar / roto), la <b>cadena CNAME</b> (CDN, plataformas de terceros, destino colgante) y, si lo pegas, tu <b>certificado TLS</b> (se analiza sin red). No se envía nada más. Al terminar verás la lista exacta de consultas realizadas.</p><label class="hint" for="${open.dataset.target}-pem">Certificado TLS opcional (PEM). Un navegador no puede leer el certificado de un servidor remoto; pégalo aquí si quieres analizarlo:</label><textarea id="${open.dataset.target}-pem" class="dns-adv-pem" rows="4" placeholder="-----BEGIN CERTIFICATE-----&#10;…&#10;-----END CERTIFICATE-----" style="width:100%;font-family:var(--mono);font-size:12px;"></textarea><div class="row mt"><button class="btn dns-adv-run" data-domain="${encodeURIComponent(domain)}" data-target="${open.dataset.target}">Confirmar y ejecutar</button></div><div id="${open.dataset.target}-out" class="mt"></div></div>`; return; }
+    box.innerHTML = `<div class="result-block"><h3>Análisis DNS avanzado de <span class="vg-mono">${escapeHtml(domain)}</span></h3><p class="hint">Al confirmar, Vigía enviará a <b>cloudflare-dns.com</b> (DNS sobre HTTPS) el nombre <b>${escapeHtml(domain)}</b> y los nombres de su cadena CNAME, para comprobar: <b>DNSSEC</b> (seguro / sin firmar / roto), la <b>cadena CNAME</b> (CDN, plataformas de terceros, destino colgante) y, si lo pegas, tu <b>certificado TLS</b> (se analiza sin red). No se envía nada más. Al terminar verás la lista exacta de consultas realizadas.</p><label class="hint" for="${open.dataset.target}-pem">Certificado TLS opcional (PEM). Un navegador no puede leer el certificado de un servidor remoto; pégalo aquí si quieres analizarlo:</label><textarea id="${open.dataset.target}-pem" class="dns-adv-pem" rows="4" placeholder="-----BEGIN CERTIFICATE-----&#10;…&#10;-----END CERTIFICATE-----" style="width:100%;font-family:var(--mono);font-size:12px;"></textarea><div class="row mt"><button class="btn dns-adv-run" data-domain="${encodeURIComponent(domain)}" data-target="${open.dataset.target}">Confirmar y ejecutar</button></div><div id="${open.dataset.target}-out" class="mt"></div></div>`; return; }
   if(run){ const domain = decodeURIComponent(run.dataset.domain); const out = document.getElementById(run.dataset.target + '-out'); const pem = (document.getElementById(run.dataset.target + '-pem') || {}).value || ''; const vr = VigiaRuns.child(run, { box: out, busyHtml:'<span class="spinner" aria-hidden="true"></span> consultando…', label:'DNS avanzado' }); if(!vr) return;   // v234
     const _op = vr.privOp('DNS avanzado · ' + domain); try{ const _pv = privInternalHostReason(domain); if(_pv) throw privError('private_target', 'No se consulta «' + domain + '»: ' + _pv); const r = await vr.guard(runDnsAdvanced(domain, { pem, op: _op })); vr.check(); out.innerHTML = renderFindings(r.findings, 'url'); const ruid = run.closest('.card')?.querySelector('.url-intel-btn')?.dataset.reportUid; recordExternalCheck(ruid, 'url.tls', 'partial', 'Consultado; el detalle DNS/TLS está solo en pantalla'); }
       catch(err){ if(vr.isStale(err)) return; out.innerHTML = `<p class="hint">El análisis DNS avanzado no se pudo completar (${escapeHtml(err.message || 'error')}).</p>`; }
@@ -3337,7 +3337,7 @@ function renderUrlResult(res){
     </div>
     <div class="result-block only-avanzado">
       <h3>${isShortener ? '⚠ Enlace acortado: dirección final' : 'Dirección final y saltos de redirección'}</h3>
-      <p class="hint">Vigía no sigue el enlace por sí sola. Con tu permiso explícito, puede pedirle a un servicio externo (<span style="font-family:var(--mono);">redirectcheck.org</span>) que trace la cadena de redirecciones y te devuelva la URL final real.${(res.nested||[]).length ? ' <b style="color:var(--text);">Estado actual: se ha detectado una URL anidada en un parámetro (análisis estático), pero la redirección NO está verificada.</b>' : ''}${res.sensitiveCount ? ' <b style="color:var(--text);">Aviso:</b> esta URL parece llevar datos sensibles (tokens, sesión, datos personales…); al trazarla se enviaría COMPLETA, con esos datos, al servicio externo.' : ''}</p>
+      <p class="hint">Vigía no sigue el enlace por sí sola. Con tu permiso explícito, puede pedirle a un servicio externo (<span class="vg-mono">redirectcheck.org</span>) que trace la cadena de redirecciones y te devuelva la URL final real.${(res.nested||[]).length ? ' <b class="vg-strong">Estado actual: se ha detectado una URL anidada en un parámetro (análisis estático), pero la redirección NO está verificada.</b>' : ''}${res.sensitiveCount ? ' <b class="vg-strong">Aviso:</b> esta URL parece llevar datos sensibles (tokens, sesión, datos personales…); al trazarla se enviaría COMPLETA, con esos datos, al servicio externo.' : ''}</p>
       <div class="row mt">
         <button class="btn ghost resolve-chain-btn" data-uid="${uid}">Ver dirección final y saltos ↴</button>
       </div>
@@ -3345,7 +3345,7 @@ function renderUrlResult(res){
     </div>
     <div class="result-block only-avanzado">
       <h3>DNS, ASN y WHOIS (RDAP)</h3>
-      <p class="hint">Con tu permiso, se consulta el DNS público (Cloudflare) para ver a qué IP resuelve el dominio y su organización (ASN), y el registro RDAP (el sustituto moderno de WHOIS, accesible por HTTPS) para ver cuándo se registró y quién es el registrador. <b style="color:var(--text);">También es la forma de confirmar si el dominio existe de verdad ahora mismo</b>. El análisis de arriba solo mira el patrón del texto de la URL, no si está activa. Hasta que lo consultes, Vigía no sabe a qué IP resuelve este nombre: que arriba no salga ninguna señal no descarta que apunte a una red interna o a un servicio de nube.</p>
+      <p class="hint">Con tu permiso, se consulta el DNS público (Cloudflare) para ver a qué IP resuelve el dominio y su organización (ASN), y el registro RDAP (el sustituto moderno de WHOIS, accesible por HTTPS) para ver cuándo se registró y quién es el registrador. <b class="vg-strong">También es la forma de confirmar si el dominio existe de verdad ahora mismo</b>. El análisis de arriba solo mira el patrón del texto de la URL, no si está activa. Hasta que lo consultes, Vigía no sabe a qué IP resuelve este nombre: que arriba no salga ninguna señal no descarta que apunte a una red interna o a un servicio de nube.</p>
       <div class="row mt"><button class="btn ghost url-intel-btn" data-domain="${encodeURIComponent(res.host)}" data-report-uid="${uid}" data-target="intel-${intelUid}">Consultar DNS, ASN, WHOIS y si existe</button></div>
       <div id="intel-${intelUid}" class="mt"></div>
       <div class="row mt"><button class="btn ghost dns-adv-btn" data-domain="${encodeURIComponent(res.host)}" data-target="dnsadv-${intelUid}">Análisis DNS avanzado (DNSSEC, CNAME, TLS)</button></div>
@@ -3397,7 +3397,7 @@ document.getElementById('url-analyze-btn').addEventListener('click', ()=>{
   const uids = [...new Set([...out.querySelectorAll('.export-pdf-btn[data-uid]')].map(b=>b.dataset.uid))]; // v209: hay dos botones por informe
   if(uids.length > 1){
     out.insertAdjacentHTML('afterbegin', `<div class="row mt" style="margin-bottom:14px;">
-      <button class="btn ghost export-pdf-all-btn" data-kind="url" data-uids="${uids.join(',')}"><svg aria-hidden="true" style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;vertical-align:-2px;margin-right:5px;"><use href="#icon-download"></use></svg>Exportar las ${uids.length} URLs en un solo PDF</button>
+      <button class="btn ghost export-pdf-all-btn" data-kind="url" data-uids="${uids.join(',')}"><svg aria-hidden="true" class="vg-icon"><use href="#icon-download"></use></svg>Exportar las ${uids.length} URLs en un solo PDF</button>
       <button class="btn ghost export-pdf-all-btn" data-anon="1" data-kind="url" data-uids="${uids.join(',')}" title="Oculta correos, teléfonos, IP, rutas y parámetros de direcciones, tarjetas, IBAN, documentos y tokens detectados; no garantiza el anonimato">PDF con datos enmascarados (todas)</button>
       <button class="btn ghost export-json-all-btn" data-anon="1" data-kind="url" data-uids="${uids.join(',')}" title="JSON del lote con dominios y huellas, sin evidencias ni datos personales detectados">JSON con datos enmascarados (todas)</button>
       <button class="btn ghost export-json-all-btn" data-kind="url" data-uids="${uids.join(',')}" title="JSON del lote con hallazgos, evidencias e indicadores observados (IOC)">Exportar JSON (todas)</button>
@@ -3463,7 +3463,7 @@ function renderChainHops(data){
     return `<p class="hint"><b>Redirección NO verificada.</b> El servicio externo respondió, pero sin una cadena de saltos ni un destino final interpretables, así que no se puede afirmar ni que haya redirecciones ni que no las haya. Esto no afecta al análisis de patrones de la URL de más arriba.</p>`;
   }
   const finalUrl = data.final_result ? data.final_result.final_url : data.url;
-  let chainHtml = `<p class="hint" style="margin-bottom:6px;"><b>Cadena verificada por el servicio externo redirectcheck.org</b> (no por Vigía)${hops ? `: ${escapeHtml(String(hops.length))} salto(s)` : ''}.</p><div style="font-family:var(--mono);font-size:calc(12px * var(--fs-scale));line-height:2;word-break:break-all;">`;
+  let chainHtml = `<p class="hint vg-mb-1-5"><b>Cadena verificada por el servicio externo redirectcheck.org</b> (no por Vigía)${hops ? `: ${escapeHtml(String(hops.length))} salto(s)` : ''}.</p><div style="font-family:var(--mono);font-size:calc(12px * var(--fs-scale));line-height:2;word-break:break-all;">`;
   if(hops && hops.length===0){
     chainHtml += `<span class="hint">Sin redirecciones: el servicio comprobó el enlace y ya apunta directamente a su destino.</span>`;
   } else if(!hops){
@@ -3490,7 +3490,7 @@ function renderChainHops(data){
       const finalIntelUid = 'intel' + Math.random().toString(36).slice(2,10);
       finalAnalysisHtml = `<div class="mt"><h3 style="font-family:var(--sans);font-size:calc(12px * var(--fs-scale));color:var(--text-dim);text-transform:uppercase;letter-spacing:.06em;">Análisis heurístico del destino final</h3>${renderVerdict(finalScore, null, 'url', finalRes.findings)}${renderDimensionBars(computeDimensionScores(finalRes.findings, 'url'))}${renderFindings(finalRes.findings, 'url')}
         <div class="result-block">
-          <p class="hint">¿Quieres confirmar también si <span style="font-family:var(--mono);">${escapeHtml(finalRes.host)}</span> (el dominio real, ya sin el acortador) existe de verdad ahora mismo, y ver su DNS, ASN/proveedor, país y WHOIS?</p>
+          <p class="hint">¿Quieres confirmar también si <span class="vg-mono">${escapeHtml(finalRes.host)}</span> (el dominio real, ya sin el acortador) existe de verdad ahora mismo, y ver su DNS, ASN/proveedor, país y WHOIS?</p>
           <div class="row mt"><button class="btn ghost url-intel-btn" data-domain="${encodeURIComponent(finalRes.host)}" data-target="intel-${finalIntelUid}">Consultar DNS, ASN, WHOIS y si existe (destino final)</button></div>
           <div id="intel-${finalIntelUid}" class="mt"></div>
           <div class="row mt"><button class="btn ghost dns-adv-btn" data-domain="${encodeURIComponent(finalRes.host)}" data-target="dnsadv-${finalIntelUid}">Análisis DNS avanzado (DNSSEC, CNAME, TLS)</button></div>
@@ -3854,7 +3854,7 @@ function renderIpResult(res){
   ];
   const geoUid = uid + 'g';
   return `<div class="card">
-    <div class="row" style="justify-content:flex-end;margin-bottom:4px;">${exportButtonHtml(uid)}</div>
+    <div class="row vg-row-end">${exportButtonHtml(uid)}</div>
     ${renderVerdict(score, null, 'ip', res.findings)}
     ${renderAnalyzedSubject('IP analizada', res.ip)}
     ${renderDimensionBars(computeDimensionScores(res.findings, 'ip'))}
@@ -3891,7 +3891,7 @@ document.addEventListener('click', async (e)=>{
     run.check();
     const parts = [geo.city, geo.region, geo.country_name].filter(Boolean).join(', ');
     const netType = classifyNetworkType(geo.asn, geo.org);
-    const netTypeLine = netType.type==='unknown' ? '' : `<p class="hint" style="margin-top:6px;"><b style="color:var(--text);">Tipo de red: ${escapeHtml(netType.label)}</b>${netType.provider && netType.provider.toLowerCase()!==(geo.org||'').toLowerCase() ? ` (${escapeHtml(netType.provider)})` : ''} — clasificación heurística a partir del ASN/organización conocidos, no un dato oficial de ipapi.co. Una IP de un proveedor de nube/CDN grande no tiene el mismo significado por defecto que una de un VPS pequeño y desconocido: es habitual que ambas cosas alojen servicios totalmente legítimos, pero conviene interpretarlo junto con el resto de señales, no de forma aislada.</p>`;
+    const netTypeLine = netType.type==='unknown' ? '' : `<p class="hint vg-mt-1-5"><b class="vg-strong">Tipo de red: ${escapeHtml(netType.label)}</b>${netType.provider && netType.provider.toLowerCase()!==(geo.org||'').toLowerCase() ? ` (${escapeHtml(netType.provider)})` : ''} — clasificación heurística a partir del ASN/organización conocidos, no un dato oficial de ipapi.co. Una IP de un proveedor de nube/CDN grande no tiene el mismo significado por defecto que una de un VPS pequeño y desconocido: es habitual que ambas cosas alojen servicios totalmente legítimos, pero conviene interpretarlo junto con el resto de señales, no de forma aislada.</p>`;
     box.innerHTML = renderFinding({dim:'privacy', sev:'ok', title: parts || 'Datos de geolocalización obtenidos', desc:`Organización/ISP: ${geo.org || 'desconocida'}. ${geo.asn ? 'ASN: '+geo.asn+'. ' : ''}Esta información describe quién opera la IP, no si está comprometida. Sigue siendo necesario comprobar su reputación en las fuentes externas.`}) + netTypeLine;
   }catch(err){
     if(run.isStale(err)) return;
@@ -4055,7 +4055,7 @@ document.getElementById('webrtc-leak-btn').addEventListener('click', async ()=>{
       disclaimer:'Comprobación real de fugas de IP vía WebRTC, ejecutada enteramente en tu navegador. No sustituye a un test de fugas DNS completo (que requiere un servidor especializado como dnsleaktest.com). Úsalos como complementarios.'
     });
     box.innerHTML = `<div class="card">
-      <div class="row" style="justify-content:flex-end;margin-bottom:4px;">${exportButtonHtml(uid)}</div>
+      <div class="row vg-row-end">${exportButtonHtml(uid)}</div>
       ${renderVerdict(score, null, 'webrtc', findings)}
       ${renderDimensionBars(computeDimensionScores(findings, 'ip'))}
       <div class="result-block">${renderFindings(findings, 'webrtc')}</div>

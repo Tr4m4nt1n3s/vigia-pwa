@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('privacy/privacy-center@v234');
+(self.__vigiaParts = self.__vigiaParts || []).push('privacy/privacy-center@v235');
 /* =========================================================================
    v209 — CENTRO DE PRIVACIDAD (núcleo)
    Un único punto de decisión para todo lo que puede salir del dispositivo y para lo que se guarda en él.
@@ -981,15 +981,15 @@ function privRenderCenter(){
     <div class="pc-section">
       <h4 class="pc-h">Consultas a servicios externos</h4>
       <p class="hint">${localOnly
-        ? 'Ahora mismo <b style="color:var(--text);">Vigía no hace ninguna consulta externa</b> (modo exclusivamente local). Las funciones que necesitan un servicio o descargar un componente mostrarán un aviso en lugar de funcionar.'
+        ? 'Ahora mismo <b class="vg-strong">Vigía no hace ninguna consulta externa</b> (modo exclusivamente local). Las funciones que necesitan un servicio o descargar un componente mostrarán un aviso en lugar de funcionar.'
         : 'Cada servicio te pide permiso antes de recibir nada. Aquí ves quién es, para qué se usa y qué datos recibe. Los permisos viven solo en memoria: al cerrar o recargar Vigía se olvidan.'}</p>
       <h5 class="pc-h5">Consultas con datos del análisis</h5>${queries}
       <h5 class="pc-h5">Descarga de componentes <span class="only-avanzado">(sin enviar tus datos)</span></h5>${libs}
-      <p class="hint" style="margin-top:10px;">Los <b style="color:var(--text);">enlaces manuales</b> (VirusTotal, MalwareBazaar, urlscan.io, ScanMalware, AbuseIPDB, ThreatFox, GreyNoise, RIPEstat, Shodan, Whois, Internet.nl, MXToolbox, ViewDNS, Google…) se abren en otra pestaña solo cuando los pulsas. El enlace lleva únicamente el dominio, la IP, el hash del archivo o el número de teléfono analizados, y el sitio de destino lo recibe al abrirlo; Vigía no los bloquea.</p>
+      <p class="hint" style="margin-top:10px;">Los <b class="vg-strong">enlaces manuales</b> (VirusTotal, MalwareBazaar, urlscan.io, ScanMalware, AbuseIPDB, ThreatFox, GreyNoise, RIPEstat, Shodan, Whois, Internet.nl, MXToolbox, ViewDNS, Google…) se abren en otra pestaña solo cuando los pulsas. El enlace lleva únicamente el dominio, la IP, el hash del archivo o el número de teléfono analizados, y el sitio de destino lo recibe al abrirlo; Vigía no los bloquea.</p>
     </div>
     <div class="pc-section">
       <h4 class="pc-h">Enlaces a otros sitios <span class="only-avanzado">(navegación voluntaria)</span></h4>
-      <p class="hint">Distintos de las consultas anteriores: aquí es <b style="color:var(--text);">tu navegador</b> quien abre la web, solo cuando pulsas el enlace. Los que llevan datos de tu análisis (dominio, IP, hash, texto buscado) muestran antes un aviso con el destino y la dirección completa{localOnly ? ' y, con el modo exclusivamente local activado, no se abren' : ''}. Siempre se abren sin enviar la página de origen y nunca se crean para nombres ni IP de redes internas.</p>
+      <p class="hint">Distintos de las consultas anteriores: aquí es <b class="vg-strong">tu navegador</b> quien abre la web, solo cuando pulsas el enlace. Los que llevan datos de tu análisis (dominio, IP, hash, texto buscado) muestran antes un aviso con el destino y la dirección completa{localOnly ? ' y, con el modo exclusivamente local activado, no se abren' : ''}. Siempre se abren sin enviar la página de origen y nunca se crean para nombres ni IP de redes internas.</p>
       <ul class="pc-log">${Object.keys(EXTERNAL_NAV).filter(k => EXTERNAL_NAV[k].data).map(k => `<li><b>${privEsc(EXTERNAL_NAV[k].name)}</b> <code>${privEsc(EXTERNAL_NAV[k].hosts[0])}</code> — ${privEsc(EXTERNAL_NAV[k].sends)}</li>`).join('')}</ul>
     </div>
     <div class="pc-section">
@@ -1021,12 +1021,12 @@ function privRenderCenter(){
         <button type="button" class="btn ghost" data-pc="free-temp" data-pc-focus="free-temp">Liberar datos temporales ahora</button>
         <button type="button" class="btn ghost vg-danger" data-pc="wipe" data-pc-focus="wipe">Borrar todos los datos de Vigía…</button>
       </div>
-      <p class="hint"><b style="color:var(--text);">Borrar la sesión actual</b> vacía lo que hay ahora en pantalla y en memoria (campos, archivos elegidos, resultados, informes, vistas previas, cámara, OCR y consultas en curso) y NO toca tu historial ni tus ajustes. Los botones de «Historial» borran el historial y NO tocan lo que hay en pantalla. «Borrar todos los datos» hace las dos cosas y además restablece los ajustes.</p>
+      <p class="hint"><b class="vg-strong">Borrar la sesión actual</b> vacía lo que hay ahora en pantalla y en memoria (campos, archivos elegidos, resultados, informes, vistas previas, cámara, OCR y consultas en curso) y NO toca tu historial ni tus ajustes. Los botones de «Historial» borran el historial y NO tocan lo que hay en pantalla. «Borrar todos los datos» hace las dos cosas y además restablece los ajustes.</p>
       <p class="hint">Datos temporales ahora mismo: ${privPlural(tmp.reports, 'informe', 'informes')} en memoria, ${privPlural(tmp.mail, 'comprobación de correo', 'comprobaciones de correo')} y ${privPlural(tmp.urls, 'vista previa', 'vistas previas')} activas. Se liberan solos cuando dejan de estar en pantalla; «Liberar» también suelta las vistas previas. «Borrar todos los datos» elimina además tus ajustes y, si lo eliges, la copia sin conexión de la app.</p>
     </div>
     <div class="pc-section">
       <h4 class="pc-h">Exportaciones con datos enmascarados</h4>
-      <p class="hint">Junto a cada botón «Exportar a PDF» hay un botón <b style="color:var(--text);">PDF con datos enmascarados</b>. Oculta correos (conserva el dominio), teléfonos, IP, rutas y parámetros de direcciones, tarjetas, IBAN, documentos de identidad, códigos y tokens, y no incluye el nombre del archivo analizado. Funciona con reglas automáticas: <b style="color:var(--text);">no garantiza el anonimato</b>; revisa el PDF antes de compartirlo.</p>
+      <p class="hint">Junto a cada botón «Exportar a PDF» hay un botón <b class="vg-strong">PDF con datos enmascarados</b>. Oculta correos (conserva el dominio), teléfonos, IP, rutas y parámetros de direcciones, tarjetas, IBAN, documentos de identidad, códigos y tokens, y no incluye el nombre del archivo analizado. Funciona con reglas automáticas: <b class="vg-strong">no garantiza el anonimato</b>; revisa el PDF antes de compartirlo.</p>
     </div>`;
   const status = document.getElementById('pc-status');
   if(status && statusText) status.textContent = statusText;

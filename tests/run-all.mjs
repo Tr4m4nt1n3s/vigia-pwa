@@ -6,7 +6,7 @@ const V230_COMMIT = '50e542c5cebf43e2360988a233fd04dbba325e63';
 const V231_COMMIT = '87b672ee5b532643ae93403b914947a333df7379';
 const SUITE = [
   { f: 'unit_export.mjs' }, { f: 'unit_v229.mjs' }, { f: 'unit_v231.mjs' },
-  { f: 'e2e_shorteners.mjs' }, { f: 'e2e_v226.mjs' }, { f: 'e2e_v227.mjs' }, { f: 'e2e_v230_pwned.mjs' }, { f: 'e2e_v230_manual.mjs' }, { f: 'e2e_v231.mjs' }, { f: 'e2e_v232.mjs' }, { f: 'e2e_v233.mjs' }, { f: 'e2e_v234.mjs' },
+  { f: 'e2e_shorteners.mjs' }, { f: 'e2e_v226.mjs' }, { f: 'e2e_v227.mjs' }, { f: 'e2e_v230_pwned.mjs' }, { f: 'e2e_v230_manual.mjs' }, { f: 'e2e_v231.mjs' }, { f: 'e2e_v232.mjs' }, { f: 'e2e_v233.mjs' }, { f: 'e2e_v234.mjs' }, { f: 'e2e_v235.mjs' },
   { f: 'e2e_update.mjs', label: 'e2e_update.mjs (v225 → actual)' },
   { f: 'e2e_update.mjs', label: 'e2e_update.mjs (v230 → actual)', env: { PREV_COMMIT: V230_COMMIT } },
   { f: 'e2e_update.mjs', label: 'e2e_update.mjs (v231 → v232)', env: { PREV_COMMIT: V231_COMMIT } }

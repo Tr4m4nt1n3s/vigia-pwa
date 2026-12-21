@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('ui/pwned-passwords@v234');
+(self.__vigiaParts = self.__vigiaParts || []).push('ui/pwned-passwords@v235');
 /* =========================================================================================================================
    v230 — Pwned Passwords (Have I Been Pwned): comprobación OPCIONAL de una contraseña escrita por la persona.
    Función separada del análisis de mensajes (vive junto a «Proteger mis propias cuentas») y con su propio registro en el

@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/files@v234');
+(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/files@v235');
 /* =========================================================================
    MÓDULO 5 — Análisis de archivos: imágenes y documentos ofimáticos/PDF
    ========================================================================= */
@@ -1057,9 +1057,9 @@ function renderImageCoverageBlock(res){
   const list = arr => arr.map(escapeHtml).join('; ');
   return `<div class="result-block" data-img-coverage="${escapeHtml(c.structure.state)}"><h3>Qué se ha revisado y qué no</h3>
     <div class="headers-table">${rows}</div>
-    ${c.inspected.length ? `<p class="hint" style="margin-top:8px;"><b>Revisado:</b> ${list(c.inspected)}.</p>` : ''}
-    ${c.notInspected.length ? `<p class="hint" style="margin-top:6px;"><b>No revisado:</b> ${list(c.notInspected)}</p>` : ''}
-    <p class="hint" style="margin-top:6px;">Vigía no abre ni ejecuta el archivo y no afirma que esté libre de malware: solo informa de lo que ha podido comprobar.</p></div>`;
+    ${c.inspected.length ? `<p class="hint vg-mt-2"><b>Revisado:</b> ${list(c.inspected)}.</p>` : ''}
+    ${c.notInspected.length ? `<p class="hint vg-mt-1-5"><b>No revisado:</b> ${list(c.notInspected)}</p>` : ''}
+    <p class="hint vg-mt-1-5">Vigía no abre ni ejecuta el archivo y no afirma que esté libre de malware: solo informa de lo que ha podido comprobar.</p></div>`;
 }
 function renderImageStegoBlock(res){
   if(!res || !res.stego) return '';
@@ -1803,7 +1803,7 @@ function renderDocCoverageBlock(cov){
   if(!cov || !cov.rows || !cov.rows.length) return '';
   const rows = cov.rows.map(([k,v])=>`<div class="hdr-row"><span class="hdr-name">${escapeHtml(k)}</span><span class="hdr-val">${escapeHtml(v)}</span></div>`).join('');
   return `<div class="result-block" data-doc-coverage="${escapeHtml(cov.state)}"><h3>Qué se ha revisado y qué no</h3><div class="headers-table">${rows}</div>
-    <p class="hint" style="margin-top:6px;">Vigía no ejecuta macros, JavaScript, acciones, formularios, campos, objetos OLE ni destinos externos: solo analiza la estructura del archivo. No se declara este archivo "limpio", "seguro" ni "malicioso" únicamente a partir de estas comprobaciones.</p></div>`;
+    <p class="hint vg-mt-1-5">Vigía no ejecuta macros, JavaScript, acciones, formularios, campos, objetos OLE ni destinos externos: solo analiza la estructura del archivo. No se declara este archivo "limpio", "seguro" ni "malicioso" únicamente a partir de estas comprobaciones.</p></div>`;
 }
 
 async function analyzePdfBytesFull(bytes){
@@ -2229,7 +2229,7 @@ document.getElementById('image-analyze-btn').addEventListener('click', async ()=
       disclaimer:'Análisis heurístico de cabeceras, final de archivo y metadatos. No sustituye un escáner antivirus ni una sandbox de análisis de esteganografía avanzada. Cobertura — ' + res.coverage.summaryText
     });
     out.innerHTML = `<div class="card">
-      <div class="row" style="justify-content:flex-end;margin-bottom:4px;">${exportButtonHtml(uid)}</div>
+      <div class="row vg-row-end">${exportButtonHtml(uid)}</div>
       ${renderVerdict(score, null, 'archivos', res.findings)}
       ${renderAnalyzedSubject('Archivo analizado', `${f.name} (${res.sig.label}, ${res.sizeKB} KB)`)}
       ${renderDimensionBars(computeDimensionScores(res.findings, 'imagen'))}
@@ -2282,7 +2282,7 @@ document.getElementById('doc-analyze-btn').addEventListener('click', async ()=>{
     const docKind = res.structCoverage ? 'pdf' : res.relCoverage ? 'ooxml' : res.fieldCoverage ? 'rtf' : null;
     const docCov = docKind ? buildDocCoverage(docKind, res) : null;
     out.innerHTML = `<div class="card">
-      <div class="row" style="justify-content:flex-end;margin-bottom:4px;">${exportButtonHtml(uid)}</div>
+      <div class="row vg-row-end">${exportButtonHtml(uid)}</div>
       ${renderVerdict(score, null, 'archivos', res.findings)}
       ${renderAnalyzedSubject('Archivo analizado', `${f.name} (${res.sig.label}, ${res.sizeKB} KB)`)}
       ${renderDimensionBars(computeDimensionScores(res.findings, 'documento'))}
@@ -2665,14 +2665,14 @@ function renderQrActionPreview(p){
   const cs = { recognized:'reconocido', partial:'parcial', ambiguous:'ambiguo', unsupported:'no soportado' }[p.contentState] || p.contentState;
   const as = p.actionState === 'inferred' ? 'inferida' : 'no disponible';
   const rows = p.rows.map(([k,v])=>`<div class="hdr-row"><span class="hdr-name">${escapeHtml(k)}</span><span class="hdr-val">${escapeHtml(String(v))}</span></div>`).join('');
-  const issues = p.issues.length ? `<p class="hint" style="margin-top:6px;"><b>No se pudo interpretar por completo:</b> ${p.issues.map(escapeHtml).join('; ')}.</p>` : '';
-  const notes = p.notes.map(n=>`<p class="hint" style="margin-top:6px;">${escapeHtml(n)}</p>`).join('');
+  const issues = p.issues.length ? `<p class="hint vg-mt-1-5"><b>No se pudo interpretar por completo:</b> ${p.issues.map(escapeHtml).join('; ')}.</p>` : '';
+  const notes = p.notes.map(n=>`<p class="hint vg-mt-1-5">${escapeHtml(n)}</p>`).join('');
   return `<div class="result-block" data-qr-action="${escapeHtml(p.action||'none')}"><h3>Qué ocurrirá si lo escaneas</h3>
     ${p.actionLabel ? `<p style="margin:4px 0;"><b>${escapeHtml(p.actionLabel)}</b></p>` : ''}
     <p style="margin:4px 0;">${escapeHtml(p.summary)}</p>
     ${rows ? `<div class="headers-table">${rows}</div>` : ''}
     ${issues}${notes}
-    <p class="hint" style="margin-top:8px;">Contenido: <b>${cs}</b> · Acción: <b>${as}</b> · Verificación: <b>no verificada</b>. Es lo que el QR propone, no lo que garantiza que hará tu dispositivo. Vigía no abre, llama, envía, conecta ni paga nada.</p></div>`;
+    <p class="hint vg-mt-2">Contenido: <b>${cs}</b> · Acción: <b>${as}</b> · Verificación: <b>no verificada</b>. Es lo que el QR propone, no lo que garantiza que hará tu dispositivo. Vigía no abre, llama, envía, conecta ni paga nada.</p></div>`;
 }
 
 /* Envoltorio (R3): ninguna rama de clasificación puede dejar una excepción sin controlar ni bloquear la UI.
@@ -2896,7 +2896,7 @@ function classifyAndAnalyzeQrContentCore(raw){
       const identityDomainMatch2 = identity.match(/@([^@\s]+)$/);
       wifiRows.push(['Servidor (dominio de la identidad)', identityDomainMatch2 ? identityDomainMatch2[1] : '(no se puede determinar: el QR no incluye una identidad con dominio)']);
     }
-    extraHtml += `<div class="result-block"><h3>Detalles de la red WiFi</h3><div class="headers-table">${wifiRows.map(([k,v])=>`<div class="hdr-row"><span class="hdr-name">${escapeHtml(k)}</span><span class="hdr-val">${escapeHtml(String(v))}</span></div>`).join('')}</div><p class="hint" style="margin-top:6px;">Estos datos ya están dentro del propio código QR: cualquiera que lo escanee los ve igual que Vigía.</p></div>`;
+    extraHtml += `<div class="result-block"><h3>Detalles de la red WiFi</h3><div class="headers-table">${wifiRows.map(([k,v])=>`<div class="hdr-row"><span class="hdr-name">${escapeHtml(k)}</span><span class="hdr-val">${escapeHtml(String(v))}</span></div>`).join('')}</div><p class="hint vg-mt-1-5">Estos datos ya están dentro del propio código QR: cualquiera que lo escanee los ve igual que Vigía.</p></div>`;
   } else if(/^geo:/i.test(trimmed)){
     subType = 'Ubicación geográfica';
     findings.push({sev:'ok', id:'qr.geo_location', confidence:1, evidence:{}, title:'Código QR de ubicación', desc:'Apunta a unas coordenadas geográficas. No representa en sí un riesgo de seguridad.'});
@@ -2971,8 +2971,8 @@ function renderQrOutcome(decodedText, imgLabel){
     disclaimer:'Vigía decodifica y analiza el contenido sin abrirlo ni visitarlo automáticamente.'
   });
   return `<div class="card">
-    <div class="row" style="justify-content:space-between;align-items:flex-start;">
-      <div class="hint" style="flex:1;min-width:200px;">${imgLabel?escapeHtml(imgLabel)+': ':''}Tipo detectado: <b style="color:var(--text);">${escapeHtml(subType)}</b></div>
+    <div class="row vg-row-between">
+      <div class="hint" style="flex:1;min-width:200px;">${imgLabel?escapeHtml(imgLabel)+': ':''}Tipo detectado: <b class="vg-strong">${escapeHtml(subType)}</b></div>
       ${exportButtonHtml(uid)}
     </div>
     ${renderVerdict(score, null, 'archivos', findings)}
@@ -4268,7 +4268,7 @@ document.getElementById('exe-analyze-btn').addEventListener('click', async ()=>{
       disclaimer:'Análisis estático heurístico (cabeceras, entropía, patrones de texto). No ejecuta el archivo ni sustituye un antivirus o una sandbox de análisis dinámico.'
     });
     out.innerHTML = `<div class="card">
-      <div class="row" style="justify-content:flex-end;margin-bottom:4px;">${exportButtonHtml(uid)}</div>
+      <div class="row vg-row-end">${exportButtonHtml(uid)}</div>
       ${renderVerdict(score, null, 'archivos', res.findings)}
       ${renderAnalyzedSubject('Archivo analizado', `${f.name} (${res.sig.label}, ${res.sizeKB} KB)`)}
       ${renderDimensionBars(computeDimensionScores(res.findings, 'ejecutable'))}
@@ -5054,7 +5054,7 @@ function renderArchiveCoverageBlock(c){
   if(!c || !c.rows) return '';
   const rows = c.rows.map(([k,v])=>`<div class="hdr-row"><span class="hdr-name">${escapeHtml(k)}</span><span class="hdr-val">${escapeHtml(v)}</span></div>`).join('');
   return `<div class="result-block" data-archive-coverage="${escapeHtml(c.state)}"><h3>Qué se ha revisado y qué no</h3><div class="headers-table">${rows}</div>
-    <p class="hint" style="margin-top:6px;">Vigía no ejecuta ni extrae nada a disco: solo lee el contenedor dentro de límites de tamaño, entradas, ratio y anidamiento. Ausencia de hallazgos no equivale a ausencia de riesgo en lo que no se ha revisado.</p></div>`;
+    <p class="hint vg-mt-1-5">Vigía no ejecuta ni extrae nada a disco: solo lee el contenedor dentro de límites de tamaño, entradas, ratio y anidamiento. Ausencia de hallazgos no equivale a ausencia de riesgo en lo que no se ha revisado.</p></div>`;
 }
 
 async function analyzeArchiveFile(file, opts){   // v234: opts.signal cancela de forma cooperativa el recorrido profundo
@@ -5103,7 +5103,7 @@ async function analyzeArchiveFile(file, opts){   // v234: opts.signal cancela de
    liberación de datos temporales (URLs blob:, informes, cachés de correo) y PDF con datos enmascarados. Ver el bloque «v209» al inicio de los scripts. */
 /* v213 — Technical Consolidation: componentes de terceros autohospedados (vendor/) con respaldo a CDN bajo consentimiento, extracción de cadenas
    en Web Worker para binarios grandes, exportación JSON + indicadores observados (IOC) y pruebas/documentación en tests/ y docs/. Ver el bloque «v213». */
-const VIGIA_BUILD = 'v234'; // versión de esta compilación; el nombre de caché del Service Worker (vigia-shell-v234) debe coincidir
+const VIGIA_BUILD = 'v235'; // versión de esta compilación; el nombre de caché del Service Worker (vigia-shell-v235) debe coincidir
 try{ const vEl = document.getElementById('vigia-version'); if(vEl) vEl.textContent = 'Vigía ' + VIGIA_BUILD; }catch(_){ /* sin pie */ }
 const ARTIFACT_EXT_KINDS = Object.freeze({
   png:'image', jpg:'image', jpeg:'image', gif:'image', bmp:'image', webp:'image', svg:'image',
@@ -5377,7 +5377,7 @@ document.getElementById('archive-analyze-btn').addEventListener('click', async (
       disclaimer:'Análisis heurístico del contenedor (listado, rutas, extensiones, cifrado). No sustituye escanear cada archivo interno individualmente con un antivirus.'
     });
     out.innerHTML = `<div class="card">
-      <div class="row" style="justify-content:flex-end;margin-bottom:4px;">${exportButtonHtml(uid)}</div>
+      <div class="row vg-row-end">${exportButtonHtml(uid)}</div>
       ${renderVerdict(score, null, 'archivos', res.findings)}
       ${renderAnalyzedSubject('Archivo analizado', `${f.name} (${res.sig.label}, ${res.sizeKB} KB${res.meta?', '+res.meta:''})`)}
       ${renderDimensionBars(computeDimensionScores(res.findings, 'comprimido'))}

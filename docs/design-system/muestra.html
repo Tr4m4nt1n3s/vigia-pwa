@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Vigía · Muestra del sistema de diseño (v235)</title>
+<link rel="stylesheet" href="../../css/vigia.css">
+<link rel="stylesheet" href="muestra.css">
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" hidden aria-hidden="true" focusable="false"><symbol id="icon-check-circle" viewBox="0 0 16 16">
+      <circle cx="8" cy="8" r="6.2"/>
+      <polyline points="5.2,8.2 7.2,10.2 11,6" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol><symbol id="icon-alert-circle" viewBox="0 0 16 16">
+      <circle cx="8" cy="8" r="6.2"/>
+      <line x1="8" y1="5" x2="8" y2="8.8" stroke-linecap="round"/>
+      <circle cx="8" cy="11.1" r="0.15" fill="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+    </symbol><symbol id="icon-x-circle" viewBox="0 0 16 16">
+      <circle cx="8" cy="8" r="6.2"/>
+      <line x1="5.6" y1="5.6" x2="10.4" y2="10.4" stroke-linecap="round"/>
+      <line x1="10.4" y1="5.6" x2="5.6" y2="10.4" stroke-linecap="round"/>
+    </symbol><symbol id="icon-shield" viewBox="0 0 16 16">
+      <path d="M8,1.6 L13.6,3.6 V7.8 C13.6,11.4 11.2,13.6 8,14.6 C4.8,13.6 2.4,11.4 2.4,7.8 V3.6 Z" stroke-linejoin="round"/>
+    </symbol><symbol id="icon-help" viewBox="0 0 16 16">
+      <circle cx="8" cy="8" r="6.2"/>
+      <text x="8" y="10.6" text-anchor="middle" font-size="7.2" font-family="Georgia,serif" fill="currentColor" stroke="none">?</text>
+    </symbol><symbol id="icon-search" viewBox="0 0 16 16">
+      <circle cx="6.8" cy="6.8" r="4.3"/>
+      <line x1="10" y1="10" x2="13.6" y2="13.6" stroke-linecap="round"/>
+    </symbol><symbol id="icon-lock" viewBox="0 0 16 16">
+      <rect x="3.2" y="7.2" width="9.6" height="7" rx="1.2"/>
+      <path d="M5.2,7.2 V5 A2.8,2.8 0 0 1 10.8,5 V7.2" stroke-linecap="round"/>
+    </symbol></svg>
+<main class="muestra">
+  <h1>Muestra del sistema de diseño · v235</h1>
+  <p class="hint">Página local de desarrollo. No forma parte del paquete publicable (<code>docs/</code> queda fuera de <code>dist/</code>). Añade <code>#oscuro</code> y/o <code>#avanzado</code> a la dirección para cambiar de tema o de modo.</p>
+
+  <section aria-labelledby="m-tokens"><h2 id="m-tokens">Variables</h2>
+    <div class="m-swatches">
+      <div class="m-sw m-sw--page"><span>Página · --vg-surface-page</span></div>
+      <div class="m-sw m-sw--card"><span>Tarjeta · --vg-surface-card → -end</span></div>
+      <div class="m-sw m-sw--field"><span>Campo · --vg-surface-field</span></div>
+      <div class="m-sw m-sw--action"><span>Acción · --vg-action-bg</span></div>
+      <div class="m-sw m-sw--brand"><span>Marca · --vg-brand</span></div>
+      <div class="m-sw m-sw--ok"><span>Favorable · --vg-ok</span></div>
+      <div class="m-sw m-sw--info"><span>Información · --vg-info</span></div>
+      <div class="m-sw m-sw--warn"><span>Atención · --vg-warn</span></div>
+      <div class="m-sw m-sw--high"><span>Riesgo alto · --vg-high</span></div>
+      <div class="m-sw m-sw--danger"><span>Peligro · --vg-danger</span></div>
+    </div>
+    <p class="hint">Marca (verde corporativo) y «favorable» son verdes próximos. Por eso un estado favorable lleva siempre icono y palabra, nunca solo color.</p>
+  </section>
+
+  <section aria-labelledby="m-btn"><h2 id="m-btn">Botones</h2>
+    <div class="m-row" id="m-buttons">
+      <button type="button" class="btn" id="m-btn-primary">Comprobar</button>
+      <button type="button" class="btn ghost" id="m-btn-ghost">Cancelar</button>
+      <button type="button" class="btn ghost vg-danger" id="m-btn-danger">Borrar datos</button>
+      <button type="button" class="btn" id="m-btn-disabled" disabled>Desactivado</button>
+      <button type="button" class="btn ghost" id="m-btn-ghost-disabled" disabled>Desactivado</button>
+      <button type="button" class="btn" id="m-btn-busy" aria-disabled="true">Comprobando…</button>
+      <a class="btn ghost vg-btn-link" id="m-btn-link" href="#m-btn">Enlace con aspecto de botón</a>
+    </div>
+  </section>
+
+  <section aria-labelledby="m-field"><h2 id="m-field">Campos</h2>
+    <div class="card">
+      <label class="field-label" for="m-f1">Texto normal</label>
+      <input type="text" id="m-f1" value="ejemplo.invalid">
+      <p class="vg-help">Ayuda: escribe una dirección web completa.</p>
+      <label class="field-label vg-mt-3-5" for="m-f2">Campo con error</label>
+      <input type="text" id="m-f2" class="field-error" aria-invalid="true" aria-describedby="m-f2-err" value="ejemplo">
+      <p class="field-error-text" id="m-f2-err">La dirección no está completa.</p>
+      <label class="field-label vg-mt-3-5" for="m-f3">Campo desactivado</label>
+      <input type="text" id="m-f3" value="No editable" disabled>
+    </div>
+  </section>
+
+  <section aria-labelledby="m-card"><h2 id="m-card">Tarjetas</h2>
+    <div class="card"><p class="vg-flush">Tarjeta estándar (degradado de --vg-surface-card a --vg-surface-card-end).</p></div>
+    <div class="card vg-card--quiet"><p class="vg-flush">Tarjeta silenciosa (sin degradado).</p></div>
+  </section>
+
+  <section aria-labelledby="m-notice"><h2 id="m-notice">Avisos</h2>
+    <div class="vg-notice vg-notice--info vg-mb-4"><svg class="vg-icon" aria-hidden="true"><use href="#icon-help"></use></svg><div class="vg-notice__body"><p class="vg-notice__title">Información</p><p class="vg-notice__text">Tus análisis se quedan en este dispositivo.</p></div></div>
+    <div class="vg-notice vg-notice--ok vg-mb-4"><svg class="vg-icon" aria-hidden="true"><use href="#icon-check-circle"></use></svg><div class="vg-notice__body"><p class="vg-notice__title">Favorable</p><p class="vg-notice__text">No se han encontrado señales relevantes. Esto no garantiza que sea seguro.</p></div></div>
+    <div class="vg-notice vg-notice--warn vg-mb-4"><svg class="vg-icon" aria-hidden="true"><use href="#icon-alert-circle"></use></svg><div class="vg-notice__body"><p class="vg-notice__title">Atención</p><p class="vg-notice__text">El enlace oculta su destino final.</p></div></div>
+    <div class="vg-notice vg-notice--high vg-mb-4"><svg class="vg-icon" aria-hidden="true"><use href="#icon-alert-circle"></use></svg><div class="vg-notice__body"><p class="vg-notice__title">Riesgo alto</p><p class="vg-notice__text">Pide datos bancarios con urgencia.</p></div></div>
+    <div class="vg-notice vg-notice--danger vg-mb-4"><svg class="vg-icon" aria-hidden="true"><use href="#icon-x-circle"></use></svg><div class="vg-notice__body"><p class="vg-notice__title">Error</p><p class="vg-notice__text">No se pudo leer el archivo.</p></div></div>
+  </section>
+
+  <section aria-labelledby="m-empty"><h2 id="m-empty">Estado vacío</h2>
+    <div class="card vg-empty">
+      <div class="vg-empty__icon"><svg class="vg-icon vg-icon--xl" aria-hidden="true"><use href="#icon-shield"></use></svg></div>
+      <h3 class="vg-empty__title">Todavía no hay nada que mostrar</h3>
+      <p class="hint vg-empty__text">En cuanto compruebes algo, aparecerá aquí.</p>
+      <button type="button" class="btn">Comprobar algo</button>
+    </div>
+  </section>
+
+  <section aria-labelledby="m-type"><h2 id="m-type">Tipografía, espaciado e iconos</h2>
+    <p class="vg-eyebrow">Etiqueta (vg-eyebrow)</p>
+    <p class="vg-flush">Cuerpo: Atkinson Hyperlegible Next. <b class="vg-strong">Texto destacado</b> y <span class="vg-mono">texto técnico</span>.</p>
+    <p class="vg-mt-3-5"><svg class="vg-icon" aria-hidden="true"><use href="#icon-search"></use></svg> Icono 14 px · <svg class="vg-icon vg-icon--md" aria-hidden="true"><use href="#icon-search"></use></svg> 15 px · <svg class="vg-icon vg-icon--xs" aria-hidden="true"><use href="#icon-search"></use></svg> 12 px</p>
+    <div class="m-space"><i class="m-sp m-sp1"></i><i class="m-sp m-sp2"></i><i class="m-sp m-sp3"></i><i class="m-sp m-sp4"></i><i class="m-sp m-sp6"></i><i class="m-sp m-sp8"></i></div>
+  </section>
+</main>
+<script src="muestra.js"></script>
+</body>
+</html>

@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/email@v234');
+(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/email@v235');
 /* =========================================================================
    MÓDULO 2 — Análisis de correo electrónico
    ========================================================================= */
@@ -230,7 +230,7 @@ function renderReceivedTimeline(hops, anomalies){
       if(diffSec>=0) delta = ` <span style="color:var(--text-dim);">(+${diffSec}s)</span>`;
     }
     if(hop.date) prevDate = hop.date;
-    const geoBtn = hop.ip ? ` · IP: <span style="font-family:var(--mono);">${escapeHtml(hop.ip)}</span> <button class="btn ghost hop-geo-btn" style="padding:2px 8px;font-size:calc(11px * var(--fs-scale));" data-ip="${encodeURIComponent(hop.ip)}" data-target="hopgeo-${i}">geolocalizar</button><span id="hopgeo-${i}"></span>` : '';
+    const geoBtn = hop.ip ? ` · IP: <span class="vg-mono">${escapeHtml(hop.ip)}</span> <button class="btn ghost hop-geo-btn" style="padding:2px 8px;font-size:calc(11px * var(--fs-scale));" data-ip="${encodeURIComponent(hop.ip)}" data-target="hopgeo-${i}">geolocalizar</button><span id="hopgeo-${i}"></span>` : '';
     const hopAnoms = badgesByHop[i]||[];
     let anomalyBadge = '';
     if(hopAnoms.length){
@@ -520,7 +520,7 @@ function renderAuthLayersHtml(ev){
     'Es una <b>inferencia estructural</b> de Vigía con los campos presentes: no sustituye la evaluación DMARC de un receptor.'].join('<br>')));
   rows.push(row('Identidad del remitente', st('identity', ev.identity.conclusion, '<b>No establecida.</b> ' + e(ev.identity.notes[0]))));
   const o = ev.headers.authenticationResults;
-  const trust = o.present ? `<p class="hint" style="margin-top:6px;">Authentication-Results de: ${e(o.authservIds.join(', ') || '(sin authserv-id)')}${o.lastReceivedBy ? ' · último salto Received: ' + e(o.lastReceivedBy) + (o.consistentWithLastHop === true ? ' (coherente)' : o.consistentWithLastHop === false ? ' (<b>no coincide</b>: el origen de esta cabecera no se puede confirmar)' : '') : ''}. ${o.count > 1 ? o.count + ' cabeceras Authentication-Results: se conservan todas. ' : ''}Vigía no puede autenticar quién escribió esta cabecera.</p>` : '';
+  const trust = o.present ? `<p class="hint vg-mt-1-5">Authentication-Results de: ${e(o.authservIds.join(', ') || '(sin authserv-id)')}${o.lastReceivedBy ? ' · último salto Received: ' + e(o.lastReceivedBy) + (o.consistentWithLastHop === true ? ' (coherente)' : o.consistentWithLastHop === false ? ' (<b>no coincide</b>: el origen de esta cabecera no se puede confirmar)' : '') : ''}. ${o.count > 1 ? o.count + ' cabeceras Authentication-Results: se conservan todas. ' : ''}Vigía no puede autenticar quién escribió esta cabecera.</p>` : '';
   return `<div class="result-block" data-auth-layers="1"><h3>Evidencia de autenticación — tres capas</h3><p class="hint">Una cabecera solo <b>existe</b> (1); un resultado <b>declarado</b> (2) lo afirma un servidor receptor y Vigía no puede comprobarlo; solo lo <b>verificado por Vigía</b> (3) lo ha comprobado Vigía criptográficamente aquí.</p><div class="headers-table">${rows.join('')}</div>${trust}</div>`;
 }
 
@@ -2230,7 +2230,7 @@ document.getElementById('eml-analyze-btn').addEventListener('click', ()=>{
     disclaimer: 'La autenticidad del remitente (SPF/DKIM/DMARC) se verifica bajo petición (mejor esfuerzo): se lee el resultado del servidor receptor si está presente, y opcionalmente se consulta el DNS público y se verifica criptográficamente la firma DKIM. No sustituye la validación real que hizo tu propio servidor de correo al recibir el mensaje, ni ejecuta enlaces o adjuntos.'
   });
   out.innerHTML = `<div class="card">
-    <div class="row" style="justify-content:flex-end;margin-bottom:4px;">${exportButtonHtml(uid)}</div>
+    <div class="row vg-row-end">${exportButtonHtml(uid)}</div>
     ${renderVerdict(score, null, 'email', res.findings)}
     ${renderAnalyzedSubject('Correo analizado', res.subject || 'sin asunto')}
     ${renderDimensionBars(computeDimensionScores(res.findings, 'email'))}
@@ -2314,7 +2314,7 @@ document.getElementById('sender-analyze-btn').addEventListener('click', ()=>{
     kind: 'email-remitente', title: 'Informe de análisis del remitente', subject: addr.trim(), score, findings,
   });
   out.innerHTML = `<div class="card">
-    <div class="row" style="justify-content:space-between;align-items:flex-start;">
+    <div class="row vg-row-between">
       <div class="hint" style="font-family:var(--mono);margin-bottom:10px;word-break:break-all;flex:1;min-width:200px;">${escapeHtml(addr.trim())}</div>
       ${exportButtonHtml(pdfUid)}
     </div>

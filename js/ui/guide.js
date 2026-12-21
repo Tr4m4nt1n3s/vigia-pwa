@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('ui/guide@v234');
+(self.__vigiaParts = self.__vigiaParts || []).push('ui/guide@v235');
 /* =========================================================================
    GUÍA — Glosario, preguntas frecuentes y explicación de niveles de riesgo.
    Contenido de referencia estático (no depende del historial de análisis),
@@ -123,7 +123,7 @@ function renderGlosario(filter){
   GLOSARIO_CATEGORIES.forEach(cat=>{
     const catItems = items.filter(g=>g.cat===cat).sort((a,b)=>a.t.localeCompare(b.t,'es'));
     if(!catItems.length) return;
-    html += `<h3 class="settings-group-title"><svg aria-hidden="true" style="width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.4;vertical-align:-2px;margin-right:5px;"><use href="#${GLOSARIO_CATEGORY_ICON[cat]}"></use></svg>${escapeHtml(cat)}</h3>`;
+    html += `<h3 class="settings-group-title"><svg aria-hidden="true" class="vg-icon vg-icon--md"><use href="#${GLOSARIO_CATEGORY_ICON[cat]}"></use></svg>${escapeHtml(cat)}</h3>`;
     html += catItems.map(g => `<details class="finding-bullet">
       <summary><span class="f-icon">${g.i}</span><span class="f-title-text">${escapeHtml(g.t)}</span></summary>
       <div class="f-desc">${escapeHtml(g.d)}</div>
@@ -164,7 +164,7 @@ function renderFaq(){
   FAQ_CATEGORIES.forEach(cat=>{
     const items = FAQ.filter(f=>f.cat===cat);
     if(!items.length) return;
-    html += `<h3 class="settings-group-title"><svg aria-hidden="true" style="width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.4;vertical-align:-2px;margin-right:5px;"><use href="#${FAQ_CATEGORY_ICON[cat]}"></use></svg>${escapeHtml(cat)}</h3>`;
+    html += `<h3 class="settings-group-title"><svg aria-hidden="true" class="vg-icon vg-icon--md"><use href="#${FAQ_CATEGORY_ICON[cat]}"></use></svg>${escapeHtml(cat)}</h3>`;
     html += items.map(f => {
       // Petición del usuario: en "¿Quién ha hecho Vigía?" el nombre del autor pasa a ser un
       // enlace a su portfolio. f.a se escapa igual que siempre (nunca se inserta HTML crudo

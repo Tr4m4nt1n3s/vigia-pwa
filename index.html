@@ -316,11 +316,11 @@
   <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;flex-shrink:0;">
     <button type="button" id="theme-toggle-btn" class="theme-toggle-btn" aria-label="Cambiar a modo oscuro" title="Cambiar a modo oscuro"><svg aria-hidden="true"><use href="#icon-sun"></use></svg></button>
     <button type="button" id="private-mode-chip" class="status-chip private-chip dash-goto-tab" data-tab="ajustes" style="display:none;cursor:pointer;" title="Toca para gestionarlo en ajustes">
-      <svg aria-hidden="true" style="width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:1.6;"><use href="#icon-lock"></use></svg>
+      <svg aria-hidden="true" class="vg-icon vg-icon--xs"><use href="#icon-lock"></use></svg>
       <span>Sin historial</span>
     </button>
     <button type="button" id="local-only-chip" class="status-chip private-chip dash-goto-tab" data-tab="ajustes" style="display:none;cursor:pointer;" title="Modo exclusivamente local: sin consultas externas. Toca para gestionarlo en ajustes">
-      <svg aria-hidden="true" style="width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:1.6;"><use href="#icon-lock"></use></svg>
+      <svg aria-hidden="true" class="vg-icon vg-icon--xs"><use href="#icon-lock"></use></svg>
       <span>Solo local</span>
     </button>
     <div class="status-chip conn-status-chip"><span class="dot" id="conn-dot"></span><span id="conn-status">en línea</span></div>
@@ -450,9 +450,9 @@
       </button>
     </div>
 
-    <div style="background:rgba(0,229,255,.06);border:1px solid rgba(0,229,255,.25);border-radius:10px;padding:14px 16px;margin-top:20px;">
-      <h3 style="font-family:var(--sans);font-size:calc(14px * var(--fs-scale));font-weight:800;color:var(--text);text-transform:uppercase;letter-spacing:.03em;margin:0 0 6px;"><svg aria-hidden="true" style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.4;vertical-align:-2px;margin-right:5px;"><use href="#icon-lock"></use></svg>Tu privacidad es importante</h3>
-      <p class="hint" style="margin:0;color:var(--text);">Los análisis se realizan en tu dispositivo. Tú decides qué consultas externas activar.</p>
+    <div class="vg-notice vg-notice--info vg-notice--block vg-mt-5">
+      <h3 class="vg-notice__title"><svg aria-hidden="true" class="vg-icon"><use href="#icon-lock"></use></svg>Tu privacidad es importante</h3>
+      <p class="hint vg-flush vg-strong">Los análisis se realizan en tu dispositivo. Tú decides qué consultas externas activar.</p>
     </div>
   </section>
 
@@ -479,56 +479,56 @@
       <h3 style="font-family:var(--sans);font-size:calc(16px * var(--fs-scale));font-weight:800;color:var(--text);text-transform:uppercase;letter-spacing:.03em;margin:0 0 10px;">Los 5 niveles</h3>
       <div id="niveles-list"></div>
 
-      <p class="hint mt" style="border-top:1px dashed var(--line);padding-top:12px;"><svg aria-hidden="true" style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;vertical-align:-2px;margin-right:5px;"><use href="#icon-alert-circle"></use></svg>Importante: un resultado de "sin señales relevantes" (0 puntos) <b style="color:var(--text);">no es una garantía de seguridad absoluta</b>. Solo significa que no se ha detectado ninguno de los patrones que Vigía sabe reconocer. Sigue aplicando el sentido común.</p>
+      <p class="hint mt" style="border-top:1px dashed var(--line);padding-top:12px;"><svg aria-hidden="true" class="vg-icon"><use href="#icon-alert-circle"></use></svg>Importante: un resultado de "sin señales relevantes" (0 puntos) <b class="vg-strong">no es una garantía de seguridad absoluta</b>. Solo significa que no se ha detectado ninguno de los patrones que Vigía sabe reconocer. Sigue aplicando el sentido común.</p>
     </div>
 
     <div class="card" id="guia-calculo-block" role="tabpanel" aria-labelledby="guia-tab-calculo" style="display:none;">
       <h3 style="font-family:var(--sans);font-size:calc(16px * var(--fs-scale));font-weight:800;color:var(--text);text-transform:uppercase;letter-spacing:.03em;margin:0 0 10px;">¿Cómo se calcula el riesgo?</h3>
-      <p class="hint">Cada análisis revisa una serie de "factores" (lo que en la app ves como iconos de aviso o de comprobado). Cada uno tiene un peso según su gravedad, y los pesos <b style="color:var(--text);">se suman</b> hasta un máximo de 100:</p>
+      <p class="hint">Cada análisis revisa una serie de "factores" (lo que en la app ves como iconos de aviso o de comprobado). Cada uno tiene un peso según su gravedad, y los pesos <b class="vg-strong">se suman</b> hasta un máximo de 100:</p>
       <div class="mt">
         <div class="stat-row"><span><svg aria-hidden="true" style="width:14px;height:14px;stroke:var(--danger);fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;vertical-align:-2px;margin-right:5px;"><use href="#icon-x-circle"></use></svg>Hallazgo crítico</span><span class="stat-value">+35 puntos</span></div>
         <div class="stat-row"><span><svg aria-hidden="true" style="width:14px;height:14px;stroke:var(--warn);fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;vertical-align:-2px;margin-right:5px;"><use href="#icon-alert-circle"></use></svg>Hallazgo medio</span><span class="stat-value">+16 puntos</span></div>
         <div class="stat-row"><span><svg aria-hidden="true" style="width:14px;height:14px;stroke:var(--signal);fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;vertical-align:-2px;margin-right:5px;"><use href="#icon-alert-circle"></use></svg>Hallazgo leve</span><span class="stat-value">+6 puntos</span></div>
         <div class="stat-row"><span><svg aria-hidden="true" style="width:14px;height:14px;stroke:var(--safe);fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;vertical-align:-2px;margin-right:5px;"><use href="#icon-check-circle"></use></svg>Comprobado sin problemas</span><span class="stat-value">+0 puntos</span></div>
       </div>
-      <p class="hint mt">Se suman porque <b style="color:var(--text);">varias señales flojas juntas pueden ser tan preocupantes como una señal grave sola</b>. Por ejemplo: un dominio con extensión sospechosa (+16) que además usa muchos subdominios (+16) suma 32 puntos (riesgo medio), aunque ninguno de los dos factores por separado sea crítico.</p>
-      <p class="hint mt">Con un matiz: <b style="color:var(--text);">un segundo hallazgo del mismo nivel de gravedad cuenta algo menos que el primero</b> (un 60%, luego un 36%, y así sucesivamente), en vez de sumarse siempre a peso completo. Dos hallazgos "críticos" no dan automáticamente el doble de puntos: muchas veces son la misma suplantación vista desde dos ángulos distintos (por ejemplo, un dominio que imita una marca y, además, una ruta que usa palabras como "acceso" junto a esa misma marca), así que sumarlos a peso completo exageraría el riesgo más de lo que la evidencia real justifica.</p>
-      <p class="hint mt"><b style="color:var(--text);">Qué NO es la puntuación:</b> no es una probabilidad. «45/100» no significa «45 % de probabilidad de estafa»; es una forma de ordenar cuántas señales se han encontrado y de qué gravedad. Y «0» tampoco significa «seguro».</p>
-      <p class="hint mt"><b style="color:var(--text);">Riesgo, cobertura y evidencia van por separado.</b> Si una parte del análisis no se pudo completar (una consulta que falló, un archivo demasiado grande, un formato que Vigía no lee), eso se cuenta como <b style="color:var(--text);">limitación</b>: no suma puntos de riesgo, pero impide dar un «sin señales» y el resultado pasa a «No es concluyente». En Modo Técnico verás de dónde procede cada hallazgo: <b style="color:var(--text);">heurística local</b> (reglas sobre lo que has pegado o subido), <b style="color:var(--text);">reputación</b> (listas de terceros) u <b style="color:var(--text);">observación externa</b> (datos medidos en la red, como DNS o certificados, solo con tu permiso).</p>
+      <p class="hint mt">Se suman porque <b class="vg-strong">varias señales flojas juntas pueden ser tan preocupantes como una señal grave sola</b>. Por ejemplo: un dominio con extensión sospechosa (+16) que además usa muchos subdominios (+16) suma 32 puntos (riesgo medio), aunque ninguno de los dos factores por separado sea crítico.</p>
+      <p class="hint mt">Con un matiz: <b class="vg-strong">un segundo hallazgo del mismo nivel de gravedad cuenta algo menos que el primero</b> (un 60%, luego un 36%, y así sucesivamente), en vez de sumarse siempre a peso completo. Dos hallazgos "críticos" no dan automáticamente el doble de puntos: muchas veces son la misma suplantación vista desde dos ángulos distintos (por ejemplo, un dominio que imita una marca y, además, una ruta que usa palabras como "acceso" junto a esa misma marca), así que sumarlos a peso completo exageraría el riesgo más de lo que la evidencia real justifica.</p>
+      <p class="hint mt"><b class="vg-strong">Qué NO es la puntuación:</b> no es una probabilidad. «45/100» no significa «45 % de probabilidad de estafa»; es una forma de ordenar cuántas señales se han encontrado y de qué gravedad. Y «0» tampoco significa «seguro».</p>
+      <p class="hint mt"><b class="vg-strong">Riesgo, cobertura y evidencia van por separado.</b> Si una parte del análisis no se pudo completar (una consulta que falló, un archivo demasiado grande, un formato que Vigía no lee), eso se cuenta como <b class="vg-strong">limitación</b>: no suma puntos de riesgo, pero impide dar un «sin señales» y el resultado pasa a «No es concluyente». En Modo Técnico verás de dónde procede cada hallazgo: <b class="vg-strong">heurística local</b> (reglas sobre lo que has pegado o subido), <b class="vg-strong">reputación</b> (listas de terceros) u <b class="vg-strong">observación externa</b> (datos medidos en la red, como DNS o certificados, solo con tu permiso).</p>
     </div>
 
     <div class="card" id="guia-habitos-block" role="tabpanel" aria-labelledby="guia-tab-habitos" style="display:none;">
-      <h3 style="font-family:var(--sans);font-size:calc(16px * var(--fs-scale));font-weight:800;color:var(--text);text-transform:uppercase;letter-spacing:.03em;margin:0 0 20px;"><svg aria-hidden="true" style="width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;vertical-align:-2px;margin-right:5px;"><use href="#icon-shield"></use></svg>Hábitos básicos de protección</h3>
+      <h3 style="font-family:var(--sans);font-size:calc(16px * var(--fs-scale));font-weight:800;color:var(--text);text-transform:uppercase;letter-spacing:.03em;margin:0 0 20px;"><svg aria-hidden="true" class="vg-icon vg-icon--md"><use href="#icon-shield"></use></svg>Hábitos básicos de protección</h3>
 
-      <div class="f-title" style="margin-bottom:6px;"><svg aria-hidden="true" style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;vertical-align:-2px;margin-right:5px;"><use href="#icon-mask"></use></svg>Estafas y phishing</div>
-      <ul class="hint" style="padding-left:18px;line-height:1.8;margin:0 0 16px;">
+      <div class="f-title vg-mb-1-5"><svg aria-hidden="true" class="vg-icon"><use href="#icon-mask"></use></svg>Estafas y phishing</div>
+      <ul class="hint vg-list">
         <li>Antes de actuar, para y comprueba: nadie legítimo te obliga a decidir en segundos.</li>
         <li>Desconfía de cualquier mensaje que te meta prisa, te asuste o te prometa un premio.</li>
         <li>Antes de hacer clic, mira bien el dominio real del enlace, no solo el texto que lo acompaña.</li>
       </ul>
 
-      <div class="f-title" style="margin-bottom:6px;"><svg aria-hidden="true" style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;vertical-align:-2px;margin-right:5px;"><use href="#icon-lock"></use></svg>Cuentas y contraseñas</div>
-      <ul class="hint" style="padding-left:18px;line-height:1.8;margin:0 0 16px;">
+      <div class="f-title vg-mb-1-5"><svg aria-hidden="true" class="vg-icon"><use href="#icon-lock"></use></svg>Cuentas y contraseñas</div>
+      <ul class="hint vg-list">
         <li>Usa una contraseña distinta para cada servicio.</li>
         <li>Activa la verificación en dos pasos siempre que puedas.</li>
         <li>Nunca compartas un código de verificación (OTP), aunque te lo pida alguien que dice ser tu banco.</li>
       </ul>
 
-      <div class="f-title" style="margin-bottom:6px;"><svg aria-hidden="true" style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;vertical-align:-2px;margin-right:5px;"><use href="#icon-phone"></use></svg>Apps y dispositivo</div>
-      <ul class="hint" style="padding-left:18px;line-height:1.8;margin:0 0 16px;">
+      <div class="f-title vg-mb-1-5"><svg aria-hidden="true" class="vg-icon"><use href="#icon-phone"></use></svg>Apps y dispositivo</div>
+      <ul class="hint vg-list">
         <li>Instala aplicaciones solo desde Google Play o App Store, nunca desde enlaces sueltos.</li>
         <li>Revisa qué permisos pide una app antes de instalarla, y desconfía si te piden más de lo razonable.</li>
         <li>Mantén tu sistema operativo y tus apps actualizados: muchas amenazas explotan fallos ya corregidos.</li>
       </ul>
 
-      <div class="f-title" style="margin-bottom:6px;"><svg aria-hidden="true" style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;vertical-align:-2px;margin-right:5px;"><use href="#icon-card"></use></svg>Dinero y compras</div>
-      <ul class="hint" style="padding-left:18px;line-height:1.8;margin:0 0 16px;">
+      <div class="f-title vg-mb-1-5"><svg aria-hidden="true" class="vg-icon"><use href="#icon-card"></use></svg>Dinero y compras</div>
+      <ul class="hint vg-list">
         <li>Nunca transfieras dinero por presión, aunque parezca una emergencia de alguien conocido.</li>
         <li>Desconfía de "chollos" muy por debajo del precio normal.</li>
         <li>Si dudas de un remitente o comercio, contacta por un canal oficial que busques tú mismo, nunca por el que te ha contactado a ti.</li>
       </ul>
 
-      <div class="f-title" style="margin-bottom:6px;"><svg aria-hidden="true" style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;vertical-align:-2px;margin-right:5px;"><use href="#icon-alert-circle"></use></svg>Si ya has caído</div>
+      <div class="f-title vg-mb-1-5"><svg aria-hidden="true" class="vg-icon"><use href="#icon-alert-circle"></use></svg>Si ya has caído</div>
       <ul class="hint" style="padding-left:18px;line-height:1.8;margin:0;">
         <li>Actúa rápido: cambia esa contraseña ya mismo, y cualquier otro servicio donde uses la misma.</li>
         <li>Si diste datos de una tarjeta, avisa a tu banco para bloquearla cuanto antes.</li>
@@ -536,9 +536,9 @@
       </ul>
       <button type="button" class="btn ghost dash-goto-tab" data-tab="incidente" style="margin-top:10px;">Abrir el asistente paso a paso →</button>
 
-      <div style="background:rgba(0,229,255,.06);border:1px solid rgba(0,229,255,.25);border-radius:10px;padding:14px 16px;margin-top:20px;">
-        <h3 style="font-family:var(--sans);font-size:calc(13px * var(--fs-scale));color:var(--text);margin:0 0 8px;"><svg aria-hidden="true" style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.4;vertical-align:-2px;margin-right:5px;"><use href="#icon-help"></use></svg>¿Necesitas ayuda?</h3>
-        <p class="hint" style="margin:0 0 12px;">Si crees que has sufrido un fraude o no sabes qué hacer, puedes pedir ayuda gratuita y confidencial en INCIBE. Vigía es un primer paso para orientarte, no un servicio de emergencias ni una autoridad que sustituya a los especializados.</p>
+      <div class="vg-notice vg-notice--info vg-notice--block vg-mt-5">
+        <h3 class="vg-notice__title"><svg aria-hidden="true" class="vg-icon"><use href="#icon-help"></use></svg>¿Necesitas ayuda?</h3>
+        <p class="hint vg-after-3">Si crees que has sufrido un fraude o no sabes qué hacer, puedes pedir ayuda gratuita y confidencial en INCIBE. Vigía es un primer paso para orientarte, no un servicio de emergencias ni una autoridad que sustituya a los especializados.</p>
         <a class="btn ghost" href="https://www.incibe.es/ciudadania/atencion-telefonica" target="_blank" rel="noopener noreferrer" data-vg-nav="info" style="text-decoration:none;display:inline-block;text-align:center;">017 · Tu Ayuda en Ciberseguridad ↗</a>
       </div>
     </div>
@@ -555,15 +555,15 @@
     <h3 class="settings-group-title">Personalización</h3>
 
     <div class="card">
-      <h3 style="font-family:var(--sans);font-size:calc(12.5px * var(--fs-scale));color:var(--text-dim);text-transform:uppercase;letter-spacing:.06em;margin:0 0 4px;">Apariencia</h3>
-      <p class="hint" style="margin:0 0 10px;">Modo Claro: fondo cálido y alto contraste, pensado para facilitar la lectura. Modo Oscuro: el aspecto clásico de Vigía.</p>
+      <h3 class="vg-eyebrow">Apariencia</h3>
+      <p class="hint vg-after-2-5">Modo Claro: fondo cálido y alto contraste, pensado para facilitar la lectura. Modo Oscuro: el aspecto clásico de Vigía.</p>
       <div class="mode-switch">
         <button class="mode-switch-btn" data-theme="claro"><svg aria-hidden="true"><use href="#icon-sun"></use></svg>Modo Claro</button>
         <button class="mode-switch-btn" data-theme="oscuro"><svg aria-hidden="true"><use href="#icon-moon"></use></svg>Modo Oscuro</button>
       </div>
       <div style="border-top:1px dashed var(--line);margin:16px 0 14px;"></div>
       <h3 style="font-family:var(--sans);font-size:calc(12.5px * var(--fs-scale));color:var(--text-dim);text-transform:uppercase;letter-spacing:.06em;margin:0 0 8px;">Tamaño del texto</h3>
-      <p class="hint" style="margin:0 0 10px;">Afecta a toda la app. No todas las personas mayores ven igual de bien, así que puedes subirlo si te cuesta leer el tamaño normal.</p>
+      <p class="hint vg-after-2-5">Afecta a toda la app. No todas las personas mayores ven igual de bien, así que puedes subirlo si te cuesta leer el tamaño normal.</p>
       <div class="mode-switch">
         <button class="mode-switch-btn" data-textsize="normal">Normal</button>
         <button class="mode-switch-btn" data-textsize="grande">Grande</button>
@@ -572,8 +572,8 @@
     </div>
 
     <div class="card">
-      <h3 style="font-family:var(--sans);font-size:calc(12.5px * var(--fs-scale));color:var(--text-dim);text-transform:uppercase;letter-spacing:.06em;margin:0 0 4px;">Pantalla de inicio</h3>
-      <p class="hint" style="margin:0 0 10px;">Qué ves nada más abrir Vigía. Útil si la usas a menudo y prefieres saltarte el asistente de bienvenida.</p>
+      <h3 class="vg-eyebrow">Pantalla de inicio</h3>
+      <p class="hint vg-after-2-5">Qué ves nada más abrir Vigía. Útil si la usas a menudo y prefieres saltarte el asistente de bienvenida.</p>
       <label class="field-label" for="start-pref-select">Al abrir Vigía, ir directamente a…</label>
       <select id="start-pref-select">
         <option value="inicio">🧭 Inicio — preguntarme qué he recibido (por defecto)</option>
@@ -589,26 +589,26 @@
     </div>
 
     <div class="card">
-      <h3 style="font-family:var(--sans);font-size:calc(12.5px * var(--fs-scale));color:var(--text-dim);text-transform:uppercase;letter-spacing:.06em;margin:0 0 4px;">Nivel de detalle de los resultados</h3>
+      <h3 class="vg-eyebrow">Nivel de detalle de los resultados</h3>
       <p class="hint" style="margin:0 0 4px;">Afecta a cómo se muestran los resultados de todos los análisis, no solo al de ahora mismo. También puedes cambiarlo al momento desde el propio resultado.</p>
       <div class="mode-switch">
-        <button class="mode-switch-btn" data-mode="basico"><span class="mode-dot" style="background:var(--safe-fill);"></span>Sencillo: fácil de entender, sin tecnicismos</button>
-        <button class="mode-switch-btn" data-mode="avanzado"><span class="mode-dot" style="background:var(--accent2);"></span>Técnico: con todos los detalles técnicos</button>
+        <button class="mode-switch-btn" data-mode="basico"><span class="mode-dot mode-dot--brand"></span>Sencillo: fácil de entender, sin tecnicismos</button>
+        <button class="mode-switch-btn" data-mode="avanzado"><span class="mode-dot mode-dot--info"></span>Técnico: con todos los detalles técnicos</button>
       </div>
     </div>
 
-    <h3 class="settings-group-title"><svg aria-hidden="true" style="width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.4;vertical-align:-2px;margin-right:5px;"><use href="#icon-eye-off"></use></svg>Privacidad</h3>
+    <h3 class="settings-group-title"><svg aria-hidden="true" class="vg-icon vg-icon--md"><use href="#icon-eye-off"></use></svg>Privacidad</h3>
 
     <div class="card" id="ajustes-privacidad-block">
-      <div style="background:rgba(0,229,255,.06);border:1px solid rgba(0,229,255,.25);border-radius:10px;padding:14px 16px;margin-bottom:16px;">
-        <h3 style="font-family:var(--sans);font-size:calc(13px * var(--fs-scale));color:var(--text);margin:0 0 8px;"><svg aria-hidden="true" style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.4;vertical-align:-2px;margin-right:5px;"><use href="#icon-desktop"></use></svg>Tu información permanece en tu dispositivo</h3>
-        <p class="hint" style="margin:0 0 6px;color:var(--text);">Tus mensajes, correos y archivos no se envían a ningún sitio de forma automática. Todo el análisis ocurre aquí mismo, en tu propio navegador.</p>
-        <p class="hint" style="margin:0;">Solo unas pocas comprobaciones opcionales necesitan preguntarle a un servicio externo. Siempre las inicias tú con un botón concreto y, antes de enviar nada, Vigía te muestra a quién, para qué y qué datos — nunca ocurre sin que tú lo decidas. Aquí abajo puedes gestionarlo todo: permisos, historial y borrado.</p>
+      <div class="vg-notice vg-notice--info vg-notice--block vg-mb-4">
+        <h3 class="vg-notice__title"><svg aria-hidden="true" class="vg-icon"><use href="#icon-desktop"></use></svg>Tu información permanece en tu dispositivo</h3>
+        <p class="hint vg-after-1-5 vg-strong">Tus mensajes, correos y archivos no se envían a ningún sitio de forma automática. Todo el análisis ocurre aquí mismo, en tu propio navegador.</p>
+        <p class="hint vg-flush">Solo unas pocas comprobaciones opcionales necesitan preguntarle a un servicio externo. Siempre las inicias tú con un botón concreto y, antes de enviar nada, Vigía te muestra a quién, para qué y qué datos — nunca ocurre sin que tú lo decidas. Aquí abajo puedes gestionarlo todo: permisos, historial y borrado.</p>
       </div>
 
       <details class="eli5-details" style="margin:0 0 16px;">
         <summary class="eli5-summary">¿Cuándo sale algo del dispositivo?</summary>
-        <p class="hint" style="margin-top:8px;">Esto es todo lo que puede salir de tu navegador, y solo si tú pulsas el botón correspondiente:</p>
+        <p class="hint vg-mt-2">Esto es todo lo que puede salir de tu navegador, y solo si tú pulsas el botón correspondiente:</p>
         <ul class="hint" style="padding-left:18px;line-height:1.7;margin:8px 0 0;">
           <li>Ver a dónde lleva de verdad un enlace acortado.</li>
           <li>Consultar quién es el dueño de un dominio y dónde está alojado <span class="only-avanzado">(DNS/WHOIS)</span>.</li>
@@ -623,40 +623,40 @@
       </details>
 
       <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:calc(13px * var(--fs-scale));color:var(--text);">
-        <input type="checkbox" id="private-mode-toggle" style="width:16px;height:16px;accent-color:var(--signal);cursor:pointer;">
-        <svg aria-hidden="true" style="width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.4;vertical-align:-3px;margin-right:2px;flex:none;"><use href="#icon-eye-off"></use></svg>
+        <input type="checkbox" id="private-mode-toggle" class="vg-checkbox">
+        <svg aria-hidden="true" class="vg-icon vg-icon--tight"><use href="#icon-eye-off"></use></svg>
         No guardar historial: no guardar nuevos análisis en el historial
       </label>
-      <p class="hint" style="margin:6px 0 0 24px;">En las instalaciones nuevas está marcado de inicio: el historial es opcional y hay que activarlo (desmarcando esto). Los resultados se te siguen mostrando en pantalla igual que siempre, solo se deja de escribir aquí. Esto <b style="color:var(--text);">no</b> impide las consultas externas que tú inicies: para eso está el modo siguiente.</p>
+      <p class="hint" style="margin:6px 0 0 24px;">En las instalaciones nuevas está marcado de inicio: el historial es opcional y hay que activarlo (desmarcando esto). Los resultados se te siguen mostrando en pantalla igual que siempre, solo se deja de escribir aquí. Esto <b class="vg-strong">no</b> impide las consultas externas que tú inicies: para eso está el modo siguiente.</p>
 
       <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:calc(13px * var(--fs-scale));color:var(--text);margin-top:16px;">
-        <input type="checkbox" id="local-only-toggle" style="width:16px;height:16px;accent-color:var(--signal);cursor:pointer;">
-        <svg aria-hidden="true" style="width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.4;vertical-align:-3px;margin-right:2px;flex:none;"><use href="#icon-lock"></use></svg>
+        <input type="checkbox" id="local-only-toggle" class="vg-checkbox">
+        <svg aria-hidden="true" class="vg-icon vg-icon--tight"><use href="#icon-lock"></use></svg>
         Modo exclusivamente local: no hacer ninguna consulta externa
       </label>
       <p class="hint" style="margin:6px 0 0 24px;">Vigía no contactará con ningún servicio ni descargará componentes: solo funciona lo que ya está dentro de la app. Las comprobaciones opcionales, el formulario de contacto y funciones que cargan componentes externos (exportar PDF, OCR, leer APK/ZIP, lector de QR de respaldo) mostrarán un aviso. Es independiente de «No guardar historial».</p>
 
       <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:calc(13px * var(--fs-scale));color:var(--text);margin-top:16px;">
-        <input type="checkbox" id="cross-correlation-toggle" style="width:16px;height:16px;accent-color:var(--signal);cursor:pointer;">
-        <svg aria-hidden="true" style="width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.4;vertical-align:-3px;margin-right:2px;flex:none;"><use href="#icon-repeat"></use></svg>
+        <input type="checkbox" id="cross-correlation-toggle" class="vg-checkbox">
+        <svg aria-hidden="true" class="vg-icon vg-icon--tight"><use href="#icon-repeat"></use></svg>
         Avisarme si un archivo ya lo analicé antes (aunque fuera de otra forma)
       </label>
       <p class="hint" style="margin:6px 0 0 24px;">Desactivado por defecto. Si lo activas, Vigía compara el hash de cada archivo nuevo con tu propio historial guardado en este dispositivo — por ejemplo, para avisarte si un archivo que hoy te llega por correo es exactamente el mismo (mismos bytes) que ya analizaste antes como una app o una descarga distinta. Esta comparación ocurre siempre en tu propio navegador: tu historial nunca sale de aquí, no se envía a ningún sitio, y puedes desactivarlo en cualquier momento.</p>
       <div id="privacy-center-root"></div>
       <p id="pc-status" class="hint" role="status" aria-live="polite" style="margin:10px 0 0;min-height:1.2em;"></p>
       <div style="border-top:1px dashed var(--line);margin:18px 0 14px;"></div>
-      <p class="hint" style="margin:0 0 10px;">Tu historial se guarda solo en este dispositivo <span class="only-avanzado">(localStorage)</span>, nunca en un servidor de Vigía. Puedes revisarlo o borrarlo del todo desde <b style="color:var(--text);">Análisis</b>.</p>
+      <p class="hint vg-after-2-5">Tu historial se guarda solo en este dispositivo <span class="only-avanzado">(localStorage)</span>, nunca en un servidor de Vigía. Puedes revisarlo o borrarlo del todo desde <b class="vg-strong">Análisis</b>.</p>
       <button class="btn ghost dash-goto-tab" data-tab="historial" data-submode="anteriores">Ver y gestionar mi historial →</button>
     </div>
 
-    <h3 class="settings-group-title"><svg aria-hidden="true" style="width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.4;vertical-align:-2px;margin-right:5px;"><use href="#icon-download"></use></svg>Aplicación</h3>
+    <h3 class="settings-group-title"><svg aria-hidden="true" class="vg-icon vg-icon--md"><use href="#icon-download"></use></svg>Aplicación</h3>
 
     <div class="card" id="ajustes-instalar-block">
       <div id="guia-install-content"></div>
-      <p class="hint" id="sw-status-line" role="status" aria-live="polite" style="margin:12px 0 0;"></p>
+      <p class="hint vg-before-3" id="sw-status-line" role="status" aria-live="polite"></p>
       <div class="row" id="sw-update-row" style="display:none;margin-top:8px;"><button type="button" class="btn" id="sw-update-btn">Actualizar Vigía ahora</button></div>
-      <p class="hint" id="sw-offline-caps" style="margin:10px 0 0;"></p>
-      <p class="hint" id="sw-share-risk" style="margin:10px 0 0;"><b style="color:var(--text);">Compartir hacia Vigía y su límite:</b> el contenido compartido lo recibe el Service Worker en tu dispositivo y no se envía al servidor que aloja Vigía. Si ese Service Worker no estuviera activo en el momento de compartir (por ejemplo, justo tras instalar, o si el navegador lo ha detenido), el navegador enviaría lo compartido a ese servidor: es una limitación del navegador que Vigía no puede evitar. Si no aceptas ese riesgo, usa copiar y pegar y no uses el menú Compartir; si alojas tu propia copia, puedes quitar el bloque <code>share_target</code> de <code>manifest.json</code>.</p>
+      <p class="hint vg-before-2-5" id="sw-offline-caps"></p>
+      <p class="hint vg-before-2-5" id="sw-share-risk"><b class="vg-strong">Compartir hacia Vigía y su límite:</b> el contenido compartido lo recibe el Service Worker en tu dispositivo y no se envía al servidor que aloja Vigía. Si ese Service Worker no estuviera activo en el momento de compartir (por ejemplo, justo tras instalar, o si el navegador lo ha detenido), el navegador enviaría lo compartido a ese servidor: es una limitación del navegador que Vigía no puede evitar. Si no aceptas ese riesgo, usa copiar y pegar y no uses el menú Compartir; si alojas tu propia copia, puedes quitar el bloque <code>share_target</code> de <code>manifest.json</code>.</p>
     </div>
 
   </section>
@@ -689,11 +689,11 @@
 
       <div style="border-top:1px dashed var(--line);margin:22px 0 18px;"></div>
 
-      <h3 style="font-family:var(--sans);font-size:calc(16px * var(--fs-scale));font-weight:800;color:var(--text);text-transform:uppercase;letter-spacing:.03em;margin:0 0 8px;"><svg aria-hidden="true" style="width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.4;vertical-align:-2px;margin-right:5px;"><use href="#icon-tool"></use></svg>¿Quieres reportar algo técnico o colaborar?</h3>
-      <p class="hint" style="margin:0 0 12px;">El código de Vigía es público en GitHub. Si prefieres dejar constancia abierta de un error, proponer una mejora, o participar en el desarrollo, ábrelo directamente ahí. Cualquiera puede verlo y seguir su evolución.</p>
+      <h3 style="font-family:var(--sans);font-size:calc(16px * var(--fs-scale));font-weight:800;color:var(--text);text-transform:uppercase;letter-spacing:.03em;margin:0 0 8px;"><svg aria-hidden="true" class="vg-icon vg-icon--md"><use href="#icon-tool"></use></svg>¿Quieres reportar algo técnico o colaborar?</h3>
+      <p class="hint vg-after-3">El código de Vigía es público en GitHub. Si prefieres dejar constancia abierta de un error, proponer una mejora, o participar en el desarrollo, ábrelo directamente ahí. Cualquiera puede verlo y seguir su evolución.</p>
       <div class="row mt">
-        <a class="btn ghost contact-gh-btn" href="https://github.com/Tr4m4nt1n3s/vigia-pwa/issues/new" target="_blank" rel="noopener noreferrer" data-vg-nav="info" style="text-decoration:none;">Abrir una incidencia en GitHub ↗</a>
-        <a class="btn ghost contact-gh-btn" href="https://github.com/Tr4m4nt1n3s/vigia-pwa" target="_blank" rel="noopener noreferrer" data-vg-nav="info" style="text-decoration:none;">Ver el repositorio ↗</a>
+        <a class="btn ghost contact-gh-btn" href="https://github.com/Tr4m4nt1n3s/vigia-pwa/issues/new" target="_blank" rel="noopener noreferrer" data-vg-nav="info">Abrir una incidencia en GitHub ↗</a>
+        <a class="btn ghost contact-gh-btn" href="https://github.com/Tr4m4nt1n3s/vigia-pwa" target="_blank" rel="noopener noreferrer" data-vg-nav="info">Ver el repositorio ↗</a>
       </div>
     </div>
   </section>
@@ -719,32 +719,32 @@
         <span class="hint" id="url-count-hint"></span>
       </div>
 
-      <details class="eli5-details" style="margin-top:14px;">
+      <details class="eli5-details vg-mt-3-5">
         <summary class="eli5-summary">¿Qué estamos comprobando?</summary>
-        <p class="hint" style="margin-top:8px;"><b style="color:var(--text);">Por defecto, Vigía solo analiza el patrón del propio texto de la URL</b> (estructura, TLD, homógrafos, entropía, typosquatting...), sin visitar el enlace ni consultar nada en internet. Es un análisis de forma, no una comprobación de que el sitio exista o sea seguro ahora mismo. Para eso está la consulta opcional de <b style="color:var(--text);">DNS, ASN y WHOIS</b> más abajo en cada resultado: es la única parte de este módulo que sale a internet a verificar algo real, y solo se activa si tú lo pides.</p>
+        <p class="hint vg-mt-2"><b class="vg-strong">Por defecto, Vigía solo analiza el patrón del propio texto de la URL</b> (estructura, TLD, homógrafos, entropía, typosquatting...), sin visitar el enlace ni consultar nada en internet. Es un análisis de forma, no una comprobación de que el sitio exista o sea seguro ahora mismo. Para eso está la consulta opcional de <b class="vg-strong">DNS, ASN y WHOIS</b> más abajo en cada resultado: es la única parte de este módulo que sale a internet a verificar algo real, y solo se activa si tú lo pides.</p>
       </details>
     </div>
 
     <div class="card" id="url-ip-block" role="tabpanel" aria-labelledby="url-tab-ip" style="display:none;">
-      <div class="f-title" style="margin-bottom:4px;"><svg aria-hidden="true" style="width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px;margin-right:5px;"><use href="#icon-signal"></use></svg>Una aclaración importante antes de empezar</div>
+      <div class="f-title vg-mb-1"><svg aria-hidden="true" style="width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px;margin-right:5px;"><use href="#icon-signal"></use></svg>Una aclaración importante antes de empezar</div>
       <p class="hint">El Servicio AntiBotnet de INCIBE/Telefónica <b>solo comprueba la IP pública desde la que te estás conectando en ese momento</b>. No permite consultar una IP arbitraria de un tercero, y su API para empresas exige registro formal y aceptar condiciones de uso. Por eso Vigía separa esto en dos herramientas distintas:</p>
 
       <div class="mt">
-        <b style="color:var(--text);font-size:calc(13px * var(--fs-scale));">1. Comprobar mi propia conexión</b>
+        <b class="vg-strong--small">1. Comprobar mi propia conexión</b>
         <p class="hint mt">Detecta tu IP pública actual (con tu permiso) y te lleva directamente al comprobador oficial de INCIBE para consultarla contra su base de datos de botnets.</p>
         <div class="row mt">
           <button class="btn ghost" id="myip-detect-btn">Detectar mi IP pública</button>
-          <span id="myip-result" class="hint" style="font-family:var(--mono);"></span>
+          <span id="myip-result" class="hint vg-mono"></span>
         </div>
         <div class="row mt" id="myip-incibe-link-wrap" style="display:none;">
-          <a class="btn ghost" href="https://www.incibe.es/servicio-antibotnet" target="_blank" rel="noopener noreferrer" data-vg-nav="info" style="text-decoration:none;display:inline-block;">Abrir el comprobador oficial de INCIBE ↗</a>
-          <a class="btn ghost" href="https://internet.nl/connection/" target="_blank" rel="noopener noreferrer" data-vg-nav="info" style="text-decoration:none;display:inline-block;">Probar mi conexión en Internet.nl (IPv6, DNSSEC, RPKI) ↗</a>
+          <a class="btn ghost vg-btn-link" href="https://www.incibe.es/servicio-antibotnet" target="_blank" rel="noopener noreferrer" data-vg-nav="info">Abrir el comprobador oficial de INCIBE ↗</a>
+          <a class="btn ghost vg-btn-link" href="https://internet.nl/connection/" target="_blank" rel="noopener noreferrer" data-vg-nav="info">Probar mi conexión en Internet.nl (IPv6, DNSSEC, RPKI) ↗</a>
           <span class="hint">Internet.nl prueba las capacidades de tu conexión; no dice si tu IP está en una botnet (eso es AntiBotnet).</span>
         </div>
       </div>
 
       <div class="mt" style="border-top:1px dashed var(--line);padding-top:14px;">
-        <b style="color:var(--text);font-size:calc(13px * var(--fs-scale));">2. Analizar cualquier IP pública</b>
+        <b class="vg-strong--small">2. Analizar cualquier IP pública</b>
         <p class="hint mt">Para una IP que hayas visto en un correo, un registro de conexiones, etc. Vigía comprueba heurísticas propias (formato, rangos privados/reservados) y, si lo pides, consulta geolocalización/organización en un servicio externo, más enlaces para contrastarla en bases de datos de reputación reales.</p>
         <label class="field-label mt" for="ip-input">Dirección IP (una o varias, una por línea)</label>
         <textarea id="ip-input" rows="3" placeholder="203.0.113.55&#10;2001:db8::1"></textarea>
@@ -756,11 +756,11 @@
     </div>
 
     <div class="card" id="url-dns-block" role="tabpanel" aria-labelledby="url-tab-dns" style="display:none;">
-      <div class="f-title" style="margin-bottom:4px;"><svg aria-hidden="true" style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;vertical-align:-2px;margin-right:5px;"><use href="#icon-globe"></use></svg>Una aclaración importante antes de empezar</div>
-      <p class="hint">Un "test de fugas DNS" como el de dnsleaktest.com funciona así: te asigna un subdominio único, tu sistema lo resuelve a través de quien sea que uses como DNS (a veces no es tu VPN, sino tu operador, eso es la fuga), y <b style="color:var(--text);">un servidor propio bajo su control registra qué resolvers le llegaron la consulta</b>. Eso requiere un backend con un DNS autoritativo propio, algo que una página sin servidor, como Vigía, no puede replicar de forma honesta ni fiable. Por eso aquí tienes dos herramientas complementarias:</p>
+      <div class="f-title vg-mb-1"><svg aria-hidden="true" class="vg-icon"><use href="#icon-globe"></use></svg>Una aclaración importante antes de empezar</div>
+      <p class="hint">Un "test de fugas DNS" como el de dnsleaktest.com funciona así: te asigna un subdominio único, tu sistema lo resuelve a través de quien sea que uses como DNS (a veces no es tu VPN, sino tu operador, eso es la fuga), y <b class="vg-strong">un servidor propio bajo su control registra qué resolvers le llegaron la consulta</b>. Eso requiere un backend con un DNS autoritativo propio, algo que una página sin servidor, como Vigía, no puede replicar de forma honesta ni fiable. Por eso aquí tienes dos herramientas complementarias:</p>
 
       <div class="mt">
-        <b style="color:var(--text);font-size:calc(13px * var(--fs-scale));">1. Comprobar si tu videollamada revela tu IP real <span class="only-avanzado">(vía WebRTC)</span></b>
+        <b class="vg-strong--small">1. Comprobar si tu videollamada revela tu IP real <span class="only-avanzado">(vía WebRTC)</span></b>
         <p class="hint mt">Esto sí funciona 100% en tu navegador, sin servidor. La tecnología que usan las videollamadas del navegador puede revelar tu IP real incluso con una VPN activada, si esta no protege también el tráfico UDP. Se compara la IP pública que ves normalmente (HTTP) con la que expone esa comprobación, y se comprueba si además se filtran IPs locales de tu red.</p>
         <div class="row mt">
           <button class="btn ghost" id="webrtc-leak-btn">Comprobar ahora</button>
@@ -769,11 +769,11 @@
       </div>
 
       <div class="mt" style="border-top:1px dashed var(--line);padding-top:14px;">
-        <b style="color:var(--text);font-size:calc(13px * var(--fs-scale));">2. Test de fugas DNS completo (servicio externo especializado)</b>
+        <b class="vg-strong--small">2. Test de fugas DNS completo (servicio externo especializado)</b>
         <p class="hint mt">Para saber de verdad qué resolvers DNS ven tu tráfico (el objetivo real de un test de fugas DNS) hace falta un servicio con su propio backend registrando consultas. dnsleaktest.com es la referencia habitual: una vez dentro, pulsa "Standard test" o "Extended test".</p>
         <div class="row mt">
-          <a class="btn ghost" href="https://dnsleaktest.com/" target="_blank" rel="noopener noreferrer" data-vg-nav="info" style="text-decoration:none;display:inline-block;">Abrir dnsleaktest.com ↗</a>
-          <a class="btn ghost" href="https://browserleaks.com/dns" target="_blank" rel="noopener noreferrer" data-vg-nav="info" style="text-decoration:none;display:inline-block;">Abrir BrowserLeaks (DNS) ↗</a>
+          <a class="btn ghost vg-btn-link" href="https://dnsleaktest.com/" target="_blank" rel="noopener noreferrer" data-vg-nav="info">Abrir dnsleaktest.com ↗</a>
+          <a class="btn ghost vg-btn-link" href="https://browserleaks.com/dns" target="_blank" rel="noopener noreferrer" data-vg-nav="info">Abrir BrowserLeaks (DNS) ↗</a>
         </div>
       </div>
     </div>
@@ -794,7 +794,7 @@
     </div>
 
     <div class="card" id="email-eml-block" role="tabpanel" aria-labelledby="email-tab-eml">
-      <p class="hint" style="font-family:var(--mono);font-size:calc(10.5px * var(--fs-scale));text-transform:uppercase;letter-spacing:.05em;margin:0 0 10px;">.eml / .msg</p>
+      <p class="hint vg-eyebrow--mono">.eml / .msg</p>
       <label class="field-label" for="eml-file">Importar archivo .eml o .msg (Outlook)</label>
       <input type="file" id="eml-file" accept=".eml,.msg,.txt,message/rfc822">
       <p class="hint mt" id="eml-file-status"></p>
@@ -809,7 +809,7 @@
     </div>
 
     <div class="card" id="email-shot-block" role="tabpanel" aria-labelledby="email-tab-shot" style="display:none;">
-      <p class="hint" style="font-family:var(--mono);font-size:calc(10.5px * var(--fs-scale));text-transform:uppercase;letter-spacing:.05em;margin:0 0 10px;">Lectura del texto de la imagen</p>
+      <p class="hint vg-eyebrow--mono">Lectura del texto de la imagen</p>
       <label class="field-label" for="shot-file">Subir captura de pantalla</label>
       <input type="file" id="shot-file" accept="image/*">
       <p class="hint mt">El texto se extrae en tu navegador mediante OCR (se descarga el motor la primera vez, requiere conexión puntual). No se sube la imagen a ningún servidor.</p>
@@ -827,7 +827,7 @@
     </div>
 
     <div class="card" id="email-sender-block" role="tabpanel" aria-labelledby="email-tab-sender" style="display:none;">
-      <p class="hint" style="font-family:var(--mono);font-size:calc(10.5px * var(--fs-scale));text-transform:uppercase;letter-spacing:.05em;margin:0 0 10px;">Análisis del dominio</p>
+      <p class="hint vg-eyebrow--mono">Análisis del dominio</p>
       <label class="field-label" for="sender-addr">Dirección de correo del remitente</label>
       <input type="text" id="sender-addr" placeholder="soporte@paypa1-verificacion-cuentas.com">
       <p class="hint mt only-basico">Revisa la dirección en busca de imitaciones de marcas conocidas, letras que puedan confundirse con las originales, proveedores de correo desechables o temporales, y si el nombre de una marca conocida aparece en una dirección gratuita o ajena a la suya oficial.</p>
@@ -878,7 +878,7 @@
 
 
     <div class="card" id="apps-netlog-block" role="tabpanel" aria-labelledby="apps-tab-netlog" style="display:none;">
-      <p class="panel-sub" style="margin:0 0 10px;">Tengo un registro de conexiones de una app y quiero ver qué dominios contacta.</p>
+      <p class="panel-sub vg-after-2-5">Tengo un registro de conexiones de una app y quiero ver qué dominios contacta.</p>
 
       <details class="eli5-details" style="margin:-4px 0 14px;">
         <summary class="eli5-summary">¿Cómo consigo este registro?</summary>
@@ -886,13 +886,13 @@
         <p class="hint">Un navegador o una PWA se ejecutan en una caja aislada (sandbox): el sistema operativo no permite que una página web vea el tráfico de red de <i>otra</i> aplicación. Ninguna app web (de Vigía o de cualquier otro fabricante) puede hacerlo sin convertirse en una app nativa con permisos especiales de VPN/firewall. Lo que sí puedes hacer es obtener tú mismo ese registro con una herramienta del sistema, y pegarlo aquí para analizarlo.</p>
 
         <div class="subgrid mt">
-          <div class="card" style="margin:0;">
-            <b style="color:var(--text);"> iOS</b>
+          <div class="card vg-flush">
+            <b class="vg-strong"> iOS</b>
             <p class="hint mt">Desde iOS 15.2, Ajustes trae un informe nativo:</p>
             <p class="hint">Ajustes → Privacidad y seguridad → <b>Informe de privacidad de apps</b> → actívalo y espera unos días → toca cualquier app para ver los dominios de red que ha contactado.</p>
           </div>
-          <div class="card" style="margin:0;">
-            <b style="color:var(--text);">Android</b>
+          <div class="card vg-flush">
+            <b class="vg-strong">Android</b>
             <p class="hint mt">No hay un informe nativo equivalente; usa un firewall/monitor de código abierto sin root:</p>
             <p class="hint"><b>NetGuard</b> o <b>PCAPdroid</b> (F-Droid/GitHub) muestran cada dominio/IP contactado por cada app. <b>TrackerControl</b> (F-Droid) va un paso más allá: identifica directamente qué rastreadores/empresas hay detrás de cada conexión (listas Disconnect y DuckDuckGo Tracker Radar) y permite exportar el resultado como CSV. Los tres crean una VPN local en tu propio dispositivo — el tráfico no sale a ningún servidor externo, y ninguno lo comparte con Vigía automáticamente: exportas tú, pegas tú.</p>
           </div>
@@ -919,12 +919,12 @@
     </div>
 
     <div class="card" id="apps-store-block" role="tabpanel" aria-labelledby="apps-tab-store" style="display:none;">
-      <p class="panel-sub" style="margin:0 0 10px;">Busca el nombre de una app real en la tienda para ver quién la publica de verdad. <svg aria-hidden="true" style="width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;vertical-align:-2px;margin-right:2px;"><use href="#icon-globe"></use></svg><b style="color:var(--text);">Esta búsqueda sí sale a internet</b> (a diferencia del resto de Vigía).</p>
+      <p class="panel-sub vg-after-2-5">Busca el nombre de una app real en la tienda para ver quién la publica de verdad. <svg aria-hidden="true" style="width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;vertical-align:-2px;margin-right:2px;"><use href="#icon-globe"></use></svg><b class="vg-strong">Esta búsqueda sí sale a internet</b> (a diferencia del resto de Vigía).</p>
 
       <details class="eli5-details" style="margin:-4px 0 14px;">
         <summary class="eli5-summary">¿Cómo funciona esta consulta externa?</summary>
-        <p class="hint" style="margin-top:8px;">Vigía no puede descargar ni escanear el binario real de una app de la tienda (ni Google ni Apple lo permiten desde un navegador). Lo que sí hace: <b style="color:var(--text);">verificar la identidad real del editor</b> mediante la API pública de Apple, y ayudarte a encontrar el informe real de <b style="color:var(--text);">rastreadores y permisos</b> en fuentes independientes fiables, para completar después el formulario manual con lo que veas ahí.</p>
-        <p class="hint" style="margin-top:8px;">La búsqueda en App Store consulta <b style="color:var(--text);">directamente a Apple</b> (<span style="font-family:var(--mono);">itunes.apple.com</span>), tras pedirte permiso. Apple no documenta que permita esa consulta desde una página web: si el navegador la bloquea, Vigía <b style="color:var(--text);">no</b> la envía por ningún servicio-puente público (veía cada búsqueda entera); te ofrece abrir tú la consulta en una pestaña y rellenar el formulario manual con lo que veas.</p>
+        <p class="hint vg-mt-2">Vigía no puede descargar ni escanear el binario real de una app de la tienda (ni Google ni Apple lo permiten desde un navegador). Lo que sí hace: <b class="vg-strong">verificar la identidad real del editor</b> mediante la API pública de Apple, y ayudarte a encontrar el informe real de <b class="vg-strong">rastreadores y permisos</b> en fuentes independientes fiables, para completar después el formulario manual con lo que veas ahí.</p>
+        <p class="hint vg-mt-2">La búsqueda en App Store consulta <b class="vg-strong">directamente a Apple</b> (<span class="vg-mono">itunes.apple.com</span>), tras pedirte permiso. Apple no documenta que permita esa consulta desde una página web: si el navegador la bloquea, Vigía <b class="vg-strong">no</b> la envía por ningún servicio-puente público (veía cada búsqueda entera); te ofrece abrir tú la consulta en una pestaña y rellenar el formulario manual con lo que veas.</p>
       </details>
 
       <div class="row">
@@ -962,7 +962,7 @@
         </select>
       </div>
 
-      <p class="only-basico hint" style="margin:12px 0 0;"><svg aria-hidden="true" style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;vertical-align:-2px;margin-right:5px;"><use href="#icon-search"></use></svg>Con esto ya podemos analizarla. Si además conoces datos más técnicos (identificador de paquete, permisos...), activa el <b style="color:var(--text);">modo Técnico</b> en Ajustes para añadirlos y afinar el resultado.</p>
+      <p class="only-basico hint vg-before-3"><svg aria-hidden="true" class="vg-icon"><use href="#icon-search"></use></svg>Con esto ya podemos analizarla. Si además conoces datos más técnicos (identificador de paquete, permisos...), activa el <b class="vg-strong">modo Técnico</b> en Ajustes para añadirlos y afinar el resultado.</p>
 
       <div class="only-avanzado">
         <div class="mt">
@@ -1013,7 +1013,7 @@
       <label class="field-label" for="app-file">Archivo .apk o .ipa</label>
       <input type="file" id="app-file" accept=".apk,.ipa">
       <p class="hint mt">Todo se procesa en tu navegador, sin subir el archivo a ningún sitio ni instalarlo o ejecutarlo en ningún momento. Se extraen y analizan: permisos (y permisos peligrosos), librerías y SDKs de terceros, SDKs de publicidad, Firebase, dominios embebidos, certificado/firma, hash SHA-256 (con enlace opcional a VirusTotal) y posibles empaquetadores/protectores. Es una extracción heurística: puede no detectar todo, y no sustituye un análisis estático/dinámico completo.</p>
-      <label class="hint" style="display:flex;gap:8px;align-items:flex-start;margin-top:8px;"><input type="checkbox" id="appfile-applinks" style="margin-top:3px;"> <span>Comprobar también los App Links (solo APK): Vigía pediría <span style="font-family:var(--mono);">/.well-known/assetlinks.json</span> a los dominios que declare la app. <b>Sale a internet</b>: esos dominios (los elige quien hizo la app) verían tu IP. Desactivado por defecto; no funciona en modo exclusivamente local.</span></label>
+      <label class="hint" style="display:flex;gap:8px;align-items:flex-start;margin-top:8px;"><input type="checkbox" id="appfile-applinks" style="margin-top:3px;"> <span>Comprobar también los App Links (solo APK): Vigía pediría <span class="vg-mono">/.well-known/assetlinks.json</span> a los dominios que declare la app. <b>Sale a internet</b>: esos dominios (los elige quien hizo la app) verían tu IP. Desactivado por defecto; no funciona en modo exclusivamente local.</span></label>
       <div class="row mt">
         <button class="btn" id="appfile-analyze-btn">Extraer y analizar app</button>
         <button class="btn ghost" id="appfile-clear-btn">Limpiar</button>
@@ -1027,7 +1027,7 @@
   <section class="panel" id="panel-sms">
     <button type="button" class="contextual-back-btn" data-back-to="analizar"><svg aria-hidden="true"><use href="#icon-arrow-left"/></svg>Comprobar</button>
     <h2 class="panel-title">Pega el mensaje que has recibido.</h2>
-    <p class="panel-sub">Vigía buscará señales habituales de estafa. <svg aria-hidden="true" style="width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;vertical-align:-2px;"><use href="#icon-lock"></use></svg> <b style="color:var(--text);">Copia y pega el mensaje</b> — Vigía nunca lee tu bandeja de SMS automáticamente.</p>
+    <p class="panel-sub">Vigía buscará señales habituales de estafa. <svg aria-hidden="true" style="width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;vertical-align:-2px;"><use href="#icon-lock"></use></svg> <b class="vg-strong">Copia y pega el mensaje</b> — Vigía nunca lee tu bandeja de SMS automáticamente.</p>
 
     <div class="tabbtn-inline" role="tablist" aria-label="Tipo de comprobación">
       <button role="tab" id="sms-tab-text" aria-selected="true" aria-controls="sms-text-block" tabindex="0" class="active" data-mode="text"><svg aria-hidden="true"><use href="#icon-chat"></use></svg>Mensaje de texto (SMS)</button>
@@ -1052,9 +1052,9 @@
         <button class="btn ghost" id="sms-clear-btn">Limpiar</button>
       </div>
 
-      <details class="eli5-details" style="margin-top:14px;">
+      <details class="eli5-details vg-mt-3-5">
         <summary class="eli5-summary">¿Qué revisamos?</summary>
-        <p class="hint" style="margin-top:8px;">Buscamos patrones de smishing: lenguaje de presión, suplantación del remitente, enlaces acortados u ocultos, números de tarificación especial y datos de tarjeta con formato válido.</p>
+        <p class="hint vg-mt-2">Buscamos patrones de smishing: lenguaje de presión, suplantación del remitente, enlaces acortados u ocultos, números de tarificación especial y datos de tarjeta con formato válido.</p>
       </details>
     </div>
 
@@ -1066,15 +1066,15 @@
         <button class="btn ghost" id="phone-clear-btn">Limpiar</button>
       </div>
 
-      <details class="eli5-details" style="margin-top:14px;">
+      <details class="eli5-details vg-mt-3-5">
         <summary class="eli5-summary">¿Qué revisamos?</summary>
-        <p class="hint" style="margin-top:8px;">Comprueba el prefijo internacional, tarificación especial y patrones típicos de estafa telefónica (llamadas que hacen sonar el teléfono y cuelgan esperando que devuelvas la llamada, números cortos, números con formato inválido).</p>
+        <p class="hint vg-mt-2">Comprueba el prefijo internacional, tarificación especial y patrones típicos de estafa telefónica (llamadas que hacen sonar el teléfono y cuelgan esperando que devuelvas la llamada, números cortos, números con formato inválido).</p>
       </details>
     </div>
 
     <details class="eli5-details" style="margin:14px 0 0;">
       <summary class="eli5-summary">¿Por qué no podemos leerlo automáticamente?</summary>
-      <div class="f-title" style="margin:10px 0 4px;"><svg aria-hidden="true" style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;vertical-align:-2px;margin-right:5px;"><use href="#icon-lock"></use></svg>Por qué no hay lectura automática de tu bandeja de SMS</div>
+      <div class="f-title" style="margin:10px 0 4px;"><svg aria-hidden="true" class="vg-icon"><use href="#icon-lock"></use></svg>Por qué no hay lectura automática de tu bandeja de SMS</div>
       <p class="hint">Permitir que cualquier página web lea en segundo plano los SMS o el registro de llamadas de tu teléfono sería, en sí mismo, un enorme riesgo de seguridad. Por eso ni Android ni iOS lo permiten a apps web. Vigía usa en su lugar vías manuales:</p>
       <ol class="hint" style="padding-left:18px;line-height:1.7;margin:8px 0 0;">
         <li><b>Copiar y pegar</b> el texto del SMS o el número recibido (funciona siempre, incluso abriendo este archivo localmente).</li>
@@ -1101,16 +1101,16 @@
     <div class="card" id="archivos-image-block" role="tabpanel" aria-labelledby="archivos-tab-image">
       <label class="field-label" for="image-file">Selecciona una imagen</label>
       <input type="file" id="image-file" accept="image/jpeg,image/png,image/gif,image/bmp,image/webp,image/svg+xml,.jpg,.jpeg,.png,.gif,.bmp,.webp,.svg">
-      <p class="only-basico hint mt"><svg aria-hidden="true" style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;vertical-align:-2px;margin-right:5px;"><use href="#icon-search"></use></svg>Admitimos JPG, PNG, GIF, BMP, WEBP y SVG. Comprobamos si la imagen esconde algo dentro, si en realidad es otra cosa disfrazada de imagen (por ejemplo, un programa) y si guarda datos que no sabías que llevaba, como el lugar exacto donde se tomó. Si quieres ver exactamente qué se revisa en cada formato, activa el <b style="color:var(--text);">modo Técnico</b> en Ajustes.</p>
+      <p class="only-basico hint mt"><svg aria-hidden="true" class="vg-icon"><use href="#icon-search"></use></svg>Admitimos JPG, PNG, GIF, BMP, WEBP y SVG. Comprobamos si la imagen esconde algo dentro, si en realidad es otra cosa disfrazada de imagen (por ejemplo, un programa) y si guarda datos que no sabías que llevaba, como el lugar exacto donde se tomó. Si quieres ver exactamente qué se revisa en cada formato, activa el <b class="vg-strong">modo Técnico</b> en Ajustes.</p>
       <div class="hint mt only-avanzado" style="line-height:1.7;">
-        <b style="color:var(--text);">Formatos admitidos y qué se comprueba en cada uno:</b>
+        <b class="vg-strong">Formatos admitidos y qué se comprueba en cada uno:</b>
         <div class="chip-grid mt">
-          <span class="chip" style="cursor:default;">JPG / JPEG</span>
-          <span class="chip" style="cursor:default;">PNG</span>
-          <span class="chip" style="cursor:default;">GIF</span>
-          <span class="chip" style="cursor:default;">BMP</span>
-          <span class="chip" style="cursor:default;">WEBP</span>
-          <span class="chip" style="cursor:default;">SVG</span>
+          <span class="chip vg-chip-static">JPG / JPEG</span>
+          <span class="chip vg-chip-static">PNG</span>
+          <span class="chip vg-chip-static">GIF</span>
+          <span class="chip vg-chip-static">BMP</span>
+          <span class="chip vg-chip-static">WEBP</span>
+          <span class="chip vg-chip-static">SVG</span>
         </div>
         <ul style="padding-left:18px;margin:8px 0 0;">
           <li><b>JPG/JPEG:</b> datos ocultos tras el marcador de fin (EOI), metadatos EXIF (incluye aviso de GPS) y cabeceras embebidas.</li>
@@ -1130,7 +1130,7 @@
     </div>
 
     <div class="card" id="archivos-qr-block" role="tabpanel" aria-labelledby="archivos-tab-qr" style="display:none;">
-      <p class="hint"><b style="color:var(--text);">Escanéalo sin abrirlo.</b> Los códigos QR ocultan su contenido real hasta que se escanean — es la base del "quishing" (phishing por QR). Vigía decodifica el código <b>sin abrir ni seguir</b> lo que contiene, y te muestra el resultado antes de que decidas hacer nada con él.</p>
+      <p class="hint"><b class="vg-strong">Escanéalo sin abrirlo.</b> Los códigos QR ocultan su contenido real hasta que se escanean — es la base del "quishing" (phishing por QR). Vigía decodifica el código <b>sin abrir ni seguir</b> lo que contiene, y te muestra el resultado antes de que decidas hacer nada con él.</p>
       <div class="subgrid mt">
         <div>
           <label class="field-label" for="qr-file">Subir imagen con un QR</label>
@@ -1158,7 +1158,7 @@
     <div class="card" id="archivos-exe-block" role="tabpanel" aria-labelledby="archivos-tab-exe" style="display:none;">
       <label class="field-label" for="exe-file">Selecciona un ejecutable o script</label>
       <input type="file" id="exe-file" accept=".exe,.dll,.scr,.com,.msi,.bat,.cmd,.vbs,.vbe,.js,.jse,.wsf,.ps1,.psm1,.sh,.py,.jar,.hta,.elf,.bin">
-      <p class="hint mt only-basico"><svg aria-hidden="true" style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;vertical-align:-2px;margin-right:5px;"><use href="#icon-search"></use></svg>Admitimos ejecutables de Windows/Linux/macOS y los scripts más comunes (.bat, .vbs, .js, .ps1, .sh, .py…). Comprobamos si el archivo esconde algo, si se hace pasar por otra cosa, si tiene un aspecto "sospechosamente aleatorio" (típico de algo oculto), y si el código contiene instrucciones peligrosas conocidas — todo <b style="color:var(--text);">sin ejecutarlo en ningún momento</b>. Para ver el detalle técnico exacto de cada comprobación, activa el <b style="color:var(--text);">modo Técnico</b> en Ajustes.</p>
+      <p class="hint mt only-basico"><svg aria-hidden="true" class="vg-icon"><use href="#icon-search"></use></svg>Admitimos ejecutables de Windows/Linux/macOS y los scripts más comunes (.bat, .vbs, .js, .ps1, .sh, .py…). Comprobamos si el archivo esconde algo, si se hace pasar por otra cosa, si tiene un aspecto "sospechosamente aleatorio" (típico de algo oculto), y si el código contiene instrucciones peligrosas conocidas — todo <b class="vg-strong">sin ejecutarlo en ningún momento</b>. Para ver el detalle técnico exacto de cada comprobación, activa el <b class="vg-strong">modo Técnico</b> en Ajustes.</p>
       <p class="hint mt only-avanzado">Windows (.exe/.dll/.scr), scripts (.bat/.vbs/.js/.ps1/.sh/.py/.hta…) y binarios Linux/macOS. Se analiza la cabecera real del binario, señales de empaquetado/ofuscación (entropía, secciones de packers conocidos), firma digital declarada, y patrones de código peligroso en scripts, sin ejecutar nada en ningún momento.</p>
       <div class="row mt">
         <button class="btn" id="exe-analyze-btn">Analizar ejecutable/script</button>
@@ -1170,7 +1170,7 @@
     <div class="card" id="archivos-archive-block" role="tabpanel" aria-labelledby="archivos-tab-archive" style="display:none;">
       <label class="field-label" for="archive-file">Selecciona un archivo comprimido</label>
       <input type="file" id="archive-file" accept=".zip,.jar,.rar,.7z,.tar,.gz,.tgz">
-      <p class="hint mt only-basico"><svg aria-hidden="true" style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;vertical-align:-2px;margin-right:5px;"><use href="#icon-search"></use></svg>Admitimos ZIP, JAR, TAR/TAR.GZ, RAR y 7z. Miramos dentro del comprimido para comprobar que ningún archivo intenta escribirse fuera de la carpeta donde lo descomprimes, que ningún archivo se hace pasar por un documento cuando en realidad es un programa, y que el propio comprimido no esté diseñado para colapsar tu dispositivo al abrirlo. Para ver el listado técnico completo, activa el <b style="color:var(--text);">modo Técnico</b> en Ajustes.</p>
+      <p class="hint mt only-basico"><svg aria-hidden="true" class="vg-icon"><use href="#icon-search"></use></svg>Admitimos ZIP, JAR, TAR/TAR.GZ, RAR y 7z. Miramos dentro del comprimido para comprobar que ningún archivo intenta escribirse fuera de la carpeta donde lo descomprimes, que ningún archivo se hace pasar por un documento cuando en realidad es un programa, y que el propio comprimido no esté diseñado para colapsar tu dispositivo al abrirlo. Para ver el listado técnico completo, activa el <b class="vg-strong">modo Técnico</b> en Ajustes.</p>
       <p class="hint mt only-avanzado">ZIP/JAR y TAR(.gz) se listan por completo (nombres, tamaños, y el contenido real de cada archivo interno, no solo su extensión). RAR y 7z se identifican y se escanean en busca de nombres de archivo peligrosos visibles en cabeceras sin necesidad de descomprimir. Se comprueba también path traversal ("zip slip"), contraseñas y dobles extensiones.</p>
       <div class="row mt">
         <button class="btn" id="archive-analyze-btn">Analizar comprimido</button>
@@ -1182,7 +1182,7 @@
     <div class="card" id="archivos-doc-block" role="tabpanel" aria-labelledby="archivos-tab-doc" style="display:none;">
       <label class="field-label" for="doc-file">Selecciona un documento</label>
       <input type="file" id="doc-file" accept=".doc,.docx,.docm,.dotm,.dot,.xls,.xlsx,.xlsm,.xltm,.ppt,.pptx,.pptm,.pdf,.rtf">
-      <p class="hint mt only-basico"><svg aria-hidden="true" style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;vertical-align:-2px;margin-right:5px;"><use href="#icon-search"></use></svg>Admitimos Word, Excel, PowerPoint y PDF. Comprobamos si el documento puede ejecutar algo automáticamente al abrirlo, si intenta descargar contenido de internet en secreto, o si incluye enlaces hacia fuera que conviene revisar antes de confiar en él. El resultado te dirá primero si es seguro abrirlo y qué hacer; el detalle técnico completo queda disponible activando el <b style="color:var(--text);">modo Técnico</b> en Ajustes.</p>
+      <p class="hint mt only-basico"><svg aria-hidden="true" class="vg-icon"><use href="#icon-search"></use></svg>Admitimos Word, Excel, PowerPoint y PDF. Comprobamos si el documento puede ejecutar algo automáticamente al abrirlo, si intenta descargar contenido de internet en secreto, o si incluye enlaces hacia fuera que conviene revisar antes de confiar en él. El resultado te dirá primero si es seguro abrirlo y qué hacer; el detalle técnico completo queda disponible activando el <b class="vg-strong">modo Técnico</b> en Ajustes.</p>
       <p class="hint mt only-avanzado">Formatos admitidos: Word/Excel/PowerPoint (.doc/.docx/.docm, .xls/.xlsx/.xlsm, .ppt/.pptx/.pptm) y PDF. Se busca la presencia de macros, acciones automáticas, JavaScript embebido, objetos OLE, plantillas remotas e hipervínculos externos.</p>
       <div class="row mt">
         <button class="btn" id="doc-analyze-btn">Analizar documento</button>
@@ -1223,27 +1223,27 @@
     </div>
 
     <div id="historial-resumen-block" role="tabpanel" aria-labelledby="historial-tab-resumen">
-      <div class="card" id="dash-empty-state" style="display:none;text-align:center;padding:32px 20px;">
-        <div style="margin-bottom:10px;color:var(--text-dim);"><svg aria-hidden="true" style="width:32px;height:32px;stroke:currentColor;fill:none;stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round;"><use href="#icon-shield"></use></svg></div>
-        <h3 style="font-family:var(--sans);font-size:calc(14px * var(--fs-scale));color:var(--text);margin:0 0 8px;">Todavía no has hecho ningún análisis</h3>
-        <p class="hint" style="margin:0 0 18px;max-width:360px;margin-left:auto;margin-right:auto;">En cuanto compruebes tu primer enlace, correo, SMS o archivo, aquí verás un resumen de tu actividad.</p>
+      <div class="card vg-empty" id="dash-empty-state" style="display:none;">
+        <div class="vg-empty__icon"><svg class="vg-icon vg-icon--xl" aria-hidden="true"><use href="#icon-shield"></use></svg></div>
+        <h3 class="vg-empty__title">Todavía no has hecho ningún análisis</h3>
+        <p class="hint vg-empty__text">En cuanto compruebes tu primer enlace, correo, SMS o archivo, aquí verás un resumen de tu actividad.</p>
         <button class="btn dash-goto-tab" data-tab="inicio">Hacer mi primer análisis</button>
       </div>
 
       <div class="card" id="dash-today-block">
-        <h3 style="font-family:var(--sans);font-size:calc(12.5px * var(--fs-scale));color:var(--text-dim);text-transform:uppercase;letter-spacing:.06em;margin:0 0 4px;">Hoy</h3>
+        <h3 class="vg-eyebrow">Hoy</h3>
         <div id="dash-today-counts"></div>
       </div>
 
       <div class="subgrid" id="dash-stats-block">
-        <div class="card" id="dash-threats-card" style="text-align:center;"></div>
-        <div class="card" id="dash-risk-card" style="text-align:center;"></div>
+        <div class="card vg-center" id="dash-threats-card"></div>
+        <div class="card vg-center" id="dash-risk-card"></div>
       </div>
 
       <details class="card" id="dash-intel-card">
         <summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:flex-start;">
           <div>
-            <h3 style="font-family:var(--sans);font-size:calc(13px * var(--fs-scale));color:var(--text);text-transform:uppercase;letter-spacing:.06em;margin:0;"><svg aria-hidden="true" style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;vertical-align:-2px;margin-right:5px;"><use href="#icon-repeat"></use></svg>Patrones detectados</h3>
+            <h3 style="font-family:var(--sans);font-size:calc(13px * var(--fs-scale));color:var(--text);text-transform:uppercase;letter-spacing:.06em;margin:0;"><svg aria-hidden="true" class="vg-icon"><use href="#icon-repeat"></use></svg>Patrones detectados</h3>
             <p class="hint" style="margin:4px 0 0;font-size:calc(11.5px * var(--fs-scale));">Elementos que se repiten en tus análisis: dominios, IPs, remitentes…</p>
           </div>
         </summary>
@@ -1266,7 +1266,7 @@
         <button class="btn ghost" id="history-clear-btn">Borrar historial</button>
       </div>
       <div class="row mt">
-        <select id="history-filter-tipo" aria-label="Filtrar por tipo de análisis" style="flex:1;min-width:130px;">
+        <select id="history-filter-tipo" aria-label="Filtrar por tipo de análisis" class="vg-grow-130">
           <option value="">Todos los tipos</option>
           <option value="url">URL</option>
           <option value="email">Correo</option>
@@ -1274,7 +1274,7 @@
           <option value="sms">SMS/Tel</option>
           <option value="archivo">Archivo</option>
         </select>
-        <select id="history-filter-nivel" aria-label="Filtrar por resultado" style="flex:1;min-width:130px;">
+        <select id="history-filter-nivel" aria-label="Filtrar por resultado" class="vg-grow-130">
           <option value="">Todos los resultados</option>
           <option value="critico">Riesgo crítico</option>
           <option value="alto">Riesgo alto</option>
@@ -1283,14 +1283,14 @@
           <option value="no_concluyente">No concluyente</option>
           <option value="ninguno">Sin señales relevantes</option>
         </select>
-        <select id="history-filter-cobertura" aria-label="Filtrar por cobertura de la revisión" style="flex:1;min-width:130px;">
+        <select id="history-filter-cobertura" aria-label="Filtrar por cobertura de la revisión" class="vg-grow-130">
           <option value="">Cualquier cobertura</option>
           <option value="complete">Revisión completa</option>
           <option value="partial">Revisión parcial</option>
           <option value="unavailable">Sin datos suficientes</option>
           <option value="unknown">Cobertura no registrada</option>
         </select>
-        <select id="history-filter-fecha" aria-label="Filtrar por fecha" style="flex:1;min-width:130px;">
+        <select id="history-filter-fecha" aria-label="Filtrar por fecha" class="vg-grow-130">
           <option value="">Cualquier fecha</option>
           <option value="hoy">Hoy</option>
           <option value="7d">Últimos 7 días</option>

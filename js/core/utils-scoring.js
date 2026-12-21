@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('core/utils-scoring@v234');
+(self.__vigiaParts = self.__vigiaParts || []).push('core/utils-scoring@v235');
 /* =========================================================================
    VIGÍA — utilidades compartidas
    ========================================================================= */
@@ -1096,7 +1096,7 @@ function renderVerdict(scoreIn, extraDesc, moduleType, findings){
       ${partialNote}
       ${privLine}
       ${override?.note && !indet ? `<div class="desc" style="margin-top:4px;font-size:calc(12.5px * var(--fs-scale));color:var(--text-dim);">${override.note}</div>` : ''}
-      ${extraDesc ? `<div class="desc only-avanzado" style="margin-top:6px;">${extraDesc}</div>` : ''}
+      ${extraDesc ? `<div class="desc only-avanzado vg-mt-1-5">${extraDesc}</div>` : ''}
       <div class="verdict-score-line only-avanzado">
         <span class="verdict-score-secondary">Puntuación técnica: <b>${score}</b>/100 <span class="verdict-score-note">(ordena señales; no es una probabilidad)</span></span>
         <span class="label" style="color:${labelColor};"><span class="verdict-dot" style="background:${labelColor};"></span>${scoreLabelText}</span>
@@ -1269,8 +1269,8 @@ function renderFindings(findings, moduleType){
     + `<div class="factors-list only-avanzado">${bullets}</div>`
     + renderAssessmentPanel(findings, moduleType)
     + `<button type="button" class="btn ghost result-mode-quick-toggle mt">
-         <span class="only-basico"><svg aria-hidden="true" style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;vertical-align:-2px;margin-right:5px;"><use href="#icon-search"></use></svg>Ver detalles técnicos →</span>
-         <span class="only-avanzado"><span class="mode-dot" style="background:var(--safe-fill);"></span>Volver a resultado sencillo</span>
+         <span class="only-basico"><svg aria-hidden="true" class="vg-icon"><use href="#icon-search"></use></svg>Ver detalles técnicos →</span>
+         <span class="only-avanzado"><span class="mode-dot mode-dot--brand"></span>Volver a resultado sencillo</span>
        </button>`;
 }
 
@@ -1758,7 +1758,7 @@ function renderDashboard(){
   const threatColor = threats > 0 ? 'var(--danger-fill)' : 'var(--safe-fill)';
   threatsEl.innerHTML = `
     <div style="font-family:var(--sans);font-size:calc(34px * var(--fs-scale));font-weight:700;color:${threatColor};line-height:1;">${threats}</div>
-    <div class="hint mt" style="margin-top:6px;">Amenazas detectadas hoy</div>`;
+    <div class="hint mt vg-mt-1-5">Amenazas detectadas hoy</div>`;
 
   // Resultados de hoy: en modo Sencillo solo recuentos (sin porcentaje de «riesgo medio»); en modo Técnico, además, una media
   // técnica con su denominador explicado. Los «no concluyentes» no entran en la media: su puntuación no representa lo comprobado.
@@ -1771,8 +1771,8 @@ function renderDashboard(){
   riskEl.innerHTML = today.length ? `
     <h3 class="dash-card-title">Resultados de hoy</h3>
     <ul class="dash-counts" aria-label="Análisis de hoy por resultado; cada análisis cuenta en un solo resultado">${countRows}<li class="dash-count-row dash-count-total"><span>Total de hoy</span><b>${todayCounts.total}</b></li></ul>
-    <p class="hint only-avanzado dash-mean" style="margin-top:8px;">Media técnica: <b>${meanPts == null ? '—' : meanPts + ' puntos sobre 100'}</b>, calculada con ${conclusive.length} de ${today.length} análisis de hoy${excluded ? ` (se excluyen ${excluded} no concluyente${excluded === 1 ? '' : 's'}, porque su puntuación no refleja lo que no se pudo comprobar)` : ''}. Son puntos de la escala de Vigía, no un porcentaje ni una probabilidad.</p>`
-    : `<h3 class="dash-card-title">Resultados de hoy</h3><div class="hint mt" style="margin-top:6px;">Sin análisis hoy.</div>`;
+    <p class="hint only-avanzado dash-mean vg-mt-2">Media técnica: <b>${meanPts == null ? '—' : meanPts + ' puntos sobre 100'}</b>, calculada con ${conclusive.length} de ${today.length} análisis de hoy${excluded ? ` (se excluyen ${excluded} no concluyente${excluded === 1 ? '' : 's'}, porque su puntuación no refleja lo que no se pudo comprobar)` : ''}. Son puntos de la escala de Vigía, no un porcentaje ni una probabilidad.</p>`
+    : `<h3 class="dash-card-title">Resultados de hoy</h3><div class="hint mt vg-mt-1-5">Sin análisis hoy.</div>`;
 
   // Últimos análisis (los más recientes de todo el historial, no solo de hoy).
   // El caso "sin historial" ya no llega aquí: isFirstVisit hace return antes.
@@ -1966,7 +1966,7 @@ function renderIntelCenter(hist){
   // punto de entrada real para el primer análisis es la pestaña "Inicio", no este panel.
   if(!hist.length){
     el.innerHTML = `<div class="card" style="text-align:center;padding:22px 16px;">
-      <p class="hint" style="margin:0;">Aquí verás patrones repetidos entre tus análisis —dominios, IPs, remitentes, trackers...— en cuanto guardes el primero. De momento no hay nada que agregar.</p>
+      <p class="hint vg-flush">Aquí verás patrones repetidos entre tus análisis —dominios, IPs, remitentes, trackers...— en cuanto guardes el primero. De momento no hay nada que agregar.</p>
     </div>`;
     return;
   }
@@ -2043,7 +2043,7 @@ function registerReport(uid, report){
   reportStore[uid] = Object.assign({ ts: Date.now() }, report);
 }
 function exportButtonHtml(uid){
-  return `<button class="btn ghost export-pdf-btn" data-uid="${uid}" data-anon="1" title="Oculta correos, teléfonos, IP, rutas y parámetros de direcciones, tarjetas, IBAN, documentos y tokens detectados; no garantiza el anonimato">PDF con datos enmascarados (recomendado)</button> <button class="btn ghost export-pdf-btn" data-uid="${uid}"><svg aria-hidden="true" style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;vertical-align:-2px;margin-right:5px;"><use href="#icon-download"></use></svg>Exportar a PDF</button> <button class="btn ghost export-json-btn" data-uid="${uid}" data-anon="1" title="JSON con hallazgos, evaluación e indicadores (dominios y huellas) sin evidencias ni datos personales detectados; no garantiza el anonimato">JSON con datos enmascarados (recomendado)</button> <button class="btn ghost export-json-btn" data-uid="${uid}" title="JSON con hallazgos, evidencias e indicadores observados (IOC). Se genera en este dispositivo; las URL y los secretos detectados van enmascarados">Exportar JSON (IOC)</button>`;
+  return `<button class="btn ghost export-pdf-btn" data-uid="${uid}" data-anon="1" title="Oculta correos, teléfonos, IP, rutas y parámetros de direcciones, tarjetas, IBAN, documentos y tokens detectados; no garantiza el anonimato">PDF con datos enmascarados (recomendado)</button> <button class="btn ghost export-pdf-btn" data-uid="${uid}"><svg aria-hidden="true" class="vg-icon"><use href="#icon-download"></use></svg>Exportar a PDF</button> <button class="btn ghost export-json-btn" data-uid="${uid}" data-anon="1" title="JSON con hallazgos, evaluación e indicadores (dominios y huellas) sin evidencias ni datos personales detectados; no garantiza el anonimato">JSON con datos enmascarados (recomendado)</button> <button class="btn ghost export-json-btn" data-uid="${uid}" title="JSON con hallazgos, evidencias e indicadores observados (IOC). Se genera en este dispositivo; las URL y los secretos detectados van enmascarados">Exportar JSON (IOC)</button>`;
 }
 
 /* Hash SHA-256 compartido por los 4 analizadores de archivos (imágenes, documentos,

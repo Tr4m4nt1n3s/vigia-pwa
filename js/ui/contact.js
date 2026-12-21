@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('ui/contact@v234');
+(self.__vigiaParts = self.__vigiaParts || []).push('ui/contact@v235');
 /* =========================================================================
    CONTACTO — formulario opt-in vía Formspree (sin backend propio, mismo
    patrón que el resto de la app: nada sale del navegador salvo que el
@@ -49,13 +49,13 @@ if(contactForm){
       });
       if(res.ok){
         ok = true;
-        status.innerHTML = '<p class="hint" style="color:var(--safe);display:flex;align-items:center;gap:6px;"><svg aria-hidden="true" style="width:15px;height:15px;flex:none;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;"><use href="#icon-check-circle"></use></svg>Mensaje enviado. Gracias. El autor lo leerá directamente.</p>';
+        status.innerHTML = '<p class="hint" style="color:var(--safe);display:flex;align-items:center;gap:6px;"><svg aria-hidden="true" class="vg-icon vg-icon--bare"><use href="#icon-check-circle"></use></svg>Mensaje enviado. Gracias. El autor lo leerá directamente.</p>';
         contactForm.reset();
       }else{
-        status.innerHTML = '<p class="hint" style="color:var(--danger);display:flex;align-items:center;gap:6px;"><svg aria-hidden="true" style="width:15px;height:15px;flex:none;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;"><use href="#icon-x-circle"></use></svg>No se ha podido enviar. Puedes intentarlo de nuevo en unos segundos, o escribir directamente a través de GitHub (más abajo).</p>';
+        status.innerHTML = '<p class="hint" style="color:var(--danger);display:flex;align-items:center;gap:6px;"><svg aria-hidden="true" class="vg-icon vg-icon--bare"><use href="#icon-x-circle"></use></svg>No se ha podido enviar. Puedes intentarlo de nuevo en unos segundos, o escribir directamente a través de GitHub (más abajo).</p>';
       }
     }catch(err){
-      status.innerHTML = '<p class="hint" style="color:var(--danger);display:flex;align-items:center;gap:6px;"><svg aria-hidden="true" style="width:15px;height:15px;flex:none;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;"><use href="#icon-x-circle"></use></svg>No se ha podido conectar con el servicio de envío. Comprueba tu conexión, o usa el enlace de GitHub de más abajo.</p>';
+      status.innerHTML = '<p class="hint" style="color:var(--danger);display:flex;align-items:center;gap:6px;"><svg aria-hidden="true" class="vg-icon vg-icon--bare"><use href="#icon-x-circle"></use></svg>No se ha podido conectar con el servicio de envío. Comprueba tu conexión, o usa el enlace de GitHub de más abajo.</p>';
     }finally{
       clearTimeout(timer); privOpEnd(op);
       btn.disabled = false;

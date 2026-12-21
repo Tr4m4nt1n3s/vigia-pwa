@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/app@v234');
+(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/app@v235');
 /* =========================================================================
    MÓDULO 3 — Análisis de apps móviles (complemento a MTD)
    ========================================================================= */
@@ -152,7 +152,7 @@ document.getElementById('app-analyze-btn').addEventListener('click', ()=>{
     disclaimer: 'Análisis heurístico de contexto declarado, complemento a tu solución MTD/EMM. No reemplaza el análisis estático/dinámico real del binario.'
   });
   out.innerHTML = `<div class="card">
-    <div class="row" style="justify-content:flex-end;margin-bottom:4px;">${exportButtonHtml(uid)}</div>
+    <div class="row vg-row-end">${exportButtonHtml(uid)}</div>
     ${renderVerdict(score, null, 'apps', findings)}
     ${renderAnalyzedSubject('App analizada', name || id)}
     ${renderDimensionBars(computeDimensionScores(findings, 'app'))}
@@ -3316,7 +3316,7 @@ document.getElementById('appfile-analyze-btn').addEventListener('click', async (
     });
     if(res.appFacts){ res.appFacts.fileSha256 = hash || null; appFactsRemember(uid, res.appFacts); }   // v221: solo memoria
     out.innerHTML = `<div class="card">
-      <div class="row" style="justify-content:flex-end;margin-bottom:4px;">${exportButtonHtml(uid)}</div>
+      <div class="row vg-row-end">${exportButtonHtml(uid)}</div>
       ${renderVerdict(score, null, 'apps', res.findings)}
       ${renderAnalyzedSubject('Paquete analizado', res.subject)}
       ${res.manifestCoverageHtml || ''}
@@ -3763,10 +3763,10 @@ function renderIosResult(app){
     disclaimer:'Metadatos oficiales obtenidos de la API pública de Apple (iTunes). Los permisos y el detalle de "Privacidad de la app" no son accesibles por API: consulta el enlace oficial más abajo.'
   });
   return `<div class="card">
-    <div class="row" style="justify-content:space-between;align-items:flex-start;">
-      <div class="hint" style="flex:1;min-width:220px;">
+    <div class="row vg-row-between">
+      <div class="hint vg-grow-220">
         <b style="color:var(--text);font-size:calc(14px * var(--fs-scale));">${escapeHtml(app.trackName||'')}</b><br>
-        Editor: <b style="color:var(--text);">${escapeHtml(app.sellerName||'desconocido')}</b> · Bundle ID: <span style="font-family:var(--mono);">${escapeHtml(bundleId)}</span><br>
+        Editor: <b class="vg-strong">${escapeHtml(app.sellerName||'desconocido')}</b> · Bundle ID: <span class="vg-mono">${escapeHtml(bundleId)}</span><br>
         Categoría: ${escapeHtml(app.primaryGenreName||'—')} · Valoración: ${app.averageUserRating?app.averageUserRating.toFixed(1):'—'}/5 (${app.userRatingCount||0}) · Clasificación: ${escapeHtml(app.contentAdvisoryRating||'—')}
       </div>
       ${exportButtonHtml(uid)}
@@ -3811,8 +3811,8 @@ function renderAndroidResult(parsed){
   links.push({dest:'google', name:'Buscar en Google ↗', datum: pkg || parsed.term || '', href: d => `https://www.google.com/search?q=${encodeURIComponent(d)}`});
 
   return `<div class="card">
-    <div class="row" style="justify-content:space-between;align-items:flex-start;">
-      <div class="hint" style="flex:1;min-width:220px;">${pkg ? `Paquete: <span style="font-family:var(--mono);color:var(--text);">${escapeHtml(pkg)}</span>` : `Búsqueda: <b style="color:var(--text);">${escapeHtml(parsed.term||'')}</b>`}</div>
+    <div class="row vg-row-between">
+      <div class="hint vg-grow-220">${pkg ? `Paquete: <span style="font-family:var(--mono);color:var(--text);">${escapeHtml(pkg)}</span>` : `Búsqueda: <b class="vg-strong">${escapeHtml(parsed.term||'')}</b>`}</div>
       ${exportButtonHtml(uid)}
     </div>
     ${renderVerdict(score, null, 'apps', findings)}
@@ -4109,7 +4109,7 @@ function renderConnectionResult(r, uid, idx){
   if(r.firstContact) meta.push(`primer contacto: ${r.firstContact}`);
   if(r.lastContact && r.lastContact!==r.firstContact) meta.push(`último: ${r.lastContact}`);
   const geoBoxId = (uid!=null && idx!=null) ? `netconn-geo-${uid}-${idx}` : '';
-  return `<div class="finding-wrap" style="margin-bottom:6px;">
+  return `<div class="finding-wrap vg-mb-1-5">
     <div class="hint" style="font-family:var(--mono);font-size:calc(12px * var(--fs-scale));margin-bottom:4px;color:var(--text);">${escapeHtml(r.host)}${meta.length?` <span style="opacity:.65;">(${meta.map(escapeHtml).join(' · ')})</span>`:''}</div>
     ${renderFindings(r.findings, 'netlog')}
     ${(uid != null && idx != null && isValidIPv4(r.host)) ? renderNetworkChecks(r.host, uid, { compact:true }) : ''}
@@ -4162,8 +4162,8 @@ document.getElementById('netlog-analyze-btn').addEventListener('click', ()=>{
   const geoHostsAttr = encodeURIComponent(JSON.stringify(results.map(r=>r.host)));
 
   out.innerHTML = `<div class="card">
-    <div class="row" style="justify-content:space-between;align-items:flex-start;">
-      <div class="hint" style="flex:1;min-width:220px;">${appName?`App: <b style="color:var(--text);">${escapeHtml(appName)}</b> · `:''}${summary.uniqueConnections} conexión(es) única(s)${summary.totalConnections!==summary.uniqueConnections?` (${summary.totalConnections} en total)`:''} · ${trackerCount} rastreador(es) conocido(s)</div>
+    <div class="row vg-row-between">
+      <div class="hint vg-grow-220">${appName?`App: <b class="vg-strong">${escapeHtml(appName)}</b> · `:''}${summary.uniqueConnections} conexión(es) única(s)${summary.totalConnections!==summary.uniqueConnections?` (${summary.totalConnections} en total)`:''} · ${trackerCount} rastreador(es) conocido(s)</div>
       ${exportButtonHtml(uid)}
     </div>
     ${renderVerdict(score, null, 'netlog', allFindings)}

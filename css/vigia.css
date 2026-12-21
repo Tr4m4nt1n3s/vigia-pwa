@@ -67,6 +67,7 @@
   --warn-fill:#A36D00;
   --warn-fill-rgb:163,109,0;
   --risk-high-fill:#D14D00;
+  --risk-high-fill-rgb:209,77,0;
   --danger-fill:#F50A12;
   --danger-fill-rgb:245,10,18;
   --safe-fill:#0B894E;
@@ -126,6 +127,7 @@ body.theme-dark{
   --warn-fill:#F2A93B;
   --warn-fill-rgb:242,169,59;
   --risk-high-fill:#F2793B;
+  --risk-high-fill-rgb:242,121,59;
   --danger-fill:#F05A60;
   --danger-fill-rgb:240,90,96;
   --safe-fill:#3DDC97;
@@ -137,6 +139,101 @@ body.theme-dark{
   --cta-text:#04211D;
   --cta-shadow: rgba(var(--signal-rgb),0.18);
   --input-bg:#0C1424;
+}
+
+/* =====================================================================================================================
+   v235 · SISTEMA DE DISEÑO · capa semántica de variables (--vg-*)
+   Capa 1 (heredada, sin cambios): primitivas por tema --ink, --panel, --text, --signal, --safe, --danger… (arriba).
+   Capa 2 (esta): nombres por función. Se declara en <body> y no en :root a propósito: así var() se resuelve contra el tema
+   activo (body.theme-dark redefine las primitivas en el propio <body>). Declarada en :root, la capa 2 se quedaría con los valores del tema Claro.
+   Las variables heredadas siguen siendo válidas (alias): ningún selector ni plantilla existente deja de funcionar.
+   Documentación y muestra visual: docs/V235_SISTEMA_DE_DISENO.md y docs/design-system/muestra.html (no entran en el paquete publicable).
+   ===================================================================================================================== */
+body{
+  /* Superficies */
+  --vg-surface-page:var(--ink);
+  --vg-surface-card:var(--panel);
+  --vg-surface-card-end:var(--panel-2);       /* final del degradado de .card: el contraste de texto se mide también contra este color */
+  --vg-surface-field:var(--input-bg);
+  --vg-surface-overlay:rgba(10,14,22,.62);
+  /* Texto y bordes */
+  --vg-text:var(--text);
+  --vg-text-muted:var(--text-dim);
+  --vg-border:var(--line);
+  --vg-border-field:var(--line);               /* contorno de campos y de la acción secundaria: componente de interfaz, debe dar ≥3:1 (en Oscuro se aclara, ver abajo) */
+  --vg-link:var(--signal);
+  /* Acciones: principal (relleno) y secundaria (contorno). */
+  --vg-action-bg:var(--cta-bg);
+  --vg-action-bg-hover:var(--cta-bg-hover);
+  --vg-action-text:var(--cta-text);
+  --vg-action-halo:var(--cta-shadow);
+  --vg-action-quiet-text:var(--text-dim);
+  --vg-action-quiet-border:var(--vg-border-field);
+  --vg-action-quiet-hover:var(--signal);
+  /* Marca (verde corporativo) ≠ estado favorable. Son verdes parecidos a propósito en el tema Claro: por eso un estado favorable
+     NUNCA se comunica solo con el color de marca ni solo con --vg-ok: lleva siempre icono + texto («Favorable», «Sin señales relevantes»). */
+  --vg-brand:var(--signal);
+  --vg-brand-soft:var(--signal-dim);
+  --vg-brand-rgb:var(--signal-rgb);
+  --vg-info:var(--accent2);
+  --vg-info-rgb:var(--accent2-rgb);
+  --vg-ok:var(--safe);
+  --vg-ok-fill:var(--safe-fill);
+  --vg-ok-rgb:var(--safe-fill-rgb);
+  /* Riesgo y avisos (texto: --vg-*; rellenos gráficos de ≥3:1: --vg-*-fill) */
+  --vg-warn:var(--warn);
+  --vg-warn-fill:var(--warn-fill);
+  --vg-warn-rgb:var(--warn-fill-rgb);
+  --vg-high:var(--risk-high);
+  --vg-high-fill:var(--risk-high-fill);
+  --vg-high-rgb:var(--risk-high-fill-rgb);
+  --vg-danger:var(--danger);
+  --vg-danger-fill:var(--danger-fill);
+  --vg-danger-rgb:var(--danger-fill-rgb);
+  /* Foco visible (teclado y también al pulsar en campos) */
+  --vg-focus:var(--signal);
+  --vg-focus-width:3px;
+  --vg-focus-offset:2px;
+  /* Espaciado (escala de 4 px; los pasos «-5» son los valores intermedios que la app ya usaba: 6, 10 y 14 px) */
+  --vg-space-1:4px;
+  --vg-space-1-5:6px;
+  --vg-space-2:8px;
+  --vg-space-2-5:10px;
+  --vg-space-3:12px;
+  --vg-space-3-5:14px;
+  --vg-space-4:16px;
+  --vg-space-5:20px;
+  --vg-space-6:24px;
+  --vg-space-8:32px;
+  /* Forma */
+  --vg-radius-s:8px;
+  --vg-radius-m:var(--radius);
+  --vg-radius-l:14px;
+  --vg-radius-pill:20px;
+  --vg-shadow-overlay:0 18px 50px rgba(0,0,0,.35);
+  --vg-shadow-toast:0 8px 28px rgba(0,0,0,.35);
+  --vg-disabled-opacity:.5;
+  /* Tipografía (Atkinson Hyperlegible Next; todo escala con «Tamaño del texto» de Ajustes mediante --fs-scale) */
+  --vg-font-sans:var(--sans);
+  --vg-font-mono:var(--mono);
+  --vg-fs-micro:calc(10.5px * var(--fs-scale));
+  --vg-fs-caption:calc(12.5px * var(--fs-scale));
+  --vg-fs-small:calc(13px * var(--fs-scale));
+  --vg-fs-body-s:calc(14px * var(--fs-scale));
+  --vg-fs-label:calc(14.5px * var(--fs-scale));
+  --vg-fs-action:calc(15px * var(--fs-scale));
+  --vg-fs-body:calc(15.5px * var(--fs-scale));
+  --vg-fs-lead:calc(17px * var(--fs-scale));
+  --vg-lh-body:1.5;
+  --vg-lh-loose:1.7;
+  /* Movimiento */
+  --vg-dur-fast:.1s;
+  --vg-dur-base:.15s;
+  --vg-ease:ease;
+}
+body.theme-dark{--vg-border-field:#66769A;}   /* #4A5A78 (--line) daba 2,76:1 sobre la página; #66769A da ≥3,5:1 sobre página, tarjeta y campo */
+@media (prefers-reduced-motion:reduce){
+  body{--vg-dur-fast:.01ms;--vg-dur-base:.01ms;}
 }
 *{box-sizing:border-box;}
 html,body{margin:0;padding:0;background:var(--ink);color:var(--text);font-family:var(--sans);}
@@ -197,8 +294,8 @@ button.status-chip{background:var(--panel);font:inherit;}
 /* v209 — Centro de privacidad y diálogos de consentimiento */
 /* v214 — corrección: el diálogo usaba var(--card,#fff), pero --card no existe en ningún tema, así que en Oscuro caía siempre al respaldo blanco
    con texto claro (var(--text)). Ahora usa --panel, que sí cambia con el tema (body.theme-dark). */
-.vg-modal-overlay{position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(10,14,22,.62);}
-.vg-modal{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:14px;max-width:560px;width:100%;max-height:calc(100vh - 32px);overflow:auto;padding:20px 22px;box-shadow:0 18px 50px rgba(0,0,0,.35);}
+.vg-modal-overlay{position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;padding:16px;background:var(--vg-surface-overlay);}
+.vg-modal{background:var(--vg-surface-card);color:var(--vg-text);border:1px solid var(--vg-border);border-radius:var(--vg-radius-l);max-width:560px;width:100%;max-height:calc(100vh - 32px);overflow:auto;padding:20px 22px;box-shadow:var(--vg-shadow-overlay);}
 .vg-modal-title{font-family:var(--sans);font-size:calc(17px * var(--fs-scale));margin:0 0 10px;color:var(--text);}
 .vg-modal-body{font-size:calc(14px * var(--fs-scale));line-height:1.5;color:var(--text);}
 .vg-modal-body p{margin:0 0 10px;}
@@ -210,13 +307,15 @@ button.status-chip{background:var(--panel);font:inherit;}
 .vg-prov dd,.pc-dl dd{margin:0;}
 .vg-now{background:var(--input-bg);border:1px dashed var(--line);border-radius:8px;padding:8px 10px;margin:0 0 10px;}
 .vg-now pre{margin:4px 0 0;white-space:pre-wrap;word-break:break-all;font-family:var(--mono);font-size:calc(12.5px * var(--fs-scale));}
-.vg-warn{margin:0 0 10px;padding:8px 10px 8px 26px;border-left:3px solid var(--warn-fill);background:rgba(var(--warn-fill-rgb),.10);border-radius:6px;}
+.vg-warn{margin:0 0 10px;padding:8px 10px 8px 26px;border-left:3px solid var(--vg-warn-fill);background:rgba(var(--vg-warn-rgb),.10);border-radius:6px;}
 .vg-small{font-size:calc(12.5px * var(--fs-scale));color:var(--text-dim);}
 .vg-modal-checks{margin:10px 0 0;}
 .vg-check,.pc-check{display:flex;align-items:flex-start;gap:8px;cursor:pointer;font-size:calc(13px * var(--fs-scale));color:var(--text);}
 .vg-check input,.pc-check input{width:16px;height:16px;margin-top:2px;accent-color:var(--signal);cursor:pointer;flex:none;}
-.vg-modal-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:16px;position:sticky;bottom:-20px;background:var(--panel);padding:10px 0 2px;}
-.vg-danger{color:var(--danger) !important;border-color:var(--danger) !important;}
+.vg-modal-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:16px;position:sticky;bottom:-20px;background:var(--vg-surface-card);padding:10px 0 2px;}
+.vg-danger{color:var(--vg-danger) !important;border-color:var(--vg-danger) !important;}
+/* v235: la variante destructiva tiene su propio halo (antes heredaba el halo verde de la acción principal) */
+.btn.vg-danger:hover{box-shadow:0 0 0 3px rgba(var(--vg-danger-rgb),.28);}
 .pc-section{border-top:1px dashed var(--line);margin-top:16px;padding-top:14px;}
 .pc-h{font-family:var(--sans);font-size:calc(14px * var(--fs-scale));margin:0 0 6px;color:var(--text);}
 .pc-h5{font-family:var(--sans);font-size:calc(12.5px * var(--fs-scale));margin:12px 0 6px;color:var(--text-dim);text-transform:uppercase;letter-spacing:.03em;}
@@ -422,10 +521,12 @@ p.panel-sub{color:var(--text-dim);font-size:calc(14.5px * var(--fs-scale));margi
 #faq-list .settings-group-title{text-transform:uppercase;letter-spacing:0.03em;}
 
 .card{
-  background:linear-gradient(180deg, var(--panel), var(--panel-2));
-  border:1px solid var(--line);border-radius:var(--radius);
+  background:linear-gradient(180deg, var(--vg-surface-card), var(--vg-surface-card-end));
+  border:1px solid var(--vg-border);border-radius:var(--vg-radius-m);
   padding:18px;margin-bottom:16px;
 }
+/* v235 · variantes de tarjeta: .card (estándar, con degradado) · .card.vg-card--quiet (sin degradado, para contenido anidado o listas largas) */
+.card.vg-card--quiet{background:var(--vg-surface-card);}
 /* Detectado en la auditoría de resultados: "Exportar a PDF" (acción secundaria) aparecía
    como el primer elemento interactivo de cada resultado, por delante del propio veredicto.
    Reordenado con :has() en vez de tocar cada plantilla de los 8 módulos: mejora progresiva
@@ -434,30 +535,35 @@ p.panel-sub{color:var(--text-dim);font-size:calc(14.5px * var(--fs-scale));margi
    relevantes (Safari 15.4+, Chrome/Edge 105+, Firefox 121+) desde 2022-2023. */
 .card:has(> .verdict){display:flex;flex-direction:column;}
 .card:has(> .verdict) > .row:has(.export-pdf-btn){order:5;margin-top:14px;margin-bottom:0 !important;}
-label.field-label{display:block;font-size:calc(14.5px * var(--fs-scale));color:var(--text-dim);margin-bottom:6px;font-family:var(--sans);letter-spacing:0.02em;}
+label.field-label{display:block;font-size:var(--vg-fs-label);color:var(--vg-text-muted);margin-bottom:6px;font-family:var(--vg-font-sans);letter-spacing:0.02em;}
 textarea, input[type=text], input[type=password], input[type=date], input[type=file], select{
-  width:100%;background:var(--input-bg);border:1px solid var(--line);border-radius:8px;
-  color:var(--text);font-family:var(--sans);font-size:calc(15.5px * var(--fs-scale));padding:10px 12px;
-  resize:vertical;outline:none;transition:border-color .15s;
+  width:100%;background:var(--vg-surface-field);border:1px solid var(--vg-border-field);border-radius:var(--vg-radius-s);
+  color:var(--vg-text);font-family:var(--vg-font-sans);font-size:var(--vg-fs-body);padding:10px 12px;
+  resize:vertical;transition:border-color var(--vg-dur-base) var(--vg-ease);
 }
-textarea:focus, input[type=text]:focus, input[type=password]:focus, input[type=date]:focus, select:focus{border-color:var(--signal);}
+/* v235: el anillo de foco ya NO se anula en los campos (el cambio de color del borde por sí solo no es una señal suficiente) */
+textarea:focus, input[type=text]:focus, input[type=password]:focus, input[type=date]:focus, select:focus{border-color:var(--vg-focus);}
+textarea:disabled, input:disabled, select:disabled{opacity:var(--vg-disabled-opacity);cursor:not-allowed;border-style:dashed;}
 /* v230 — resultado de Pwned Passwords: «no aparece» usa el tono neutro a propósito (no es un «seguro») */
 .pwn-bad{border-left:3px solid var(--danger);padding-left:10px;}
 .pwn-info{border-left:3px solid var(--line);padding-left:10px;}
-textarea.field-error{border-color:var(--danger);}
-.field-error-text{display:none;color:var(--danger);font-size:calc(14.5px * var(--fs-scale));margin:6px 0 0;}
-textarea.field-error + .field-error-text{display:block;}
+/* v235 · error de campo: borde más grueso (sin mover el diseño) + texto con prefijo «Error:» + icono: no depende del color */
+textarea.field-error, input.field-error, select.field-error, textarea[aria-invalid="true"], input[aria-invalid="true"], select[aria-invalid="true"]{border-color:var(--vg-danger);box-shadow:inset 0 0 0 1px var(--vg-danger);}
+.field-error-text{display:none;color:var(--vg-danger);font-size:var(--vg-fs-label);margin:6px 0 0;}
+.field-error-text::before{content:"Error: ";font-weight:600;}
+textarea.field-error + .field-error-text, input.field-error + .field-error-text, select.field-error + .field-error-text{display:block;}
+.vg-help{margin:6px 0 0;font-size:var(--vg-fs-label);color:var(--vg-text-muted);line-height:var(--vg-lh-body);}
 input[type=file]{font-family:var(--sans);font-size:calc(15.5px * var(--fs-scale));padding:8px;}
 
 .btn{
-  font-family:var(--sans);font-size:calc(15px * var(--fs-scale));letter-spacing:0.03em;
-  background:var(--cta-bg);color:var(--cta-text);border:none;border-radius:8px;
-  padding:11px 18px;cursor:pointer;font-weight:600;transition:transform .1s, box-shadow .15s;
+  font-family:var(--vg-font-sans);font-size:var(--vg-fs-action);letter-spacing:0.03em;
+  background:var(--vg-action-bg);color:var(--vg-action-text);border:none;border-radius:var(--vg-radius-s);
+  padding:11px 18px;cursor:pointer;font-weight:600;transition:transform var(--vg-dur-fast), box-shadow var(--vg-dur-base);
 }
-.btn:hover{background:var(--cta-bg-hover);box-shadow:0 0 0 3px var(--cta-shadow);}
+.btn:hover{background:var(--vg-action-bg-hover);box-shadow:0 0 0 3px var(--vg-action-halo);}
 .btn:active{transform:scale(0.98);}
 .btn.ghost{
-  background:none;border:1px solid var(--line);color:var(--text-dim);
+  background:none;border:1px solid var(--vg-action-quiet-border);color:var(--vg-action-quiet-text);
   padding:9px 16px;font-weight:500;
   /* Antes .ghost solo cambiaba de color, heredando el mismo tamaño/peso/relleno que el
      botón principal — un experto en accesibilidad señaló que, sobre todo en móvil,
@@ -467,7 +573,7 @@ input[type=file]{font-family:var(--sans);font-size:calc(15.5px * var(--fs-scale)
      accesibilidad) pero con menos peso y menos relleno, para que se lea claramente como
      la opción secundaria sin sacrificar legibilidad. */
 }
-.btn.ghost:hover{color:var(--signal);border-color:var(--signal);}
+.btn.ghost:hover{color:var(--vg-action-quiet-hover);border-color:var(--vg-action-quiet-hover);}
 /* Petición del usuario: los botones de GitHub en Contacto necesitaban más padding en
    escritorio para verse bien (el .ghost normal se quedaba corto para estos dos en concreto),
    y en móvil el texto no quedaba centrado — en vez de seguir ajustando padding a ciegas, se
@@ -485,7 +591,11 @@ input[type=file]{font-family:var(--sans);font-size:calc(15.5px * var(--fs-scale)
    igual que "Detectar mi IP pública" o "Comprobar fuga de IP por WebRTC"). La variable
    --accent2 se conserva porque sigue usándose para elementos puramente informativos
    (el punto del interruptor "Técnico" y un icono del tutorial de bienvenida). */
-.btn:disabled{opacity:0.5;cursor:not-allowed;box-shadow:none;}
+/* v235 · desactivado: opacidad + cursor + SIN reacción al pasar el ratón (antes el relleno de «hover» se aplicaba también a un botón desactivado) */
+.btn:disabled{opacity:var(--vg-disabled-opacity);cursor:not-allowed;box-shadow:none;}
+.btn:disabled:hover{background:var(--vg-action-bg);}
+.btn.ghost:disabled:hover{background:none;color:var(--vg-action-quiet-text);border-color:var(--vg-action-quiet-border);}
+.btn[aria-disabled="true"]:hover{box-shadow:none;}
 
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;}
 /* En móvil, cuando estos botones concretos (subir/analizar QR + escanear en directo)
@@ -915,7 +1025,7 @@ footer .credits .license-line{letter-spacing:0.01em;}
 @keyframes spin{to{transform:rotate(360deg);}}
 
 .visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);}
-:focus-visible{outline:2px solid var(--signal);outline-offset:2px;}
+:focus-visible{outline:var(--vg-focus-width) solid var(--vg-focus);outline-offset:var(--vg-focus-offset);}
 @media (prefers-reduced-motion: reduce){
   *{animation-duration:0.001ms !important; transition-duration:0.001ms !important;}
 }
@@ -1106,7 +1216,7 @@ footer .credits .license-line{letter-spacing:0.01em;}
 .ir-opt{display:flex;align-items:flex-start;gap:10px;min-height:48px;padding:10px 12px;margin:0 0 6px;border:1px solid var(--line);border-radius:10px;background:var(--panel);cursor:pointer;font-size:calc(14.5px * var(--fs-scale));color:var(--text);line-height:1.4;}
 .ir-opt input{width:18px;height:18px;margin-top:2px;flex:none;accent-color:var(--signal);cursor:pointer;}
 .ir-opt:has(input:checked){border-color:var(--signal);background:color-mix(in srgb, var(--signal) 12%, var(--panel));}
-.ir-opt:has(input:focus-visible){outline:2px solid var(--signal);outline-offset:2px;}
+.ir-opt:has(input:focus-visible){outline:var(--vg-focus-width) solid var(--vg-focus);outline-offset:var(--vg-focus-offset);}
 .ir-urgent{border:1px solid var(--danger);border-radius:10px;padding:12px 14px;margin:0 0 16px;background:color-mix(in srgb, var(--danger) 8%, var(--panel));font-size:calc(14px * var(--fs-scale));color:var(--text);line-height:1.5;}
 .ir-h{font-family:var(--sans);font-size:calc(17px * var(--fs-scale));font-weight:800;color:var(--text);margin:0 0 8px;}
 .ir-h:focus{outline:none;}
@@ -1133,7 +1243,7 @@ footer .credits .license-line{letter-spacing:0.01em;}
 .dash-count-row b{font-weight:700;}
 .dash-count-total{border-bottom:none;border-top:2px solid var(--line);font-weight:700;}
 .dash-mean{text-align:left;}
-.history-notice{position:fixed;left:14px;right:14px;top:calc(10px + env(safe-area-inset-top, 0px));z-index:90;max-width:560px;margin:0 auto;display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:var(--radius);background:var(--panel);color:var(--text);border:2px solid var(--signal-dim);box-shadow:0 8px 28px rgba(0,0,0,.35);font-size:calc(14.5px * var(--fs-scale));line-height:1.45;}
+.history-notice{position:fixed;left:14px;right:14px;top:calc(10px + env(safe-area-inset-top, 0px));z-index:90;max-width:560px;margin:0 auto;display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:var(--vg-radius-m);background:var(--vg-surface-card);color:var(--vg-text);border:2px solid var(--vg-brand-soft);box-shadow:var(--vg-shadow-toast);font-size:calc(14.5px * var(--fs-scale));line-height:1.45;}
 .history-notice[hidden]{display:none;}
 .history-notice.is-warn{border-color:var(--warn-fill);border-style:solid;}
 .history-notice .hn-mark{font-size:calc(18px * var(--fs-scale));line-height:1.2;flex:none;}
@@ -1148,7 +1258,93 @@ footer .credits .license-line{letter-spacing:0.01em;}
 /* El botón principal NO se desactiva (así no pierde el foco del teclado): se marca aria-disabled y sus clics se ignoran. Se distingue sin color:
    texto «En curso» no hace falta, porque la etapa se anuncia en la región de estado; aquí van opacidad, cursor y borde discontinuo. */
 .btn[aria-disabled="true"]{opacity:.6;cursor:progress;box-shadow:none;border-style:dashed;}
+.btn[aria-disabled="true"]:hover{background:var(--vg-action-bg);}
+.btn.ghost[aria-disabled="true"]:hover{background:none;color:var(--vg-action-quiet-text);border-color:var(--vg-action-quiet-border);}
 .vg-cancel-btn{min-height:44px;}
 .vg-progress{display:block;width:100%;max-width:360px;height:10px;margin-top:6px;accent-color:var(--signal);}
 .vg-run-note{border-left:4px solid var(--line);padding-left:10px;}
 @media (prefers-reduced-motion:reduce){ .btn[aria-disabled="true"] .spinner,.hint .spinner{animation-duration:2.4s;} }
+
+/* =====================================================================================================================
+   v235 · COMPONENTES BASE Y UTILIDADES  (documentados en docs/V235_SISTEMA_DE_DISENO.md)
+   Sustituyen estilos en línea repetidos. Se mantienen AL FINAL de la hoja a propósito: a igual especificidad ganan a las reglas de
+   componente, igual que antes ganaba el atributo style. Los estilos en línea que SÍ se conservan son los dinámicos
+   (display:none que alterna JavaScript, anchos de barra, colores calculados).
+   ===================================================================================================================== */
+
+/* ---- Iconos del sprite (<svg class="vg-icon" aria-hidden="true"><use href="#icon-…"/></svg>) ---- */
+.vg-icon{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;vertical-align:-2px;margin-right:5px;}
+.vg-icon--md{width:15px;height:15px;}
+.vg-icon--tight{width:15px;height:15px;vertical-align:-3px;margin-right:2px;flex:none;}
+.vg-icon--bare{width:15px;height:15px;margin:0;vertical-align:baseline;flex:none;}
+.vg-icon--xs{width:12px;height:12px;margin:0;vertical-align:baseline;stroke-width:1.6;}
+.vg-icon--xl{width:32px;height:32px;margin:0;vertical-align:baseline;stroke-width:1.3;}
+
+/* Las utilidades llevan [class] delante a propósito: suben un punto de especificidad para ganar también a reglas tipo p.panel-sub, igual que antes ganaba el atributo style. */
+/* ---- Texto ---- */
+[class].vg-strong{color:var(--vg-text);}
+[class].vg-strong--small{color:var(--vg-text);font-size:var(--vg-fs-small);}
+[class].vg-mono{font-family:var(--vg-font-mono);}
+[class].vg-eyebrow{font-family:var(--vg-font-sans);font-size:var(--vg-fs-caption);color:var(--vg-text-muted);text-transform:uppercase;letter-spacing:.06em;margin:0 0 4px;}
+[class].vg-eyebrow--mono{font-family:var(--vg-font-mono);font-size:var(--vg-fs-micro);text-transform:uppercase;letter-spacing:.05em;margin:0 0 10px;}
+[class].vg-list{padding-left:18px;line-height:1.8;margin:0 0 16px;}
+
+/* ---- Espaciado (pasos de --vg-space-*) ---- */
+[class].vg-flush{margin:0;}
+[class].vg-mt-1{margin-top:var(--vg-space-1);}
+[class].vg-mt-1-5{margin-top:var(--vg-space-1-5);}
+[class].vg-mt-2{margin-top:var(--vg-space-2);}
+[class].vg-mt-3-5{margin-top:var(--vg-space-3-5);}
+[class].vg-mt-5{margin-top:var(--vg-space-5);}
+[class].vg-mb-1{margin-bottom:var(--vg-space-1);}
+[class].vg-mb-1-5{margin-bottom:var(--vg-space-1-5);}
+[class].vg-mb-4{margin-bottom:var(--vg-space-4);}
+[class].vg-after-1-5{margin:0 0 var(--vg-space-1-5);}
+[class].vg-after-2{margin:0 0 var(--vg-space-2);}
+[class].vg-after-2-5{margin:0 0 var(--vg-space-2-5);}
+[class].vg-after-3{margin:0 0 var(--vg-space-3);}
+[class].vg-before-2-5{margin:var(--vg-space-2-5) 0 0;}
+[class].vg-before-3{margin:var(--vg-space-3) 0 0;}
+
+/* ---- Disposición ---- */
+[class].vg-row-end{justify-content:flex-end;margin-bottom:var(--vg-space-1);}
+[class].vg-row-between{justify-content:space-between;align-items:flex-start;}
+[class].vg-grow-130{flex:1;min-width:130px;}
+[class].vg-grow-220{flex:1;min-width:220px;}
+[class].vg-center{text-align:center;}
+
+/* ---- Controles ---- */
+.btn.vg-btn-link{text-decoration:none;display:inline-block;}
+.btn.contact-gh-btn{text-decoration:none;}            /* <a class="btn ghost vg-btn-link">: enlace con aspecto de botón */
+.chip.vg-chip-static{cursor:default;}                                   /* etiqueta informativa con forma de chip (no es un control) */
+.vg-checkbox{width:16px;height:16px;accent-color:var(--vg-brand);cursor:pointer;}
+
+/* ---- Aviso (.vg-notice): informativo, favorable, atención, riesgo alto y error. El significado va SIEMPRE en icono + título en texto;
+   el color (borde y fondo) solo lo refuerza. Un aviso «favorable» nunca se distingue del verde corporativo solo por el verde. ---- */
+.vg-notice{display:flex;gap:var(--vg-space-3);align-items:flex-start;padding:14px 16px;border:1px solid var(--vg-border);border-left-width:4px;border-radius:var(--vg-radius-m);background:var(--vg-surface-card);color:var(--vg-text);font-size:var(--vg-fs-label);line-height:var(--vg-lh-body);}
+.vg-notice > .vg-icon{width:20px;height:20px;margin:1px 0 0;flex:none;}
+.vg-notice__body{flex:1;min-width:0;}
+.vg-notice__title{margin:0 0 6px;font-weight:700;font-size:var(--vg-fs-body-s);font-family:var(--vg-font-sans);color:var(--vg-text);}
+.vg-notice--block{display:block;}
+.vg-notice__text{margin:0;}
+.vg-notice--info{border-color:var(--vg-info);background:rgba(var(--vg-info-rgb),.08);}
+.vg-notice--info .vg-icon{color:var(--vg-info);}
+.vg-notice--ok{border-color:var(--vg-ok-fill);background:rgba(var(--vg-ok-rgb),.09);}
+.vg-notice--ok .vg-icon{color:var(--vg-ok);}
+.vg-notice--warn{border-color:var(--vg-warn-fill);background:rgba(var(--vg-warn-rgb),.10);}
+.vg-notice--warn .vg-icon{color:var(--vg-warn);}
+.vg-notice--high{border-color:var(--vg-high-fill);background:rgba(var(--vg-high-rgb),.10);}
+.vg-notice--high .vg-icon{color:var(--vg-high);}
+.vg-notice--danger{border-color:var(--vg-danger-fill);background:rgba(var(--vg-danger-rgb),.08);}
+.vg-notice--danger .vg-icon{color:var(--vg-danger);}
+
+/* ---- Estado vacío (.vg-empty): icono + título + una frase + (opcional) una acción ---- */
+.vg-empty{text-align:center;padding:32px 20px;}
+.vg-empty__icon{margin-bottom:var(--vg-space-2-5);color:var(--vg-text-muted);}
+.vg-empty__title{font-family:var(--vg-font-sans);font-size:var(--vg-fs-body-s);color:var(--vg-text);margin:0 0 var(--vg-space-2);}
+.vg-empty__text{margin:0 auto 18px;max-width:360px;}
+.vg-empty--compact{padding:20px 16px;}
+
+/* Punto de modo: marca e información, nunca el token de «favorable» */
+.mode-switch-btn .mode-dot--brand{background:var(--vg-brand);}
+.mode-switch-btn .mode-dot--info{background:var(--vg-info);}

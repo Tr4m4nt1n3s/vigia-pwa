@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/sms@v234');
+(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/sms@v235');
 /* =========================================================================
    MÓDULO 4 — Análisis de SMS (smishing) y números de teléfono
    ========================================================================= */
@@ -464,7 +464,7 @@ document.getElementById('sms-analyze-btn').addEventListener('click', ()=>{
     disclaimer: 'Nunca compartas un código de verificación recibido por SMS, ni siquiera con quien dice representar a tu banco.'
   });
   out.innerHTML = `<div class="card">
-    <div class="row" style="justify-content:flex-end;margin-bottom:4px;">${exportButtonHtml(uid)}</div>
+    <div class="row vg-row-end">${exportButtonHtml(uid)}</div>
     ${renderVerdict(score, null, 'sms', res.findings)}
     ${renderAnalyzedSubject('SMS analizado', (sender ? sender + ' · ' : '') + text)}
     ${renderDimensionBars(computeDimensionScores(res.findings, 'sms'))}
@@ -662,7 +662,7 @@ document.getElementById('phone-analyze-btn').addEventListener('click', ()=>{
     disclaimer: 'El identificador de llamada/SMS puede falsificarse ("spoofing"); ningún análisis de formato puede confirmar con certeza quién marcó realmente.'
   });
   out.innerHTML = `<div class="card">
-    <div class="row" style="justify-content:flex-end;margin-bottom:4px;">${exportButtonHtml(uid)}</div>
+    <div class="row vg-row-end">${exportButtonHtml(uid)}</div>
     ${renderVerdict(score, null, 'telefono', findings)}
     ${renderAnalyzedSubject('Número analizado', raw.trim())}
     ${renderDimensionBars(computeDimensionScores(findings, 'telefono'))}
