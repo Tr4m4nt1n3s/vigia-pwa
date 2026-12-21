@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('ui/navigation@v235');
+(self.__vigiaParts = self.__vigiaParts || []).push('ui/navigation@v236');
 /* ============ Navegación de pestañas ============ */
 const tabButtons = document.querySelectorAll('nav.tabs button');
 // Módulos que ya no tienen su propio botón en la barra principal (son "hijos" de Analizar o de
@@ -46,11 +46,56 @@ function applyTabState(name, subMode){
   // queda fuera de la zona visible de la barra, sin necesidad de fijar ninguna pestaña por
   // posición.
   const activeBtn = [...tabButtons].find(b=>b.dataset.tab===navName);
-  if(activeBtn) activeBtn.scrollIntoView({behavior:'smooth', inline:'center', block:'nearest'});
+  if(activeBtn) activeBtn.scrollIntoView({behavior:vgScroll(), inline:'center', block:'nearest'});
   if(typeof updateNavToggle==='function') updateNavToggle(navName);
 }
+/* v236: movimiento reducido y foco al entrar y salir de un módulo. */
+function vgScroll(){
+  return document.documentElement.classList.contains('vg-no-motion') || window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+}
+const vgModuleOrigin = {};
+function vgFocusAfterNav(from, to, origin){
+  if(from === to || origin?.getAttribute('role') === 'tab') return;
+  let target = null;
+  if(NAV_PARENT_TAB[to] === 'analizar'){
+    vgModuleOrigin[to] = origin;
+    target = document.querySelector('#panel-'+to+' h2, #panel-'+to+' h3');
+    if(target) target.tabIndex = -1;
+  }else if(to === 'analizar' && vgModuleOrigin[from]?.isConnected){
+    target = vgModuleOrigin[from];
+  }
+  if(target) target.focus({preventScroll:true});
+}
+(function(){
+  try{ if(localStorage.getItem('vigia_no_motion') === '1') document.documentElement.classList.add('vg-no-motion'); }catch(e){}
+  const box = document.getElementById('vg-no-motion-chk');
+  if(box){
+    box.checked = document.documentElement.classList.contains('vg-no-motion');
+    box.addEventListener('change', ()=>{
+      document.documentElement.classList.toggle('vg-no-motion', box.checked);
+      try{ localStorage.setItem('vigia_no_motion', box.checked ? '1' : '0'); }catch(e){}
+    });
+  }
+  // Un anuncio breve al terminar, en vez de leer el informe completo.
+  const live = document.getElementById('vg-announcer');
+  document.querySelectorAll('[id$="-results"]').forEach(res => {
+    // La región sigue siendo viva para estados (cancelación, errores) y calla cuando ya hay informe.
+    let last = '';
+    new MutationObserver(()=>{
+      const v = res.querySelector('.verdict h2, .verdict h3, .verdict-title, .verdict');
+      const text = v ? v.textContent.trim().split('\n')[0].slice(0,120) : '';
+      if(text && text !== last) live.textContent = 'Análisis terminado: ' + text;
+      res.setAttribute('aria-live', v ? 'off' : 'polite');
+      last = text;
+    }).observe(res, {childList:true, subtree:true});
+  });
+})();
+
 function activateTab(name, subMode){
+  const from = (document.querySelector('section.panel.active')?.id || '').replace('panel-',''), origin = document.activeElement;
   applyTabState(name, subMode);
+  if(name === 'inicio') presentInstallInvite();
+  vgFocusAfterNav(from, name, origin);
   if(location.hash.replace('#','') !== name){
     suppressNextHashChange = true;
     location.hash = name;
@@ -266,7 +311,7 @@ document.querySelectorAll('#analizar-grid .symptom-card[data-route]').forEach(ca
     pasteLabel.textContent = t.label;
     pasteSubmit.textContent = t.btnLabel;
     pasteInput.value = '';
-    pasteInput.classList.remove('field-error');
+    (pasteInput.classList.remove('field-error'), pasteInput.removeAttribute('aria-invalid'));
     showStep('paste');
     pasteInput.focus();
   }
@@ -290,7 +335,8 @@ document.querySelectorAll('#analizar-grid .symptom-card[data-route]').forEach(ca
     if(!val){
       // Fallo silencioso detectado en la auditoría de Inicio: pulsar "Analizar" sin haber
       // pegado nada no daba ningún aviso. Ahora resalta el campo y lo explica en una frase.
-      pasteInput.classList.add('field-error');
+      pasteInput.classList.add('field-error'); pasteInput.setAttribute('aria-invalid','true');
+      const err = pasteInput.nextElementSibling; if(err?.classList.contains('field-error-text')){ err.id ||= pasteInput.id+'-error'; pasteInput.setAttribute('aria-describedby', err.id); }
       pasteInput.focus();
       return;
     }
@@ -314,7 +360,7 @@ document.querySelectorAll('#analizar-grid .symptom-card[data-route]').forEach(ca
       }
     });
   });
-  pasteInput.addEventListener('input', ()=> pasteInput.classList.remove('field-error'));
+  pasteInput.addEventListener('input', ()=> (pasteInput.classList.remove('field-error'), pasteInput.removeAttribute('aria-invalid')));
 })();
 
 /* Flechas de scroll de la barra de pestañas (solo relevantes con ratón/trackpad; en táctil se
@@ -335,8 +381,8 @@ document.querySelectorAll('#analizar-grid .symptom-card[data-route]').forEach(ca
     btnRight.disabled = atEnd;
     if(edgeFade) edgeFade.style.opacity = (maxScroll <= 2 || atEnd) ? '0' : '1';
   }
-  btnLeft.addEventListener('click', ()=> navEl.scrollBy({left:-160, behavior:'smooth'}));
-  btnRight.addEventListener('click', ()=> navEl.scrollBy({left:160, behavior:'smooth'}));
+  btnLeft.addEventListener('click', ()=> navEl.scrollBy({left:-160, behavior:vgScroll()}));
+  btnRight.addEventListener('click', ()=> navEl.scrollBy({left:160, behavior:vgScroll()}));
   navEl.addEventListener('scroll', updateState, {passive:true});
   window.addEventListener('resize', updateState);
   updateState();

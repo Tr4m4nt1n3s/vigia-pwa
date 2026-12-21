@@ -19,7 +19,7 @@ for(const [sizeName, viewport] of Object.entries(SIZES)){
   for(const theme of ['claro', 'oscuro']){
     for(const mode of ['basico', 'avanzado']){
       const ctx = await b.newContext({ viewport, serviceWorkers: 'block', reducedMotion: 'reduce', deviceScaleFactor: 1 });
-      await ctx.addInitScript(([t, m]) => { try{ localStorage.setItem('vigia_color_theme', t); localStorage.setItem('vigia_result_mode', m); localStorage.setItem('vigia_onboarding_done', '1'); }catch(_){} }, [theme, mode]);
+      await ctx.addInitScript(([t, m]) => { try{ localStorage.setItem('vigia_color_theme', t); localStorage.setItem('vigia_result_mode', m); localStorage.setItem('vigia_onboarding_seen', '1'); }catch(_){} }, [theme, mode]);
       const p = await ctx.newPage();
       await p.goto('http://127.0.0.1:' + srv.address().port + '/');
       await p.waitForFunction(() => typeof vgDialog === 'function' && typeof setColorTheme === 'function');

@@ -1032,7 +1032,7 @@ footer .credits .license-line{letter-spacing:0.01em;}
 
 /* ---------- Banner de instalación (flotante, tras el 1er análisis) ---------- */
 .install-banner{
-  position:fixed;left:14px;right:14px;bottom:14px;z-index:80;
+  position:static;
   max-width:520px;margin:0 auto;
   background:linear-gradient(180deg, var(--panel), var(--panel-2));
   border:1px solid var(--signal-dim);border-radius:var(--radius);
@@ -1348,3 +1348,16 @@ footer .credits .license-line{letter-spacing:0.01em;}
 /* Punto de modo: marca e información, nunca el token de «favorable» */
 .mode-switch-btn .mode-dot--brand{background:var(--vg-brand);}
 .mode-switch-btn .mode-dot--info{background:var(--vg-info);}
+
+/* v236 */
+.onboarding-modal,.install-modal{max-height:calc(100dvh - env(safe-area-inset-top,0px) - 12px);overflow-y:auto;overscroll-behavior:contain;padding-bottom:max(18px,env(safe-area-inset-bottom,0px));}
+.ob-step{margin:0 0 8px;font-weight:700;}
+div:has(> div > #private-mode-chip){flex-wrap:wrap;row-gap:8px;}
+div:has(> #private-mode-chip){flex-shrink:1!important;margin-left:auto;}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important;}}
+
+.vg-skip{position:absolute;left:8px;top:-200px;z-index:200;background:var(--panel);color:var(--text);padding:10px 14px;}
+.vg-skip:focus{top:8px;}
+.vg-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0;}
+.vg-no-motion *,.vg-no-motion *::before,.vg-no-motion *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important;}
+#nav-toggle-btn,#nav-toggle-btn .nav-toggle-label{height:auto;min-width:0;white-space:normal;overflow-wrap:anywhere;}

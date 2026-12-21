@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('privacy/privacy-center@v235');
+(self.__vigiaParts = self.__vigiaParts || []).push('privacy/privacy-center@v236');
 /* =========================================================================
    v209 — CENTRO DE PRIVACIDAD (núcleo)
    Un único punto de decisión para todo lo que puede salir del dispositivo y para lo que se guarda en él.
@@ -463,7 +463,7 @@ function vgDialog(cfg){
       const f = [...box.querySelectorAll('button, input, a[href], summary, [tabindex]:not([tabindex="-1"])')].filter(x => !x.disabled && x.offsetParent !== null);
       if(!f.length) return;
       const first = f[0], last = f[f.length - 1];
-      if(!box.contains(document.activeElement)){ e.preventDefault(); first.focus(); }
+      if(!f.includes(document.activeElement)){ e.preventDefault(); (e.shiftKey ? last : first).focus(); }
       else if(e.shiftKey && document.activeElement === first){ e.preventDefault(); last.focus(); }
       else if(!e.shiftKey && document.activeElement === last){ e.preventDefault(); first.focus(); }
     };

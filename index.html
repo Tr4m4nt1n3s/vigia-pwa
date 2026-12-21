@@ -83,6 +83,8 @@
 
 </head>
 <body>
+<a class="vg-skip" href="#vg-main">Saltar al contenido</a>
+<p id="vg-announcer" class="vg-sr" role="status"></p>
 
 <!-- Sprite de iconos propios (trazo fino, sin relleno) para navegación y accesos rápidos,
      sustituyendo al emoji nativo del sistema: el emoji lo renderiza cada SO con su propio
@@ -362,6 +364,7 @@
   <!-- Los tres paneles y el historial se insertan aquí -->
   <div id="panels-root">
 
+  <span id="vg-main" tabindex="-1"></span>
   <section class="panel active" id="panel-inicio" role="tabpanel" aria-labelledby="nav-tab-inicio">
     <h2 class="panel-title">¿Te ha llegado algo que no te da buena espina?</h2>
     <p class="panel-sub">Puedes comprobar un enlace, un mensaje, un correo, un archivo o una aplicación antes de abrirlo.</p>
@@ -653,6 +656,7 @@
 
     <div class="card" id="ajustes-instalar-block">
       <div id="guia-install-content"></div>
+      <label class="vg-check"><input type="checkbox" id="vg-no-motion-chk"> Detener animaciones</label>
       <p class="hint vg-before-3" id="sw-status-line" role="status" aria-live="polite"></p>
       <div class="row" id="sw-update-row" style="display:none;margin-top:8px;"><button type="button" class="btn" id="sw-update-btn">Actualizar Vigía ahora</button></div>
       <p class="hint vg-before-2-5" id="sw-offline-caps"></p>

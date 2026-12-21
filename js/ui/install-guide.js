@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('ui/install-guide@v235');
+(self.__vigiaParts = self.__vigiaParts || []).push('ui/install-guide@v236');
 /* =========================================================================
    INSTALACIÓN GUIADA — ayuda al usuario a instalar la PWA desde dentro de la
    propia app, en cualquier dispositivo. Filosofía igual que el resto de Vigía:
@@ -80,10 +80,49 @@ const INSTALL_STEPS = {
   'unknown': { icon:'<svg aria-hidden="true"><use href="#icon-help"></use></svg>', title:'Instalar Vigía', note:'No hemos podido identificar tu navegador con seguridad. Prueba desde el menú de tu navegador buscando "Instalar aplicación" o "Añadir a pantalla de inicio".', steps:[] },
 };
 
+/* v236: gestión común de diálogo: fondo inerte, sin scroll de fondo, ciclo de Tab y foco restaurado. */
+function vgTrapDialog(backdrop, onEscape){
+  const origin = document.activeElement, y = window.scrollY, root = document.documentElement;
+  const prev = [root.style.overflow, document.body.style.overflow];
+  const inerted = [...document.body.children].filter(el => el !== backdrop && !el.inert && el.tagName !== 'SCRIPT');
+  inerted.forEach(el => el.inert = true);
+  root.style.overflow = document.body.style.overflow = 'hidden';
+  function onKey(e){
+    if(e.key === 'Escape'){ e.preventDefault(); onEscape(); return; }
+    if(e.key !== 'Tab') return;
+    const f = [...backdrop.querySelectorAll('button, a[href], input, select, textarea, [tabindex]')]
+      .filter(el => el.tabIndex >= 0 && !el.disabled && el.getClientRects().length);
+    e.preventDefault();
+    if(!f.length) return;
+    const i = f.indexOf(document.activeElement);
+    f[e.shiftKey ? (i <= 0 ? f.length-1 : i-1) : (i+1) % f.length].focus();
+  }
+  document.addEventListener('keydown', onKey);
+  return function release(){
+    document.removeEventListener('keydown', onKey);
+    inerted.forEach(el => el.inert = false);
+    [root.style.overflow, document.body.style.overflow] = prev;
+    window.scrollTo(0, y);
+    const ok = origin && origin !== document.body && origin.isConnected && origin.getClientRects().length;
+    const target = ok ? origin : document.querySelector('.panel.active h2, .panel.active button');
+    if(target) target.focus({preventScroll:true});
+  };
+}
+function vgFocusTitle(dialog){
+  const t = dialog.querySelector('h3, .ob-title');
+  if(t){ t.tabIndex = -1; t.focus({preventScroll:true}); }
+  dialog.scrollTop = 0;
+}
+let installRelease = null, onboardingRelease = null;
+
 function renderInstallStepsHtml(platform, opts){
   const info = INSTALL_STEPS[platform] || INSTALL_STEPS.unknown;
   opts = opts || {};
-  const stepsHtml = info.steps.map((s,i)=>`
+  let steps = info.steps;
+  if(!opts.hasButton && (platform === 'android-chrome' || platform === 'desktop-chromium')){
+    steps = steps.slice(1).map(t => t.replace('Si no ves el botón, abre', 'Abre').replace('Si no aparece, busca', 'Busca'));
+  }
+  const stepsHtml = steps.map((s,i)=>`
     <div class="im-step"><div class="im-num">${i+1}</div><div class="im-step-text">${s}</div></div>
   `).join('');
   const noteHtml = info.note ? `<p class="im-sub">${escapeHtml(info.note)}</p>` : (opts.subtitle ? `<p class="im-sub">${escapeHtml(opts.subtitle)}</p>` : '');
@@ -102,18 +141,14 @@ async function triggerNativeInstallPrompt(){
   return true;
 }
 
-// Estado del modal de instalación: foco que tenía el documento antes de abrirla (para
-// devolverlo al cerrar) y el manejador de teclado activo (para poder quitarlo al cerrar).
-let installModalPreviousFocus = null;
 function openInstallModal(){
   // Por si ya hubiera una modal abierta (no debería, pero por seguridad): se retira sin
   // devolver el foco todavía, porque a continuación se abre la nueva de inmediato.
   const existing = document.getElementById('install-modal-backdrop');
   if(existing){
-    if(existing._imKeydownHandler) document.removeEventListener('keydown', existing._imKeydownHandler);
+    if(installRelease) installRelease();
     existing.remove();
   }
-  installModalPreviousFocus = document.activeElement;
   const platform = detectInstallPlatform();
   const backdrop = document.createElement('div');
   backdrop.className = 'install-modal-backdrop';
@@ -128,36 +163,15 @@ function openInstallModal(){
   backdrop.addEventListener('click', (e)=>{ if(e.target === backdrop) closeInstallModal(); });
   closeBtn.addEventListener('click', closeInstallModal);
 
-  // Foco inicial dentro del modal: el único control interactivo real que contiene.
-  closeBtn.focus();
-
-  // Cierre con Escape, y bloqueo del foco dentro del modal mientras está abierto (Tab /
-  // Shift+Tab no debe poder salir hacia la página de detrás — con un solo botón dentro,
-  // el "ciclo" simplemente lo mantiene siempre enfocado a él).
-  function onKeydown(e){
-    if(e.key === 'Escape'){ e.preventDefault(); closeInstallModal(); return; }
-    if(e.key === 'Tab'){
-      const focusable = dialogEl.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])');
-      if(!focusable.length) return;
-      const first = focusable[0], last = focusable[focusable.length-1];
-      if(e.shiftKey && document.activeElement === first){ e.preventDefault(); last.focus(); }
-      else if(!e.shiftKey && document.activeElement === last){ e.preventDefault(); first.focus(); }
-    }
-  }
-  backdrop._imKeydownHandler = onKeydown;
-  document.addEventListener('keydown', onKeydown);
+  installRelease = vgTrapDialog(backdrop, closeInstallModal);
+  vgFocusTitle(dialogEl);
 }
 function closeInstallModal(){
   const el = document.getElementById('install-modal-backdrop');
   if(!el) return;
-  if(el._imKeydownHandler) document.removeEventListener('keydown', el._imKeydownHandler);
   el.remove();
-  // Devolución del foco a quien abrió el modal (el botón "Instalar Vigía" del banner,
-  // o el que corresponda), en vez de dejarlo perdido en <body>.
-  if(installModalPreviousFocus && typeof installModalPreviousFocus.focus === 'function'){
-    installModalPreviousFocus.focus();
-  }
-  installModalPreviousFocus = null;
+  if(installRelease) installRelease();
+  installRelease = null;
 }
 
 /* ---------------- Tutorial de bienvenida (primer uso) ----------------
@@ -207,7 +221,8 @@ const ONBOARDING_STEPS = [
         ${brandMarkSvg('ob-logo-md ob-orbit-center')}
       </div></div>`,
     descHtml: `<p>Pega el enlace o mensaje, sube el archivo o comparte directamente lo que has recibido.</p>
-      <p><span class="ob-highlight">Tú nos das la información.</span> Vigía la analiza con sus motores especializados.</p>`,
+      <p><span class="ob-highlight">El análisis se hace en tu dispositivo.</span> Si una consulta necesita un servicio externo, antes te pedimos permiso.</p>
+      <p>Vigía puede equivocarse o no tener datos suficientes.</p>`,
   },
   {
     titleHtml: 'Vigía te <span class="ob-highlight">explica</span> qué hacer',
@@ -226,20 +241,21 @@ const ONBOARDING_STEPS = [
   },
 ];
 let onboardingStepIdx = 0;
-let onboardingPreviousFocus = null;
 
 function renderOnboardingModal(){
   const step = ONBOARDING_STEPS[onboardingStepIdx];
   const isLast = onboardingStepIdx === ONBOARDING_STEPS.length - 1;
   const dots = ONBOARDING_STEPS.map((_,i)=>`<span class="ob-dot${i===onboardingStepIdx?' active':''}"></span>`).join('');
   return `<div class="onboarding-modal" role="dialog" aria-modal="true" aria-label="Tutorial de bienvenida a Vigía" tabindex="-1">
-    ${isLast ? '' : '<button class="ob-skip" id="onboarding-skip-btn">Saltar</button>'}
+    <p class="ob-step">Paso ${onboardingStepIdx+1} de ${ONBOARDING_STEPS.length}</p>
+    <button class="ob-skip" id="onboarding-skip-btn">Saltar</button>
     ${step.illustration}
     <p class="ob-title">${step.titleHtml}</p>
     <div class="ob-desc">${step.descHtml}</div>
     <div class="ob-dots">${dots}</div>
     <div class="ob-actions">
-      <button class="btn" id="onboarding-next-btn">${isLast ? 'Empezar con Vigía' : 'Siguiente'}</button>
+      <button class="btn" id="onboarding-next-btn">${isLast ? 'Empezar' : 'Siguiente'}</button>
+      ${onboardingStepIdx ? '<button class="btn secondary" id="onboarding-back-btn">Atrás</button>' : ''}
     </div>
   </div>`;
 }
@@ -250,12 +266,12 @@ function markOnboardingSeen(){
 
 function openOnboardingModal(){
   onboardingStepIdx = 0;
-  onboardingPreviousFocus = document.activeElement;
   const backdrop = document.createElement('div');
   backdrop.className = 'install-modal-backdrop'; // mismo fondo/animación que ya usa el modal de instalación
   backdrop.id = 'onboarding-modal-backdrop';
   backdrop.innerHTML = renderOnboardingModal();
   document.body.appendChild(backdrop);
+  onboardingRelease = vgTrapDialog(backdrop, closeOnboardingModal);
   wireOnboardingModal(backdrop);
 }
 
@@ -263,7 +279,9 @@ function wireOnboardingModal(backdrop){
   const dialogEl = backdrop.querySelector('.onboarding-modal');
   const nextBtn = document.getElementById('onboarding-next-btn');
   const skipBtn = document.getElementById('onboarding-skip-btn');
-  nextBtn.focus();
+  vgFocusTitle(dialogEl);
+  const backBtn = document.getElementById('onboarding-back-btn');
+  if(backBtn) backBtn.addEventListener('click', ()=>{ onboardingStepIdx--; backdrop.innerHTML = renderOnboardingModal(); wireOnboardingModal(backdrop); });
   nextBtn.addEventListener('click', ()=>{
     // Petición del usuario: al terminar el tutorial, saltaba directo a "Comprobar" (la
     // rejilla de módulos) en vez de a Inicio — cambiado para que aterrice en Inicio, como
@@ -274,33 +292,15 @@ function wireOnboardingModal(backdrop){
     wireOnboardingModal(backdrop);
   });
   if(skipBtn) skipBtn.addEventListener('click', closeOnboardingModal);
-  // Mismo patrón de accesibilidad ya validado en el modal de instalación: cierre con Escape
-  // y foco atrapado dentro del diálogo mientras está abierto.
-  function onKeydown(e){
-    if(e.key === 'Escape'){ e.preventDefault(); closeOnboardingModal(); return; }
-    if(e.key === 'Tab'){
-      const focusable = dialogEl.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])');
-      if(!focusable.length) return;
-      const first = focusable[0], last = focusable[focusable.length-1];
-      if(e.shiftKey && document.activeElement === first){ e.preventDefault(); last.focus(); }
-      else if(!e.shiftKey && document.activeElement === last){ e.preventDefault(); first.focus(); }
-    }
-  }
-  if(backdrop._obKeydownHandler) document.removeEventListener('keydown', backdrop._obKeydownHandler);
-  backdrop._obKeydownHandler = onKeydown;
-  document.addEventListener('keydown', onKeydown);
 }
 
 function closeOnboardingModal(){
   const el = document.getElementById('onboarding-modal-backdrop');
   markOnboardingSeen();
   if(!el) return;
-  if(el._obKeydownHandler) document.removeEventListener('keydown', el._obKeydownHandler);
   el.remove();
-  if(onboardingPreviousFocus && typeof onboardingPreviousFocus.focus === 'function'){
-    onboardingPreviousFocus.focus();
-  }
-  onboardingPreviousFocus = null;
+  if(onboardingRelease) onboardingRelease();
+  onboardingRelease = null;
 }
 
 // Solo la primera vez que se abre la app (no en cada carga), y solo tras que el resto de la
@@ -308,7 +308,8 @@ function closeOnboardingModal(){
 document.addEventListener('DOMContentLoaded', ()=>{
   let seen = false;
   try{ seen = localStorage.getItem('vigia_onboarding_seen') === '1'; }catch(e){}
-  if(!seen) setTimeout(openOnboardingModal, 400);
+  // Si ya hay otro diálogo abierto no se interrumpe: se mostrará en la próxima visita.
+  if(!seen) setTimeout(()=>{ if(!document.querySelector('.vg-modal-overlay, .install-modal-backdrop')) openOnboardingModal(); }, 400);
 });
 
 function hideInstallBanner(){
@@ -339,12 +340,12 @@ function renderInstallBanner(){
       <p class="ib-sub">Instálala en este dispositivo y tenla siempre a mano, con su propio icono, sin depender de encontrar la pestaña del navegador.</p>
       <div class="ib-actions">
         <button class="btn" id="install-banner-cta">${canNative ? 'Instalar Vigía' : 'Ver cómo instalarla'}</button>
-        <button class="ib-snooze" id="install-banner-snooze">Recuérdamelo más tarde</button>
+        <button class="ib-snooze" id="install-banner-snooze">Recordármelo en 7 días</button>
+        <button class="ib-snooze" id="install-banner-close">No volver a mostrar</button>
       </div>
     </div>
-    <button class="ib-close" id="install-banner-close" aria-label="Cerrar y no volver a preguntar" title="No volver a preguntar">×</button>
   `;
-  document.body.appendChild(el);
+  document.getElementById('panel-inicio').appendChild(el);
   document.getElementById('install-banner-cta').addEventListener('click', async ()=>{
     if(canNative){
       const used = await triggerNativeInstallPrompt();
@@ -358,21 +359,26 @@ function renderInstallBanner(){
   document.getElementById('install-banner-close').addEventListener('click', dismissInstallBannerForever);
 }
 
-// Se llama tras cada análisis guardado (ver saveHistory). Solo se muestra la
-// primera vez que el usuario completa un análisis real — no en la carga inicial,
-// para no ser intrusivo — y respeta si ya la instaló, la descartó, o pidió que
-// se lo recordara más tarde.
+// v236: tras un análisis solo se anota la elegibilidad (sin contenido del análisis);
+// la invitación se presenta en la siguiente visita a Inicio.
 function maybeShowInstallBanner(){
   try{
-    if(isAppInstalled()) return;
-    if(localStorage.getItem('vigia_install_dismissed') === '1') return;
-    const snoozeUntil = parseInt(localStorage.getItem('vigia_install_snooze_until') || '0', 10);
-    if(snoozeUntil && Date.now() < snoozeUntil) return;
     const count = parseInt(localStorage.getItem('vigia_analysis_count') || '0', 10) + 1;
     localStorage.setItem('vigia_analysis_count', String(count));
-    if(count === 1) renderInstallBanner();
+    if(count === 1) localStorage.setItem('vigia_install_invite','1');
   }catch(e){}
 }
+function presentInstallInvite(){
+  try{
+    if(isAppInstalled() || localStorage.getItem('vigia_install_dismissed') === '1') return;
+    const until = parseInt(localStorage.getItem('vigia_install_snooze_until') || '0', 10);
+    // Un aplazamiento vencido basta por sí solo; el contador antiguo no.
+    if(until ? Date.now() >= until : localStorage.getItem('vigia_install_invite') === '1') renderInstallBanner();
+  }catch(e){}
+}
+document.addEventListener('DOMContentLoaded', ()=>{
+  if(document.getElementById('panel-inicio').classList.contains('active')) presentInstallInvite();
+});
 
 // Sección permanente "📲 Instalación" dentro de Ajustes — mismo contenido que el banner
 // y la modal, pero siempre accesible (para quien cerró el banner, o quiere
@@ -389,7 +395,7 @@ function renderInstallGuideBlock(){
   }
   const platform = detectInstallPlatform();
   const canNative = !!deferredInstallPrompt;
-  el.innerHTML = renderInstallStepsHtml(platform, {subtitle: canNative ? 'Tu navegador permite instalarla con un solo toque:' : null})
+  el.innerHTML = renderInstallStepsHtml(platform, {hasButton: canNative, subtitle: canNative ? 'Tu navegador permite instalarla con un solo toque:' : null})
     + (canNative ? '<button class="btn im-close" id="guia-install-cta">Instalar Vigía</button>' : '');
   if(canNative){
     document.getElementById('guia-install-cta').addEventListener('click', async ()=>{

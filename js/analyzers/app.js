@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/app@v235');
+(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/app@v236');
 /* =========================================================================
    MÓDULO 3 — Análisis de apps móviles (complemento a MTD)
    ========================================================================= */
@@ -3875,7 +3875,7 @@ document.addEventListener('click', (e)=>{
   document.getElementById('app-id').value = btn.dataset.id || '';
   document.getElementById('app-publisher').value = btn.dataset.publisher || '';
   document.getElementById('app-source').value = 'store-oficial';
-  document.getElementById('app-name').scrollIntoView({behavior:'smooth', block:'center'});
+  document.getElementById('app-name').scrollIntoView({behavior:vgScroll(), block:'center'});
 });
 
 /* ==================== SUB-MÓDULO: CONEXIONES DE RED (registro importado) ==================== */
