@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="373" viewBox="0 0 1280 373" aria-hidden="true">
+<defs>
+<linearGradient id="sky" x2="0%" y2="100%"><stop stop-color="#F6FCF7"/><stop offset="1" stop-color="#CDF5E8"/></linearGradient>
+<linearGradient id="beam"><stop stop-color="#CDF5E8" stop-opacity="0"/><stop offset=".55" stop-color="#FFF4AB"/><stop offset="1" stop-color="#FFFCDE"/></linearGradient>
+<clipPath id="frame"><rect y="76" width="1280" height="297"/></clipPath>
+</defs>
+<rect width="1280" height="373" fill="url(#sky)"/>
+<g clip-path="url(#frame)"><g transform="translate(1161.32 147.68) scale(1.72)" fill="#06303A" stroke-linecap="round">
+<g stroke="#A8E3D3" stroke-width=".8" fill="none"><circle r="47"/><circle r="72"/><circle r="94"/></g><path d="M-65 -19l4 2 4 -2" stroke="#187975" stroke-width="1.25" fill="none"/><path d="M-31 -65l4 2 4 -2" stroke="#187975" stroke-width="1.25" fill="none"/><path d="M-82 36l4 2 4 -2" stroke="#187975" stroke-width="1.25" fill="none"/>
+<path fill="url(#beam)" d="M0 0L-153 -36.72V-4.284Z"/>
+<path fill="#63BEAD" d="M-1400 103L-235 95 -187 91 -144 82 -122 85 -82 71 -40 79 80 54V136H-1400Z"/>
+<path fill="#187975" d="M-1450 120L-310 113 -183 97 -135 104 -80 93 0 101 80 86V146H-1450Z"/>
+<path stroke="#CDF5E8" d="M-178 111h42M-196 117h25M-118 112h30M-100 107h14M-295 121h59M-74 122h29"/>
+<path fill="#FFFBE8" d="M-10 10H10L18 87H-18Z"/><path fill="#7BBEB2" d="M4 10H10L18 87H7Z"/>
+<path fill="#087269" d="M-11 22H11L13 35H-13ZM-14 52H14L16 65H-16Z"/>
+<path d="M-4 16h4v7h-4ZM-4 42h4v7h-4ZM-4 71h4v7h-4ZM-10 -8H10V8H-10Z"/>
+<rect fill="#FFFCDE" x="-7" y="-6" width="14" height="12"/><path stroke="#E5B853" d="M0 -5V6"/>
+<path d="M-14 -8L0 -18 14 -8ZM-16 7H16V12H-16Z"/><path stroke="#06303A" fill="none" stroke-width="1.6" d="M0 -16V-24M-16 8V0H-10M16 8V0H10"/><circle cy="-24" r="2"/>
+<path d="M-116 131L-79 119 -67 106 -50 103 -31 85 -14 83 4 79 22 82 42 69 75 64V142H-116Z"/>
+<path fill="#0B524F" d="M-71 114L-30 85 -15 84 -32 102Z"/><path fill="#0D4143" d="M-5 105L22 82 42 69 28 95Z"/>
+</g></g></svg>

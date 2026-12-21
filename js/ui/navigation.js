@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('ui/navigation@v236');
+(self.__vigiaParts = self.__vigiaParts || []).push('ui/navigation@v237');
 /* ============ Navegación de pestañas ============ */
 const tabButtons = document.querySelectorAll('nav.tabs button');
 // Módulos que ya no tienen su propio botón en la barra principal (son "hijos" de Analizar o de
@@ -91,20 +91,40 @@ function vgFocusAfterNav(from, to, origin){
   });
 })();
 
+/* v237: rutas panel/submodo. Solo valen los submodos que existen como pestaña interna; nunca datos introducidos. */
+function vgSubButton(tab, mode){
+  return /^[a-z]+$/.test(mode||'') ? document.querySelector('#panel-'+tab+' .tabbtn-inline button[data-mode="'+mode+'"]') : null;
+}
+function vgRoute(){
+  const [tab, sub] = location.hash.slice(1).split('/');
+  return VALID_TABS.includes(tab) ? { tab, sub: vgSubButton(tab, sub) ? sub : undefined } : null;
+}
+document.addEventListener('click', e=>{
+  const b = e.target.closest?.('.tabbtn-inline button[data-mode]');
+  const tab = b?.closest('section.panel')?.id.replace('panel-','');
+  if(tab && vgRoute()?.tab === tab && vgSubButton(tab, b.dataset.mode)) history.replaceState(null, '', '#'+tab+'/'+b.dataset.mode);
+});
+
 function activateTab(name, subMode){
   const from = (document.querySelector('section.panel.active')?.id || '').replace('panel-',''), origin = document.activeElement;
   applyTabState(name, subMode);
   if(name === 'inicio') presentInstallInvite();
   vgFocusAfterNav(from, name, origin);
-  if(location.hash.replace('#','') !== name){
+  const route = vgSubButton(name, subMode) ? name+'/'+subMode : name;
+  const current = vgRoute();
+  if(current?.tab !== name){
     suppressNextHashChange = true;
-    location.hash = name;
-  }
+    location.hash = route;
+  }else if(route !== name) history.replaceState(null, '', '#'+route);
 }
 window.addEventListener('hashchange', ()=>{
   if(suppressNextHashChange){ suppressNextHashChange = false; return; }
-  const h = location.hash.replace('#','');
-  if(VALID_TABS.includes(h)) applyTabState(h);
+  const r = vgRoute();
+  if(!r) return;
+  const from = (document.querySelector('section.panel.active')?.id || '').replace('panel-','');
+  applyTabState(r.tab, r.sub);
+  const origin = vgModuleOrigin[from];
+  if(origin?.closest('#panel-'+r.tab)) origin.focus({preventScroll:true});
 });
 tabButtons.forEach(b=>b.addEventListener('click', ()=>activateTab(b.dataset.tab)));
 
@@ -603,12 +623,12 @@ function runInitialRoute(){
     receiveLegacyShare(raw);
     return;
   }
-  const h = location.hash.replace('#','');
-  const validHash = VALID_TABS.includes(h);
-  if(validHash){
-    activateTab(h);
+  const r = vgRoute();
+  if(r){
+    activateTab(r.tab, r.sub);
   } else {
     const [route, submode] = getStartPref().split(':');
+    history.replaceState(null, '', location.pathname + location.search + '#' + route);
     if(route==='inicio' || route==='analizar') activateTab(route);
     else goToModule(route, submode);
   }
@@ -630,3 +650,30 @@ if(!navigator.onLine){
   document.getElementById('conn-status').textContent='sin conexión (modo local)';
   document.getElementById('conn-dot').style.background='var(--text-dim)';
 }
+
+/* v237: el panel Técnico sale de las tarjetas de Comprobar (única fuente de destinos). */
+(function vgFaro(){
+  const panel = document.getElementById('tech-panel'), help = document.getElementById('faro-help');
+  if(!panel || !help) return;
+  document.querySelectorAll('#analizar-grid [data-short]').forEach(card=>{
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'tech-cell';
+    b.dataset.route = card.dataset.route; if(card.dataset.submode) b.dataset.submode = card.dataset.submode;
+    b.append(card.querySelector('svg').cloneNode(true));
+    const label = document.createElement('span'); label.textContent = card.dataset.short; b.append(label);
+    b.addEventListener('click', ()=>activateTab(card.dataset.route, card.dataset.submode));
+    panel.append(b);
+  });
+  /* Con una sola columna o pantalla baja, la ayuda pasa delante del panel (también en el DOM). */
+  const wrap = panel.parentElement;
+  function place(){
+    if(!wrap.offsetParent && !document.body.classList.contains('mode-avanzado')){ if(help.previousElementSibling !== wrap) wrap.after(help); return; }
+    if(!wrap.offsetParent) return;
+    const first = getComputedStyle(panel).gridTemplateColumns.split(' ').length === 1 || window.innerHeight < 600;
+    if(first && help.nextElementSibling !== wrap) wrap.before(help);
+    else if(!first && help.previousElementSibling !== wrap) wrap.after(help);
+  }
+  new ResizeObserver(place).observe(wrap);
+  window.addEventListener('resize', place);
+  window.addEventListener('load', ()=>requestAnimationFrame(()=>document.body.classList.add('vg-fade-ready')));
+})();

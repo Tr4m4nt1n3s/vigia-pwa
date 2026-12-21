@@ -12,11 +12,11 @@ const sh = (cmd, args, opts) => { const r = spawnSync(cmd, args, { encoding:'utf
 
 let prevDir = process.env.PREV_DIR;
 if(!prevDir){ prevDir = path.join(tmp, 'prev'); fs.mkdirSync(prevDir); const tar = path.join(tmp, 'prev.tar');
-  sh('git', ['-C', root, 'archive', '-o', tar, BASE, 'index.html', 'sw.js', 'manifest.json', 'js', 'css', 'fonts', 'icons', 'vendor']); sh('tar', ['xf', tar, '-C', prevDir]); }
+  sh('git', ['-C', root, 'archive', '-o', tar, BASE, 'index.html', 'sw.js', 'manifest.json', 'js', 'css', 'fonts', 'icons', 'vendor', 'assets']); sh('tar', ['xf', tar, '-C', prevDir]); }
 const PREV = buildOf(fs.readFileSync(path.join(prevDir, 'js/analyzers/files.js'), 'utf8'));
 // versión siguiente sintética: nueva versión, HTML y CSS distintos.
 const next = path.join(tmp, 'next');
-for(const f of ['index.html', 'sw.js', 'manifest.json', 'js', 'css', 'fonts', 'icons', 'vendor', 'tools']) fs.cpSync(path.join(root, f), path.join(next, f), { recursive:true });
+for(const f of ['index.html', 'sw.js', 'manifest.json', 'js', 'css', 'fonts', 'icons', 'vendor', 'assets', 'tools']) fs.cpSync(path.join(root, f), path.join(next, f), { recursive:true });
 const edit = (f, fn) => fs.writeFileSync(path.join(next, f), fn(fs.readFileSync(path.join(next, f), 'utf8')));
 for(const f of fs.readdirSync(path.join(next, 'js'), { recursive:true }).filter(f => f.endsWith('.js'))) edit('js/' + f, s => s.replace(`@${CUR}')`, `@${NEXT}')`).replace(`const VIGIA_BUILD = '${CUR}'`, `const VIGIA_BUILD = '${NEXT}'`));
 edit('sw.js', s => s.replace(`'vigia-shell-${CUR}'`, `'vigia-shell-${NEXT}'`));
@@ -58,7 +58,7 @@ const acceptUpdate = async p => { await p.click('#update-banner .btn'); await p.
   const want = (await import('node:fs')).readFileSync(path.join(root, 'sw.js'), 'utf8').match(/BUILD_ID = '(\w+)'/)[1];
   const st = await p.evaluate(async () => { const n = (await caches.keys())[0]; return { n, keys: (await (await caches.open(n)).keys()).length }; });
   chk(`instalación nueva: caché ${CUR} ligada al contenido`, st.n.startsWith(`vigia-shell-${CUR}.` + want + '@'), st);
-  chk('instalación nueva: documento, partes y opcionales guardados (35: runs.js se suma a la lista de la v234)', st.keys === 35, st);
+  chk('instalación nueva: documento, partes y opcionales guardados (43: 35 + 8 escenas Faro de la v237)', st.keys === 43, st);
   s.server.state.down = true;
   await p.reload(); await controlled(p); const i = await info(p);
   chk(`offline: recarga coherente ${CUR}`, coherent(i, `${CUR}`), i);

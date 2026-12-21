@@ -312,11 +312,19 @@
     </svg>
     <div>
       <h1>VIGÍA</h1>
-      <small>Estación de análisis de amenazas <span class="tagline-break">· local y sin backend</span></small>
+      <small class="mode-badge"><span class="only-sencillo">Sencillo</span><span class="only-avanzado">Técnico</span></small>
     </div>
   </div>
   <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;flex-shrink:0;">
-    <button type="button" id="theme-toggle-btn" class="theme-toggle-btn" aria-label="Cambiar a modo oscuro" title="Cambiar a modo oscuro"><svg aria-hidden="true"><use href="#icon-sun"></use></svg></button>
+    <button type="button" id="theme-toggle-btn" class="theme-toggle-btn" aria-label="Cambiar a modo oscuro" title="Cambiar a modo oscuro"><svg aria-hidden="true"><use href="#icon-moon"></use></svg></button>
+    <button type="button" id="nav-toggle-btn" class="nav-toggle-btn" aria-expanded="false" aria-controls="nav-tabs-list" aria-label="Inicio. Cambiar sección">
+  <svg class="tab-icon" aria-hidden="true" id="nav-toggle-icon"><use href="#icon-home"></use></svg>
+  <span class="nav-toggle-menu">Menú</span><span class="nav-toggle-label"><span id="nav-toggle-label-current">Inicio</span><span class="nav-toggle-label-hint"></span></span>
+  <svg class="nav-toggle-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" stroke="currentColor" fill="none"/></svg>
+</button>
+  </div>
+</div>
+<div class="vg-flags">
     <button type="button" id="private-mode-chip" class="status-chip private-chip dash-goto-tab" data-tab="ajustes" style="display:none;cursor:pointer;" title="Toca para gestionarlo en ajustes">
       <svg aria-hidden="true" class="vg-icon vg-icon--xs"><use href="#icon-lock"></use></svg>
       <span>Sin historial</span>
@@ -327,7 +335,6 @@
     </button>
     <div class="status-chip conn-status-chip"><span class="dot" id="conn-dot"></span><span id="conn-status">en línea</span></div>
   </div>
-</div>
 
 <div class="pulse-strip" aria-hidden="true">
   <svg viewBox="0 0 600 46" preserveAspectRatio="none">
@@ -340,11 +347,6 @@
 
 <p class="intro"><strong>Compruébalo antes de abrirlo, hacer clic o instalarlo.</strong> Todo ocurre en tu propio dispositivo, sin enviar nada fuera salvo que tú lo pidas. <button class="intro-more-btn dash-goto-tab" data-tab="guia" data-submode="faq">¿Cómo funciona exactamente? →</button></p>
 
-<button type="button" id="nav-toggle-btn" class="nav-toggle-btn" aria-expanded="false" aria-controls="nav-tabs-list" aria-label="Inicio. Cambiar sección">
-  <svg class="tab-icon" aria-hidden="true" id="nav-toggle-icon"><use href="#icon-home"></use></svg>
-  <span class="nav-toggle-label"><span id="nav-toggle-label-current">Inicio</span><span class="nav-toggle-label-hint"> · Cambiar sección</span></span>
-  <svg class="nav-toggle-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" stroke="currentColor" fill="none"/></svg>
-</button>
 <div class="nav-wrap">
   <button class="nav-scroll-btn left" id="nav-scroll-left" aria-label="Desplazar pestañas a la izquierda" type="button">‹</button>
   <nav class="tabs" id="nav-tabs-list" role="tablist" aria-label="Navegación principal">
@@ -366,25 +368,14 @@
 
   <span id="vg-main" tabindex="-1"></span>
   <section class="panel active" id="panel-inicio" role="tabpanel" aria-labelledby="nav-tab-inicio">
-    <h2 class="panel-title">¿Te ha llegado algo que no te da buena espina?</h2>
-    <p class="panel-sub">Puedes comprobar un enlace, un mensaje, un correo, un archivo o una aplicación antes de abrirlo.</p>
-
-    <!-- Inicio simplificado a una sola decisión: un botón grande que lleva a Comprobar,
-         donde ya está el mismo listado de módulos (enlace/correo/SMS/QR/archivo/app/llamada)
-         en forma de rejilla plana. El asistente guiado de 2 preguntas que había antes aquí
-         quedaba duplicado con esa rejilla — se retira (la función setupWizard() de más abajo
-         se autodesactiva sola si no encuentra #wizard-card, sin tocar el resto del JS). -->
-    <button class="card home-cta dash-goto-tab" data-tab="analizar" type="button">
-      <span class="home-cta-icon-wrap">
-        <svg class="home-cta-icon" aria-hidden="true"><use href="#icon-search"></use></svg>
-      </span>
-      <span class="home-cta-text">
-        <span class="home-cta-title">Analizar o comprobar algo</span>
-        <span class="home-cta-sub">Elige qué quieres analizar</span>
-      </span>
-    </button>
-
-    <div class="card tip-card" id="tip-of-day-card"></div>
+    <div class="faro-scene">
+      <h2 class="panel-title faro-title only-sencillo">¿Has recibido algo <em>sospechoso?</em></h2>
+      <h2 class="panel-title faro-title only-avanzado">¿Qué quieres <em>revisar?</em></h2>
+      <p class="faro-sub only-sencillo">Revisa un mensaje, un enlace o un archivo antes de abrirlo.</p>
+    </div>
+    <button class="faro-cta only-sencillo dash-goto-tab" data-tab="analizar" type="button"><svg aria-hidden="true"><use href="#icon-search"></use></svg><span>Comprobar algo</span><b aria-hidden="true">→</b></button>
+    <div class="tech-wrap only-avanzado"><div class="tech-panel" id="tech-panel" role="group" aria-label="Herramientas de análisis"></div></div>
+    <button class="faro-help dash-goto-tab" id="faro-help" data-tab="incidente" type="button"><svg aria-hidden="true"><use href="#icon-alert-circle"></use></svg><span><strong>Ya hice clic o di datos</strong><small>Ver qué hacer ahora</small></span><b aria-hidden="true">→</b></button>
 
     <div class="home-shortcuts">
       <button class="card home-shortcut dash-goto-tab" data-tab="historial" data-submode="anteriores" type="button">
@@ -393,7 +384,7 @@
         <span class="home-shortcut-sub">Ver análisis anteriores</span>
       </button>
       <button class="card home-shortcut dash-goto-tab" data-tab="guia" type="button">
-        <svg aria-hidden="true"><use href="#icon-help"></use></svg>
+        <svg aria-hidden="true"><use href="#icon-book"></use></svg>
         <span class="home-shortcut-title">Aprender</span>
         <span class="home-shortcut-sub">Cómo funciona Vigía</span>
       </button>
@@ -403,43 +394,45 @@
         <span class="home-shortcut-sub">Personaliza Vigía</span>
       </button>
     </div>
+    <div class="card tip-card" id="tip-of-day-card"></div>
+    <p class="faro-privacy only-sencillo"><svg aria-hidden="true"><use href="#icon-lock"></use></svg><span class="p-ext">Tú decides si se consulta algún servicio externo.</span><span class="p-local">Modo solo local: no se consultan servicios externos.</span></p>
   </section>
 
   <section class="panel" id="panel-analizar" role="tabpanel" aria-labelledby="nav-tab-analizar">
     <h2 class="panel-title">¿Qué quieres comprobar?</h2>
     <p class="panel-sub">Elige una opción para empezar.</p>
     <div class="symptom-grid" id="analizar-grid">
-      <button class="symptom-card" data-route="url">
+      <button class="symptom-card" data-route="url" data-short="Enlace">
         <svg class="symptom-icon" aria-hidden="true"><use href="#icon-link"></use></svg>
         <span class="symptom-title">Un enlace</span>
         <span class="symptom-sub only-basico">URL o dominio</span>
         <span class="symptom-sub only-avanzado">URLs, dominios e IPs</span>
       </button>
-      <button class="symptom-card" data-route="sms" data-submode="text">
+      <button class="symptom-card" data-route="sms" data-submode="text" data-short="SMS o teléfono">
         <svg class="symptom-icon" aria-hidden="true"><use href="#icon-chat"></use></svg>
         <span class="symptom-title">Un SMS o teléfono</span>
         <span class="symptom-sub only-basico">Texto o número</span>
         <span class="symptom-sub only-avanzado">Texto del mensaje</span>
       </button>
-      <button class="symptom-card" data-route="email">
+      <button class="symptom-card" data-route="email" data-short="Correo">
         <svg class="symptom-icon" aria-hidden="true"><use href="#icon-mail"></use></svg>
         <span class="symptom-title">Un correo electrónico</span>
         <span class="symptom-sub only-basico">Remitente o contenido</span>
         <span class="symptom-sub only-avanzado">.eml / .msg · SPF · DKIM · DMARC</span>
       </button>
-      <button class="symptom-card" data-route="archivos" data-submode="image">
+      <button class="symptom-card" data-route="archivos" data-submode="image" data-short="Archivo">
         <svg class="symptom-icon" aria-hidden="true"><use href="#icon-folder"></use></svg>
         <span class="symptom-title">Un archivo</span>
         <span class="symptom-sub only-basico">Documento, PDF, imagen, etc.</span>
         <span class="symptom-sub only-avanzado">Imágenes, ejecutables, comprimidos, documentos</span>
       </button>
-      <button class="symptom-card" data-route="apps">
+      <button class="symptom-card" data-route="apps" data-short="Aplicación">
         <svg class="symptom-icon" aria-hidden="true"><use href="#icon-phone"></use></svg>
         <span class="symptom-title">Una aplicación</span>
         <span class="symptom-sub only-basico">APK o instalada</span>
         <span class="symptom-sub only-avanzado">.apk / .ipa · tiendas oficiales</span>
       </button>
-      <button class="symptom-card" data-route="archivos" data-submode="qr">
+      <button class="symptom-card" data-route="archivos" data-submode="qr" data-short="Código QR">
         <svg class="symptom-icon" aria-hidden="true"><use href="#icon-qr"></use></svg>
         <span class="symptom-title">Un código QR</span>
         <span class="symptom-sub only-basico">Captura o fotografía</span>

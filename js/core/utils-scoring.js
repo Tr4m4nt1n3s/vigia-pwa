@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('core/utils-scoring@v236');
+(self.__vigiaParts = self.__vigiaParts || []).push('core/utils-scoring@v237');
 /* =========================================================================
    VIGÍA — utilidades compartidas
    ========================================================================= */
@@ -554,7 +554,7 @@ function setColorTheme(theme){
   document.querySelectorAll('.mode-switch-btn[data-theme]').forEach(b=>b.classList.toggle('active', b.dataset.theme===theme));
   const toggleBtn = document.getElementById('theme-toggle-btn');
   if(toggleBtn){
-    toggleBtn.innerHTML = `<svg aria-hidden="true"><use href="#${theme === 'oscuro' ? 'icon-moon' : 'icon-sun'}"></use></svg>`;
+    toggleBtn.innerHTML = `<svg aria-hidden="true"><use href="#${theme === 'oscuro' ? 'icon-sun' : 'icon-moon'}"></use></svg>`;
     toggleBtn.title = theme === 'oscuro' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro';
     toggleBtn.setAttribute('aria-label', toggleBtn.title);
   }
