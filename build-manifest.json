@@ -1,8 +1,8 @@
 {
   "build": "v237",
-  "buildId": "29790e25111f",
+  "buildId": "c98cc2d45958",
   "files": {
-    "index.html": "sha384-Xzl2++HRX3i5mAan2mwowN8KwxFxpAoR+HATFHUCOCDMfn+1l3VehUtPpdpEytdP",
+    "index.html": "sha384-DlLSHuxMAKRPLsPpCYzvd2Z8fhS4TwVZYVMyOS4MU/yC00+RWVj8cV+av/fMVvvu",
     "assets/faro/mar-escritorio-sencillo-dia.svg": "sha384-976poza89KZSCMLfrXLJy1Sczzf5Q9c/ckOU/izslHRzpZhOT41AIdSz09aRhjfX",
     "assets/faro/mar-escritorio-sencillo-noche.svg": "sha384-jnJpTT+1Tomfkn6S/ellJpnqQetZWb3X0KtvhdQ6dy53RqMKkT/wByRjMWCptKOf",
     "assets/faro/mar-escritorio-tecnico-dia.svg": "sha384-vbAzwqU9eUPWLTVZD/lxfXj8hlnOZd4Ep+IfYlNvkouutBNUkDf+la+jfU5G+4Z3",
@@ -19,7 +19,7 @@
     "assets/faro/torre-movil-sencillo-noche.svg": "sha384-EsZVITDpKAVq5MJLvQq8cYeM45z7NHtCqCUzXviNnukN2N4vY9Dt7BrEo2wVTh+E",
     "assets/faro/torre-movil-tecnico-dia.svg": "sha384-2vezmRwBebxc6qctzXB6tCHfpcX3ZUA7xfd1LCTMkwG/bVfXmSdW8Pz2gCeUF9jU",
     "assets/faro/torre-movil-tecnico-noche.svg": "sha384-XgMM1iltZyxOqE0Sdw1VwxciBU6ZiJjhh9GFsEUc30NSeFpm/IqwMV5G/y2AeVnD",
-    "css/vigia.css": "sha384-GfrKMQw+4FCQBMA0OES+q4ClIxL3sHhcZjknv/p86HFaxMvjX4EHyilPgEV2+51O",
+    "css/vigia.css": "sha384-a0HvIDHT7WbZt7xS8yN6SrBhSZJ0oYblfgw9BMUYwUsWW5pFVKs+r6SNyb/vLwTP",
     "fonts/AtkinsonHyperlegibleNext-Bold.woff2": "sha384-4YtkyjfcbUUO+dCpRDsbCnMpuLCUt9Hdahp2Z4VdSCCejWKCtuN2Ye7Yrh61y4uj",
     "fonts/AtkinsonHyperlegibleNext-Medium.woff2": "sha384-7g6VM/qWDSN/I5daEcVS+NCXXZjViNrWgcOdym0+dFd2eFfRz33Zw1Y6WeBXuXia",
     "fonts/AtkinsonHyperlegibleNext-Regular.woff2": "sha384-0J8+eAfhx4Z/cBoKjOO8SNmABU9Vk25s4WPqv9etTJq6YVmPo4k+SJpEyfkhtsoM",
@@ -46,7 +46,7 @@
     "js/ui/incident-response.js": "sha384-z5QKGy04hupE1dSfwtiMjNBNt4rw2jTXhTfatXqC1i5GC9rSmUvHaqwoUxo8qsgx",
     "js/ui/install-guide.js": "sha384-UT3G4sL622j1fj49HdmwxVn1Lkgd/x5024h8WLfhF+zAigvhvdv0sfrBwyA/fxPa",
     "js/ui/keyboard.js": "sha384-ZpLX25xRhID1EpeTbpqSQMZL3adrrnJ46Ay1fkfi4PJqsQ3vSKnM3owVggl/9OUw",
-    "js/ui/navigation.js": "sha384-cZBNvP3pd9jVycOKW2P83YapdN7Pq3yZgHp1P1Y4wF5X+2R7sxJVzyxyhXEey0nD",
+    "js/ui/navigation.js": "sha384-L/2XIMaYY8TCCZzzW+NsekmflSW1oeYLsy0fDik48iQrV5oQGNmECA9/k1JIDDtz",
     "js/ui/pwa.js": "sha384-0jNlN4P2pwqO0Nw6Jf/uV2J+9apvIM3LY/XXooNuF31B//xMF0uWNRv451bGBBAz",
     "js/ui/pwned-passwords.js": "sha384-PASpqsMTmNEXPC1YjOpzQl7cdCVXNEwcTIy0AovKZCJdlUehNc+1wfW+rVMNQO7p",
     "manifest.json": "sha384-lSD8eVXrEyfNgXJ50/5wkGGOllHBX0SYbgyHm38oYfvMdTUattG6KdOhAvnLlkT/",

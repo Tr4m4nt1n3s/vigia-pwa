@@ -679,15 +679,33 @@ if(!navigator.onLine){
   bg.className = 'faro-bg'; bg.setAttribute('aria-hidden','true'); bg.append(probe); document.body.prepend(bg);
   const inicio = document.getElementById('panel-inicio');
   const scene = inicio.querySelector('.faro-scene'), cta = inicio.querySelector('.faro-cta');
+  /* v237: la separación exterior es un bloque propio en flujo, fuera de la altura del paisaje. */
+  const gap = document.createElement('div'); gap.className = 'faro-gap'; gap.setAttribute('aria-hidden','true');
+  const head = document.querySelector('.vg-head'), brand = head.querySelector('.brand');
+  const nav = head.querySelector('.nav-wrap'), tools = head.querySelector('.vg-tools'), topbar = head.querySelector('.topbar');
+  /* En una fila el tema va tras las pestañas también en el DOM (orden de Tab = orden visual). */
+  function header(active){
+    head.classList.remove('dos-filas');
+    const wide = active && window.matchMedia('(min-width:681px)').matches;
+    const two = wide && nav.offsetTop >= brand.offsetTop + brand.offsetHeight;
+    head.classList.toggle('dos-filas', two);
+    const focused = tools.contains(document.activeElement) ? document.activeElement : null;
+    if(wide && !two){ if(nav.nextElementSibling !== tools) nav.after(tools); }
+    else if(tools.parentElement !== topbar) topbar.append(tools);
+    focused?.focus({preventScroll:true});
+  }
   function fit(){
-    if(!inicio.classList.contains('active')) return;
-    scene.style.paddingBottom = cta.style.marginBottom = '';
+    const active = inicio.classList.contains('active');
+    header(active);
+    if(!active) return;
     const inside = !document.body.classList.contains('mode-avanzado') && window.matchMedia('(min-width:761px)').matches;
-    const last = inside ? cta : scene, art = probe.offsetHeight;
-    const end = last.getBoundingClientRect().bottom + window.scrollY + (inside ? 24 : 0);
-    const prop = inside ? 'marginBottom' : 'paddingBottom';
-    if(art > end) last.style[prop] = (parseFloat(getComputedStyle(last)[prop]) + art - end)+'px';
-    bg.style.height = Math.max(art, end)+'px';
+    const last = inside ? cta : scene;
+    if(last.nextElementSibling !== gap) last.after(gap);
+    const low = window.matchMedia('(max-height:500px)').matches;
+    const bottom = last.getBoundingClientRect().bottom + window.scrollY;
+    const end = Math.max(probe.offsetHeight, bottom + (inside ? 24 : 0));
+    bg.style.height = end+'px';
+    gap.style.height = (end - bottom + (inside ? (low ? 18 : 24) : 20))+'px';
   }
   const ro = new ResizeObserver(fit);
   ro.observe(document.querySelector('.vg-head')); ro.observe(scene); ro.observe(document.body);

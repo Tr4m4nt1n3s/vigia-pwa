@@ -25,3 +25,16 @@ e2e_v237: 61 casos correctos. check: correcto. Actualización v237 anterior → 
 - Dispositivo físico, Safari/Firefox, lector de pantalla, zoom real 200 % y medición de contraste.
 - En escritorio el botón de tema recibe el foco antes que la navegación, aunque se ve después.
 - Dos torres/mares con alturas intermedias entre 761 y 1280 se calculan con el ancho; revisar a ojo 768 y 1024.
+
+## Ajuste final (29790e25111f → c98cc2d45958)
+- Separación mar–contenido con un bloque propio en flujo (.faro-gap): 24 px en Sencillo ancho (18 en horizontal bajo), 20 px en el resto.
+- Entrada de Inicio solo con opacidad. Cabecera en dos filas cuando no cabe; en una fila el tema pasa tras las pestañas en el DOM.
+- Escritorio ≥1024: ayuda, atajos (flecha SVG) y consejo más grandes.
+- Borrados 8 faro-*.svg y 10 copias con sufijo (idénticas y sin referencias).
+
+### Pruebas (Chromium emulado)
+e2e_v237: 73 casos de separación y 62 del resto; check; actualización desde 29790e25111f: 34; unitarias y e2e restantes sin fallos.
+La matriz de v237 tarda: ejecutar en dos partes con SOLO=separación y SIN=separación.
+
+### Pendiente
+e2e_update desde v225, v230 y v231 (sin historial git); zoom real 200 %; móvil físico, Safari, Firefox, lector de pantalla y contraste. No se recibió la captura WebP.

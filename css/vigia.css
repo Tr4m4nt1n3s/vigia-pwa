@@ -1412,8 +1412,8 @@ body:has(#panel-inicio.active) :is(#theme-toggle-btn,#nav-toggle-btn){min-width:
   body:has(#panel-inicio.active) .topbar{display:contents;}
   body:has(#panel-inicio.active) .brand{flex:0 0 auto;order:1;}
   body:has(#panel-inicio.active) .nav-wrap{order:2;flex:1 1 auto;margin:0;padding:0;border:0;background:none;box-shadow:none;position:static;max-width:none;}
-  body:has(#panel-inicio.active) .topbar>div:not(.brand){order:3;margin-left:auto;}
-  body:has(#panel-inicio.active) .vg-flags{order:4;flex-basis:100%;padding:0;}
+  body:has(#panel-inicio.active) .vg-tools{order:3;margin-left:auto;}
+  body:has(#panel-inicio.active) .vg-flags{order:5;flex-basis:100%;padding:0;}
   body:has(#panel-inicio.active) .nav-scroll-btn,body:has(#panel-inicio.active) .nav-wrap::before,body:has(#panel-inicio.active) .nav-wrap::after{display:none;}
   body:has(#panel-inicio.active) .tabs{flex-wrap:wrap;justify-content:center;overflow:visible;border:0;background:none;margin:0;padding:0;mask-image:none;-webkit-mask-image:none;}
   body:has(#panel-inicio.active) .tabs button{border:0;border-radius:99px;background:none;box-shadow:none;color:var(--faro-ink);min-height:44px;padding:8px 14px;}
@@ -1465,7 +1465,7 @@ body:has(#local-only-chip:not([style*="none"])) .p-local{display:inline;}
   #panel-inicio .home-shortcuts{grid-template-columns:repeat(auto-fit,minmax(min(100%,13em),1fr));}
   #panel-inicio .home-shortcut{flex-direction:row;justify-content:flex-start;gap:12px;padding:12px 16px;min-height:60px;background:var(--faro-panel);border:1px solid var(--faro-line);border-radius:14px;}
   #panel-inicio .home-shortcut svg{width:22px;height:22px;padding:0;background:none;}
-  #panel-inicio .home-shortcut::after{content:"→";margin-left:auto;color:var(--faro-accent);}
+  #panel-inicio .home-shortcut .sc-arrow{display:block;margin-left:auto;flex:none;width:20px;height:20px;}
   .faro-help{min-height:72px;font-size:calc(17px * var(--fs-scale));}
   .faro-help small{font-size:calc(15px * var(--fs-scale));}
 }
@@ -1480,3 +1480,27 @@ body:has(#local-only-chip:not([style*="none"])) .p-local{display:inline;}
 /* Sin sitio para título y torre: queda el mar. */
 @media(max-width:360px){body.text-xlarge:has(#panel-inicio.active) .faro-bg{--tw:0;}body.text-xlarge .faro-bg::before,body.text-xlarge .faro-bg::after{background-size:0 0,100% var(--art),100% 100%;}body.text-xlarge #panel-inicio .faro-title{max-width:none;}}
 @media(max-width:430px){.tech-cell{padding-inline:10px;gap:9px;}}
+.sc-arrow{display:none;fill:none;stroke:currentColor;stroke-width:1.8;}
+/* La separación la da .faro-gap: sin márgenes verticales que se colapsen. */
+#panel-inicio .faro-cta{margin-top:0;}
+#panel-inicio .tech-wrap{margin:0 0 20px;}
+@media(min-width:761px){#panel-inicio .faro-cta{margin-bottom:0;}body.mode-avanzado #panel-inicio .faro-cta{margin:0;}}
+@media(min-width:681px){
+  body:has(#panel-inicio.active) .vg-head.dos-filas .vg-tools{order:1;margin-left:auto;}
+  body:has(#panel-inicio.active) .vg-head.dos-filas .nav-wrap{order:4;flex-basis:100%;}
+}
+/* Entrada de Inicio solo con opacidad: no altera las medidas. */
+@media(prefers-reduced-motion:no-preference){#panel-inicio.active{animation-name:vg-faro-in;}}
+@keyframes vg-faro-in{from{opacity:0;}}
+@media(min-width:1024px) and (min-height:501px){
+  #panel-inicio .faro-help{min-height:86px;font-size:calc(19.5px * var(--fs-scale));}
+  #panel-inicio .faro-help small{font-size:calc(16.5px * var(--fs-scale));}
+  #panel-inicio .faro-help>svg{width:27px;height:27px;}
+  #panel-inicio .home-shortcut{min-height:70px;font-size:calc(17.5px * var(--fs-scale));}
+  #panel-inicio .home-shortcut svg:not(.sc-arrow){width:24px;height:24px;}
+  #panel-inicio .home-shortcut strong,#panel-inicio .home-shortcut span{font-size:calc(17.5px * var(--fs-scale));}
+  #panel-inicio .tip-card .tip-title{font-size:calc(17.5px * var(--fs-scale));}
+  #panel-inicio .tip-card .tip-text{font-size:calc(16.5px * var(--fs-scale));max-width:70ch;}
+  #panel-inicio .tip-card{padding-bottom:0;margin-bottom:0;}
+  #panel-inicio .faro-privacy{margin:22px 0 0;}
+}

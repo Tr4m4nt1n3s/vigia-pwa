@@ -11,7 +11,8 @@ async function open(w,h,store={},hash=''){
   const skip = p.locator('.onboarding-modal button', { hasText:/saltar|omitir|cerrar|entendido/i }); if(await skip.count()) await skip.first().click();
   return p;
 }
-async function t(name,fn){ try{ await fn(); console.log('PASS '+name); }catch(e){ fail++; console.log('FAIL '+name+': '+e.message.split('\n')[0]); } }
+const only = process.env.SOLO;
+async function t(name,fn){ if(only && !name.startsWith(only)) return; if(process.env.SIN && name.startsWith(process.env.SIN)) return; try{ await fn(); console.log('PASS '+name); }catch(e){ fail++; console.log('FAIL '+name+': '+e.message.split('\n')[0]); } }
 const wide = p => p.evaluate(()=>document.documentElement.scrollWidth > innerWidth);
 const hash = p => p.evaluate(()=>location.hash), active = p => p.evaluate(()=>document.querySelector('section.panel.active').id);
 for(const [w,h] of [[390,844],[1280,800]]) for(const mode of ['basico','avanzado']) for(const theme of ['claro','oscuro']){
@@ -37,6 +38,34 @@ for(const w of [320,340,341,360,389,390,391,400,401,430,479,480,481,600,680,681,
 await t('fundido día/noche de 200 ms sin mover la geometría', async()=>{ const p = await open(390,844); const a = await geo(p);
   assert.equal(await p.evaluate(()=>getComputedStyle(document.querySelector('.faro-bg'),'::after').transitionDuration),'0.2s');
   await p.click('#theme-toggle-btn'); await p.waitForTimeout(500); const b = await geo(p); assert.equal(b.h,a.h); await p.context().close(); });
+// Unión mar–contenido: borde del primer control o panel exterior menos borde inferior del fondo.
+const sep = p => p.evaluate(async()=>{ await document.fonts.ready; await Promise.all(document.getElementById('panel-inicio').getAnimations().map(a=>a.finished.catch(()=>{})));
+  const bg=document.querySelector('.faro-bg').getBoundingClientRect(), vis=e=>e&&e.offsetParent;
+  const inside = !document.body.classList.contains('mode-avanzado') && innerWidth>=761;
+  const els=[...document.querySelectorAll('#faro-help,#tech-panel,'+(inside?'#faro-help':'.faro-cta'))].filter(vis);
+  return Math.round((Math.min(...els.map(e=>e.getBoundingClientRect().top))-bg.bottom)*10)/10; });
+const want = (w,h,mode) => (mode==='basico' && w>=761) ? (h<=500?18:24) : 20;
+const rows = [];
+for(const [w,h] of [[320,568],[390,844],[430,932],[680,900],[681,900],[760,900],[761,900],[768,1024],[844,390],[1024,768],[1280,800],[1912,997],[1920,1080],[2560,1440]])
+ for(const mode of ['basico','avanzado']) for(const theme of ['claro','oscuro']) for(const flags of [false,true]){
+  if(flags && w!==320 && w<1912) continue;
+  await t(`separación ${w}x${h} ${mode} ${theme}${flags?' indicadores':''}`, async()=>{
+    const p = await open(w,h,{vigia_result_mode:mode,vigia_color_theme:theme,...(flags?{vigia_private_mode:'1',vigia_local_only:'1'}:{})});
+    if(w===320) await p.evaluate(()=>document.body.classList.add('text-xlarge'));
+    await p.waitForTimeout(150); const d = await sep(p); rows.push(`| ${w}×${h} | ${mode} | ${theme} | ${w===320?'1,25':'1'} | ${flags?'sí':'no'} | ${d} |`);
+    assert.ok(Math.abs(d-want(w,h,mode))<=1, `mide ${d}, esperado ${want(w,h,mode)}`); await p.context().close(); });
+}
+await t('separación estable al volver, cambiar modo, tema y tamaño, y durante la entrada', async()=>{ const p = await open(1280,800);
+  const ok = async(n)=>{ await p.waitForTimeout(150); const d = await sep(p), s = await p.evaluate(()=>innerWidth), m = await p.evaluate(()=>document.body.classList.contains('mode-avanzado')?'avanzado':'basico'); assert.ok(Math.abs(d-want(s,800,m))<=1, n+' '+d); };
+  await p.click('#faro-help'); await p.goBack();
+  assert.ok(await p.evaluate(()=>document.querySelector('#faro-help').getBoundingClientRect().top >= document.querySelector('.faro-bg').getBoundingClientRect().bottom-1), 'solape en la entrada');
+  await ok('volver'); await p.click('#theme-toggle-btn'); await ok('tema');
+  await p.evaluate(()=>document.body.classList.add('mode-avanzado')); await ok('modo'); await p.setViewportSize({width:700,height:800}); await ok('tamaño'); await p.context().close(); });
+await t('cabecera: dos filas en 768 y Tab igual al orden visual', async()=>{
+  for(const [w,two] of [[768,true],[1280,false]]){ const p = await open(w,900);
+    const r = await p.evaluate(()=>{ const q=s=>document.querySelector(s).getBoundingClientRect(); return { b:q('.brand'), t:q('#theme-toggle-btn'), n:q('.nav-wrap'), domAfter:!!(document.querySelector('.nav-wrap').compareDocumentPosition(document.querySelector('#theme-toggle-btn'))&4) }; });
+    assert.equal(r.n.top >= r.b.bottom-1, two, 'filas '+w); assert.equal(r.domAfter, !two, 'orden '+w); assert.ok(r.t.width>=44 && r.t.height>=44); await p.context().close(); } });
+if(shots) (await import('node:fs')).writeFileSync(shots+'/mediciones.md', '| Tamaño | Modo | Tema | Escala | Indicadores | Separación (px) |\n|---|---|---|---|---|---|\n'+rows.join('\n')+'\n');
 await t('320×568, letra muy grande y dos indicadores', async()=>{ const p = await open(320,568,{vigia_result_mode:'avanzado',vigia_private_mode:'1',vigia_local_only:'1',vigia_text_size:'xlarge'});
   await p.evaluate(()=>document.body.classList.add('text-xlarge')); await p.waitForTimeout(200); assert.equal(await wide(p), false);
   assert.equal(await p.evaluate(()=>document.getElementById('faro-help').nextElementSibling.className.includes('tech-wrap')), true);
