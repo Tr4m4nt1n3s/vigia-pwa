@@ -258,7 +258,7 @@ function updateNavToggle(navName){
   const icon = document.getElementById('nav-toggle-icon');
   const sectionName = NAV_LABELS[navName] || navName;
   if(label) label.textContent = sectionName;
-  document.getElementById('nav-toggle-btn')?.setAttribute('aria-label', sectionName+'. Cambiar sección');
+  document.getElementById('nav-toggle-btn')?.setAttribute('aria-label', 'Menú, sección actual '+sectionName);
   if(icon) icon.querySelector('use')?.setAttribute('href', '#'+(NAV_TAB_ICON[navName] || 'icon-home'));
   // Se colapsa sola al elegir pestaña — el usuario ya ha hecho lo que quería abrirla para hacer.
   document.querySelector('.nav-wrap')?.classList.remove('nav-expanded');
@@ -674,6 +674,26 @@ if(!navigator.onLine){
     else if(!first && help.previousElementSibling !== wrap) wrap.after(help);
   }
   new ResizeObserver(place).observe(wrap);
+  /* Fondo de Inicio: una sola superficie desde el borde superior hasta la orilla. */
+  const bg = document.createElement('div'), probe = document.createElement('i');
+  bg.className = 'faro-bg'; bg.setAttribute('aria-hidden','true'); bg.append(probe); document.body.prepend(bg);
+  const inicio = document.getElementById('panel-inicio');
+  const scene = inicio.querySelector('.faro-scene'), cta = inicio.querySelector('.faro-cta');
+  function fit(){
+    if(!inicio.classList.contains('active')) return;
+    scene.style.paddingBottom = cta.style.marginBottom = '';
+    const inside = !document.body.classList.contains('mode-avanzado') && window.matchMedia('(min-width:761px)').matches;
+    const last = inside ? cta : scene, art = probe.offsetHeight;
+    const end = last.getBoundingClientRect().bottom + window.scrollY + (inside ? 24 : 0);
+    const prop = inside ? 'marginBottom' : 'paddingBottom';
+    if(art > end) last.style[prop] = (parseFloat(getComputedStyle(last)[prop]) + art - end)+'px';
+    bg.style.height = Math.max(art, end)+'px';
+  }
+  const ro = new ResizeObserver(fit);
+  ro.observe(document.querySelector('.vg-head')); ro.observe(scene); ro.observe(document.body);
+  const mo = new MutationObserver(fit);
+  [document.body, inicio].forEach(el=>mo.observe(el, { attributes:true, attributeFilter:['class'] }));
+  window.addEventListener('resize', fit); document.fonts?.ready.then(fit); fit();
   window.addEventListener('resize', place);
   window.addEventListener('load', ()=>requestAnimationFrame(()=>document.body.classList.add('vg-fade-ready')));
 })();

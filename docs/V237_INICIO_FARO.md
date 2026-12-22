@@ -11,3 +11,17 @@ tests/e2e_v237.mjs (Chromium emulado), check, batería e2e v226–v236. e2e_upda
 - El botón contextual «Volver» de cada módulo sigue yendo a Comprobar; Atrás del sistema vuelve a Inicio.
 ## Pendiente
 Dispositivo físico, lector de pantalla, zoom real del navegador, contraste medido estado a estado.
+
+## Segunda iteración (base 3a2c009bb965 → build 29790e25111f)
+- Faro por capas (16 SVG: mar estirable, torre proporcional) en una superficie continua desde el borde superior. Sustituye el apartado de diferencias anterior.
+- Cabecera, título, CTA, panel Técnico, atajos y consejo ajustados a la guía.
+- Cambios en pruebas: e2e_v237 mide capas reales; e2e_update espera 51 recursos (antes 43) y solo archiva assets si existe.
+
+### Resultados (Chromium 159 emulado)
+e2e_v237: 61 casos correctos. check: correcto. Actualización v237 anterior → nueva: 34 casos correctos. Unitarias y e2e restantes de la batería: sin fallos.
+
+### No ejecutado o pendiente
+- e2e_update desde v225, v230 y v231: necesita el historial git.
+- Dispositivo físico, Safari/Firefox, lector de pantalla, zoom real 200 % y medición de contraste.
+- En escritorio el botón de tema recibe el foco antes que la navegación, aunque se ve después.
+- Dos torres/mares con alturas intermedias entre 761 y 1280 se calculan con el ancho; revisar a ojo 768 y 1024.

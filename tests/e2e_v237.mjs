@@ -19,6 +19,24 @@ for(const [w,h] of [[390,844],[1280,800]]) for(const mode of ['basico','avanzado
     assert.equal(await wide(p), false); assert.equal(await p.locator('.tech-cell:visible').count(), mode==='avanzado'?6:0);
     if(shots) await p.screenshot({path:`${shots}/${w}-${mode}-${theme}.png`}); await p.context().close(); });
 }
+// Geometría real: el mar ocupa todo el ancho y la torre (linterna y antena) cabe entera sin deformarse.
+const geo = p => p.evaluate(async()=>{ const bg=document.querySelector('.faro-bg'), cs=getComputedStyle(bg,'::before'), r=bg.getBoundingClientRect();
+  const urls=[...cs.backgroundImage.matchAll(/url\("([^"]+)"\)/g)].map(m=>m[1]);
+  const imgs=await Promise.all(urls.map(async u=>{const i=new Image(); i.src=u; await i.decode(); return i;}));
+  const [tw,mar]=cs.backgroundSize.split(', '), art=bg.firstChild.offsetHeight;
+  const t=[...document.querySelectorAll('.faro-title')].find(e=>e.offsetParent).getBoundingClientRect();
+  return { w:r.width, vw:document.documentElement.clientWidth, h:r.height, art, mar, tw, towerW:art*imgs[0].naturalWidth/imgs[0].naturalHeight, titleTop:t.top+scrollY, head:document.querySelector('.vg-head').getBoundingClientRect().bottom+scrollY, title:t.right }; });
+for(const w of [320,340,341,360,389,390,391,400,401,430,479,480,481,600,680,681,768,844,1024,1280,1440,1920,2560]) for(const mode of ['basico','avanzado']){
+  await t(`geometría ${w} ${mode}`, async()=>{ const p = await open(w, w===844?390:900, {vigia_result_mode:mode}); await p.evaluate(()=>document.fonts.ready); const g = await geo(p);
+    assert.equal(await wide(p), false, 'desbordamiento'); assert.ok(Math.abs(g.w-g.vw)<1,'ancho de la superficie');
+    assert.ok(g.mar.startsWith('100% '),'mar '+g.mar); assert.ok(g.tw.startsWith('auto '),'torre '+g.tw);
+    assert.ok(g.art <= g.h+1, `torre cortada ${g.art}>${g.h}`); assert.ok(g.towerW <= 401 && g.towerW <= g.w, 'torre '+g.towerW);
+    assert.ok(g.titleTop >= g.head-1, 'título bajo la cabecera'); assert.ok(g.title <= g.w - g.towerW*0.45, `título sobre la torre ${g.title} / ${g.w-g.towerW}`);
+    await p.context().close(); });
+}
+await t('fundido día/noche de 200 ms sin mover la geometría', async()=>{ const p = await open(390,844); const a = await geo(p);
+  assert.equal(await p.evaluate(()=>getComputedStyle(document.querySelector('.faro-bg'),'::after').transitionDuration),'0.2s');
+  await p.click('#theme-toggle-btn'); await p.waitForTimeout(500); const b = await geo(p); assert.equal(b.h,a.h); await p.context().close(); });
 await t('320×568, letra muy grande y dos indicadores', async()=>{ const p = await open(320,568,{vigia_result_mode:'avanzado',vigia_private_mode:'1',vigia_local_only:'1',vigia_text_size:'xlarge'});
   await p.evaluate(()=>document.body.classList.add('text-xlarge')); await p.waitForTimeout(200); assert.equal(await wide(p), false);
   assert.equal(await p.evaluate(()=>document.getElementById('faro-help').nextElementSibling.className.includes('tech-wrap')), true);
@@ -36,7 +54,12 @@ await t('recarga en QR y hashes antiguos o desconocidos', async()=>{ const p = a
   for(const h of ['url','sms','email','archivos']){ await p.goto(url+'#'+h); await p.waitForTimeout(200); assert.equal(await active(p),'panel-'+h); }
   await p.goto(url+'?x=1#nada'); await p.waitForTimeout(400); assert.equal(await active(p),'panel-inicio'); await p.context().close(); });
 await t('movimiento reducido sin transición y sin conexión', async()=>{ const p = await open(390,844,{vigia_no_motion:'1'});
-  assert.equal(await p.evaluate(()=>getComputedStyle(document.querySelector('.faro-scene'),'::after').transitionDuration), '0s');
+  assert.equal(await p.evaluate(()=>getComputedStyle(document.querySelector('.faro-bg'),'::after').transitionDuration), '0s');
   const sw = await p.evaluate(()=>Promise.race([navigator.serviceWorker.ready.then(()=>true), new Promise(r=>setTimeout(()=>r(false),8000))])); assert.ok(sw,'el Service Worker no llegó a activarse'); await p.waitForTimeout(1500); await p.context().setOffline(true); await p.reload(); await p.waitForTimeout(500);
-  assert.equal(await p.evaluate(async()=>(await fetch('assets/faro/faro-movil-sencillo-dia.svg')).ok), true); await p.context().close(); });
+  assert.equal(await p.evaluate(async()=>(await fetch('assets/faro/torre-movil-sencillo-dia.svg')).ok), true); await p.context().close(); });
+await t('sin conexión: las 16 capas y el cambio de modo y tema', async()=>{ const p = await open(390,844);
+  await p.evaluate(()=>navigator.serviceWorker.ready); await p.waitForTimeout(1500); await p.context().setOffline(true); await p.reload(); await p.waitForTimeout(500);
+  const bad = await p.evaluate(async()=>{ const out=[]; for(const c of ['torre','mar']) for(const d of ['movil','escritorio']) for(const m of ['sencillo','tecnico']) for(const x of ['dia','noche']){ const u=`assets/faro/${c}-${d}-${m}-${x}.svg`; if(!(await fetch(u).then(r=>r.ok,()=>false))) out.push(u); } return out; });
+  assert.deepEqual(bad, []); await p.click('#theme-toggle-btn'); await p.evaluate(()=>document.body.classList.add('mode-avanzado')); await p.waitForTimeout(500);
+  const g = await geo(p); assert.ok(g.art <= g.h+1); await p.context().close(); });
 await br.close(); srv.close(); process.exit(fail?1:0);

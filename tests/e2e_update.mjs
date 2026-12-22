@@ -12,7 +12,8 @@ const sh = (cmd, args, opts) => { const r = spawnSync(cmd, args, { encoding:'utf
 
 let prevDir = process.env.PREV_DIR;
 if(!prevDir){ prevDir = path.join(tmp, 'prev'); fs.mkdirSync(prevDir); const tar = path.join(tmp, 'prev.tar');
-  sh('git', ['-C', root, 'archive', '-o', tar, BASE, 'index.html', 'sw.js', 'manifest.json', 'js', 'css', 'fonts', 'icons', 'vendor', 'assets']); sh('tar', ['xf', tar, '-C', prevDir]); }
+  const has = d => sh('git', ['-C', root, 'ls-tree', '--name-only', BASE, d]).stdout.trim() !== '';
+  sh('git', ['-C', root, 'archive', '-o', tar, BASE, 'index.html', 'sw.js', 'manifest.json', 'js', 'css', 'fonts', 'icons', 'vendor', ...['assets'].filter(has)]); sh('tar', ['xf', tar, '-C', prevDir]); }
 const PREV = buildOf(fs.readFileSync(path.join(prevDir, 'js/analyzers/files.js'), 'utf8'));
 // versión siguiente sintética: nueva versión, HTML y CSS distintos.
 const next = path.join(tmp, 'next');
@@ -58,7 +59,7 @@ const acceptUpdate = async p => { await p.click('#update-banner .btn'); await p.
   const want = (await import('node:fs')).readFileSync(path.join(root, 'sw.js'), 'utf8').match(/BUILD_ID = '(\w+)'/)[1];
   const st = await p.evaluate(async () => { const n = (await caches.keys())[0]; return { n, keys: (await (await caches.open(n)).keys()).length }; });
   chk(`instalación nueva: caché ${CUR} ligada al contenido`, st.n.startsWith(`vigia-shell-${CUR}.` + want + '@'), st);
-  chk('instalación nueva: documento, partes y opcionales guardados (43: 35 + 8 escenas Faro de la v237)', st.keys === 43, st);
+  chk('instalación nueva: documento, partes y opcionales guardados (51: 35 + 16 capas Faro de la v237)', st.keys === 51, st);
   s.server.state.down = true;
   await p.reload(); await controlled(p); const i = await info(p);
   chk(`offline: recarga coherente ${CUR}`, coherent(i, `${CUR}`), i);
