@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/sms@v237');
+(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/sms@v238');
 /* =========================================================================
    MÓDULO 4 — Análisis de SMS (smishing) y números de teléfono
    ========================================================================= */

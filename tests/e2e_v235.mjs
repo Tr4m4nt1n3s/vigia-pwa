@@ -35,7 +35,7 @@ const jsFiles = []; (function walk(d){ for(const e of fs.readdirSync(d, { withFi
   const notDisplayNone = styleAttrs.filter(s => s !== 'display:none');
   const c = {}; for(const s of notDisplayNone) c[s] = (c[s] || 0) + 1;
   ok('index.html: ningún estilo en línea que no sea display:none se repite más de 3 veces', Object.values(c).every(v => v <= 3), Object.entries(c).filter(([, v]) => v > 3));
-  ok('index.html: ya no hay color cian fijo ni los iconos/títulos de aviso con estilo en línea migrados', !/0,\s*229,\s*255/.test(html) && !/<svg[^>]*style="[^"]*stroke:currentColor[^"]*vertical-align:-2px;margin-right:5px/.test(html) && (html.match(/class="vg-notice__title"/g) || []).length === 3);
+  ok('index.html: ya no hay color cian fijo ni los iconos/títulos de aviso con estilo en línea migrados', !/0,\s*229,\s*255/.test(html) && !/<svg[^>]*style="[^"]*stroke:currentColor[^"]*vertical-align:-2px;margin-right:5px/.test(html) && (html.match(/class="vg-notice__title"/g) || []).length === 2);
   ok('index.html conserva los display:none que alterna JavaScript', (html.match(/style="display:none;?"/g) || []).length >= 20);
   const jsInline = jsFiles.flatMap(f => [...fs.readFileSync(f, 'utf8').matchAll(/<(svg|b)\s[^<>]*style="[^"]*"/g)].map(m => m[0]));
   ok('plantillas JS: ningún <b style="color:var(--text)"> ni icono estándar de 14/15 px con estilo en línea', !jsInline.some(s => /^<b style="color:var\(--text\);?"/.test(s) || /width:1[45]px;height:1[45]px;stroke:currentColor;fill:none;stroke-width:1\.[45];(?:stroke-linecap:round;stroke-linejoin:round;)?vertical-align:-2px;margin-right:5px;?"/.test(s)), jsInline);
@@ -185,7 +185,7 @@ for(const theme of ['claro', 'oscuro']) for(const mode of ['basico', 'avanzado']
   ok(`[${T}] la pestaña Comprobar se activa con el mismo evento de clic`, nav);
   // aviso informativo migrado (Comprobar): contraste de título y texto sobre su fondo final
   const nt = await p.evaluate(() => { const out = []; for(const n of document.querySelectorAll('.vg-notice')){ n.closest('.panel')?.classList.add('active'); out.push({ t: Math.round(__minRatio(n.querySelector('.vg-notice__title')) * 100) / 100, p: Math.round(__minRatio(n.querySelector('p')) * 100) / 100, i: Math.round(__minRatio(n.querySelector('.vg-icon'), getComputedStyle(n.querySelector('.vg-icon')).color) * 100) / 100, hasIcon: !!n.querySelector('svg.vg-icon use') }); } return out; });
-  ok(`[${T}] los 3 avisos informativos migrados tienen icono y contrastes ≥4,5:1 (texto) y ≥3:1 (icono)`, nt.length === 3 && nt.every(x => x.hasIcon && x.t >= 4.5 && x.p >= 4.5 && x.i >= 3), nt);
+  ok(`[${T}] los 2 avisos informativos migrados (v238: el de Comprobar pasa a una línea de privacidad) tienen icono y contrastes ≥4,5:1 (texto) y ≥3:1 (icono)`, nt.length === 2 && nt.every(x => x.hasIcon && x.t >= 4.5 && x.p >= 4.5 && x.i >= 3), nt);
   // estado vacío del resumen (display:none alterna con JS)
   const em = await p.evaluate(() => { const e = document.getElementById('dash-empty-state'); e.style.display = 'none'; const hidden = getComputedStyle(e).display === 'none'; e.style.display = ''; const cs = getComputedStyle(e); return { hidden, shown: cs.display !== 'none', ta: cs.textAlign, pad: cs.paddingTop, cls: e.className, title: Math.round(__minRatio(e.querySelector('.vg-empty__title')) * 100) / 100 }; });
   ok(`[${T}] estado vacío: se oculta/muestra con style.display como antes, centrado y con contraste`, em.hidden && em.shown && em.ta === 'center' && em.pad === '32px' && /vg-empty/.test(em.cls) && em.title >= 4.5, em);

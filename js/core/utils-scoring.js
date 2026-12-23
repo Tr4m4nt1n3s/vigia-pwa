@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('core/utils-scoring@v237');
+(self.__vigiaParts = self.__vigiaParts || []).push('core/utils-scoring@v238');
 /* =========================================================================
    VIGÍA — utilidades compartidas
    ========================================================================= */

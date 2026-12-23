@@ -59,7 +59,7 @@ const acceptUpdate = async p => { await p.click('#update-banner .btn'); await p.
   const want = (await import('node:fs')).readFileSync(path.join(root, 'sw.js'), 'utf8').match(/BUILD_ID = '(\w+)'/)[1];
   const st = await p.evaluate(async () => { const n = (await caches.keys())[0]; return { n, keys: (await (await caches.open(n)).keys()).length }; });
   chk(`instalación nueva: caché ${CUR} ligada al contenido`, st.n.startsWith(`vigia-shell-${CUR}.` + want + '@'), st);
-  chk('instalación nueva: documento, partes y opcionales guardados (51: 35 + 16 capas Faro de la v237)', st.keys === 51, st);
+  chk('instalación nueva: documento, partes y opcionales guardados (54: 36 + 16 capas Faro + 2 ondas de la v238)', st.keys === 54, st);
   s.server.state.down = true;
   await p.reload(); await controlled(p); const i = await info(p);
   chk(`offline: recarga coherente ${CUR}`, coherent(i, `${CUR}`), i);

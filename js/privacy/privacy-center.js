@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('privacy/privacy-center@v237');
+(self.__vigiaParts = self.__vigiaParts || []).push('privacy/privacy-center@v238');
 /* =========================================================================
    v209 — CENTRO DE PRIVACIDAD (núcleo)
    Un único punto de decisión para todo lo que puede salir del dispositivo y para lo que se guarda en él.

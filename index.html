@@ -402,56 +402,63 @@
 
   <section class="panel" id="panel-analizar" role="tabpanel" aria-labelledby="nav-tab-analizar">
     <h2 class="panel-title">¿Qué quieres comprobar?</h2>
-    <p class="panel-sub">Elige una opción para empezar.</p>
-    <div class="symptom-grid" id="analizar-grid">
-      <button class="symptom-card" data-route="url" data-short="Enlace">
-        <svg class="symptom-icon" aria-hidden="true"><use href="#icon-link"></use></svg>
-        <span class="symptom-title">Un enlace</span>
-        <span class="symptom-sub only-basico">URL o dominio</span>
-        <span class="symptom-sub only-avanzado">URLs, dominios e IPs</span>
-      </button>
-      <button class="symptom-card" data-route="sms" data-submode="text" data-short="SMS o teléfono">
-        <svg class="symptom-icon" aria-hidden="true"><use href="#icon-chat"></use></svg>
-        <span class="symptom-title">Un SMS o teléfono</span>
-        <span class="symptom-sub only-basico">Texto o número</span>
-        <span class="symptom-sub only-avanzado">Texto del mensaje</span>
-      </button>
-      <button class="symptom-card" data-route="email" data-short="Correo">
-        <svg class="symptom-icon" aria-hidden="true"><use href="#icon-mail"></use></svg>
-        <span class="symptom-title">Un correo electrónico</span>
-        <span class="symptom-sub only-basico">Remitente o contenido</span>
-        <span class="symptom-sub only-avanzado">.eml / .msg · SPF · DKIM · DMARC</span>
-      </button>
-      <button class="symptom-card" data-route="archivos" data-submode="image" data-short="Archivo">
-        <svg class="symptom-icon" aria-hidden="true"><use href="#icon-folder"></use></svg>
-        <span class="symptom-title">Un archivo</span>
-        <span class="symptom-sub only-basico">Documento, PDF, imagen, etc.</span>
-        <span class="symptom-sub only-avanzado">Imágenes, ejecutables, comprimidos, documentos</span>
-      </button>
-      <button class="symptom-card" data-route="apps" data-short="Aplicación">
-        <svg class="symptom-icon" aria-hidden="true"><use href="#icon-phone"></use></svg>
-        <span class="symptom-title">Una aplicación</span>
-        <span class="symptom-sub only-basico">APK o instalada</span>
-        <span class="symptom-sub only-avanzado">.apk / .ipa · tiendas oficiales</span>
-      </button>
-      <button class="symptom-card" data-route="archivos" data-submode="qr" data-short="Código QR">
-        <svg class="symptom-icon" aria-hidden="true"><use href="#icon-qr"></use></svg>
-        <span class="symptom-title">Un código QR</span>
-        <span class="symptom-sub only-basico">Captura o fotografía</span>
-        <span class="symptom-sub only-avanzado">Subido o con la cámara</span>
-      </button>
-      <button class="symptom-card symptom-card-muted ir-grid-card" data-route="incidente">
+    <div class="hz-doubt">
+      <button type="button" id="hz-doubt-btn" aria-expanded="false" aria-controls="hz-doubt-text"><svg aria-hidden="true"><use href="#icon-help"></use></svg><span>¿Mensaje o enlace?</span><b aria-hidden="true"></b></button>
+      <p id="hz-doubt-text" hidden>Si tienes un SMS o un correo, elige su opción. Si solo tienes la dirección web, elige «Enlace».</p>
+    </div>
+    <div class="hz-groups" id="analizar-grid">
+      <section class="hz-group" aria-labelledby="hz-g1">
+        <h3 id="hz-g1">Mensajes y llamadas</h3>
+        <ul>
+          <li><button type="button" class="symptom-card" data-route="sms" data-submode="text" data-short="SMS o teléfono">
+            <svg class="symptom-icon" aria-hidden="true"><use href="#icon-chat"></use></svg>
+            <span class="symptom-title">SMS o teléfono</span><span class="symptom-sub">Mensaje completo o número</span>
+            <svg class="hz-chev" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>
+          </button></li>
+          <li><button type="button" class="symptom-card" data-route="email" data-short="Correo">
+            <svg class="symptom-icon" aria-hidden="true"><use href="#icon-mail"></use></svg>
+            <span class="symptom-title">Correo</span><span class="symptom-sub">Archivo, captura o remitente</span>
+            <svg class="hz-chev" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>
+          </button></li>
+        </ul>
+      </section>
+      <section class="hz-group" aria-labelledby="hz-g2">
+        <h3 id="hz-g2">Enlaces y códigos</h3>
+        <ul>
+          <li><button type="button" class="symptom-card" data-route="url" data-short="Enlace">
+            <svg class="symptom-icon" aria-hidden="true"><use href="#icon-link"></use></svg>
+            <span class="symptom-title">Enlace</span><span class="symptom-sub">Solo tienes la dirección web</span>
+            <svg class="hz-chev" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>
+          </button></li>
+          <li><button type="button" class="symptom-card" data-route="archivos" data-submode="qr" data-short="Código QR">
+            <svg class="symptom-icon" aria-hidden="true"><use href="#icon-qr"></use></svg>
+            <span class="symptom-title">Código QR</span><span class="symptom-sub">Captura, foto o cámara</span>
+            <svg class="hz-chev" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>
+          </button></li>
+        </ul>
+      </section>
+      <section class="hz-group" aria-labelledby="hz-g3">
+        <h3 id="hz-g3">Archivos y aplicaciones</h3>
+        <ul>
+          <li><button type="button" class="symptom-card" data-route="archivos" data-submode="image" data-short="Archivo">
+            <svg class="symptom-icon" aria-hidden="true"><use href="#icon-folder"></use></svg>
+            <span class="symptom-title">Archivo</span><span class="symptom-sub">Documento, imagen o PDF</span>
+            <svg class="hz-chev" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>
+          </button></li>
+          <li><button type="button" class="symptom-card" data-route="apps" data-short="Aplicación">
+            <svg class="symptom-icon" aria-hidden="true"><use href="#icon-phone"></use></svg>
+            <span class="symptom-title">Aplicación</span><span class="symptom-sub">Instalada o por instalar</span>
+            <svg class="hz-chev" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>
+          </button></li>
+        </ul>
+      </section>
+      <button type="button" class="symptom-card ir-grid-card" data-route="incidente">
         <svg class="symptom-icon" aria-hidden="true"><use href="#icon-alert-circle"></use></svg>
-        <span class="symptom-title">Ya he hecho clic o dado datos</span>
-        <span class="symptom-sub only-basico">Qué hacer ahora, paso a paso</span>
-        <span class="symptom-sub only-avanzado">Respuesta a incidentes: enlaces, credenciales, banco, descargas e instalaciones</span>
+        <span class="symptom-title">Ya hice clic o di datos</span><span class="symptom-sub">Ver qué hacer ahora</span>
+        <svg class="hz-chev" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>
       </button>
     </div>
-
-    <div class="vg-notice vg-notice--info vg-notice--block vg-mt-5">
-      <h3 class="vg-notice__title"><svg aria-hidden="true" class="vg-icon"><use href="#icon-lock"></use></svg>Tu privacidad es importante</h3>
-      <p class="hint vg-flush vg-strong">Los análisis se realizan en tu dispositivo. Tú decides qué consultas externas activar.</p>
-    </div>
+    <p class="hz-privacy"><svg aria-hidden="true"><use href="#icon-lock"></use></svg><span class="p-ext">Tú decides si se consulta algún servicio externo.</span><span class="p-local">Modo solo local: no se consultan servicios externos.</span></p>
   </section>
 
   <section class="panel" id="panel-guia" role="tabpanel" aria-labelledby="nav-tab-guia">
@@ -698,10 +705,9 @@
   </section>
 
 
-  <section class="panel" id="panel-url">
+  <section class="panel hz-module" id="panel-url">
     <button type="button" class="contextual-back-btn" data-back-to="analizar"><svg aria-hidden="true"><use href="#icon-arrow-left"/></svg>Comprobar</button>
-    <h2 class="panel-title">Pega el enlace que te preocupa.</h2>
-    <p class="panel-sub"><svg aria-hidden="true" style="width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;vertical-align:-2px;margin-right:4px;"><use href="#icon-lock"></use></svg>No abriremos el enlace ni consultaremos nada en internet, salvo que tú lo pidas.</p>
+    <header class="hz-head"><h2 class="panel-title">Enlace</h2><p class="panel-sub">Elige cómo comprobarlo.</p></header>
 
     <div class="tabbtn-inline" role="tablist" aria-label="Tipo de comprobación">
       <button role="tab" id="url-tab-urls" aria-selected="true" aria-controls="url-urls-block" tabindex="0" class="active" data-mode="urls"><svg aria-hidden="true"><use href="#icon-link"></use></svg>URLs y dominios</button>
@@ -710,18 +716,14 @@
     </div>
 
     <div class="card" id="url-urls-block" role="tabpanel" aria-labelledby="url-tab-urls">
-      <label class="field-label" for="url-input">URL o dominio</label>
-      <textarea id="url-input" rows="4" placeholder="https://ejemplo-banco-verificacion.tk/login&#10;bit.ly/3xAmpLe&#10;paypa1.com"></textarea>
-      <div class="row mt">
+      <p class="hz-lead">Pega la dirección sin abrirla. Si tienes varias, escribe una por línea.</p>
+      <div class="hz-labelrow"><label class="field-label" for="url-input">Dirección web</label><button type="button" class="hz-paste" data-paste="url-input" aria-label="Pegar la dirección web">Pegar</button></div>
+      <textarea id="url-input" rows="4" placeholder="https://tienda.example/pedido"></textarea>
+      <div class="row mt hz-actions">
         <button class="btn" id="url-analyze-btn">Analizar enlace</button>
         <button class="btn ghost" id="url-clear-btn">Limpiar</button>
         <span class="hint" id="url-count-hint"></span>
       </div>
-
-      <details class="eli5-details vg-mt-3-5">
-        <summary class="eli5-summary">¿Qué estamos comprobando?</summary>
-        <p class="hint vg-mt-2"><b class="vg-strong">Por defecto, Vigía solo analiza el patrón del propio texto de la URL</b> (estructura, TLD, homógrafos, entropía, typosquatting...), sin visitar el enlace ni consultar nada en internet. Es un análisis de forma, no una comprobación de que el sitio exista o sea seguro ahora mismo. Para eso está la consulta opcional de <b class="vg-strong">DNS, ASN y WHOIS</b> más abajo en cada resultado: es la única parte de este módulo que sale a internet a verificar algo real, y solo se activa si tú lo pides.</p>
-      </details>
     </div>
 
     <div class="card" id="url-ip-block" role="tabpanel" aria-labelledby="url-tab-ip" style="display:none;">
@@ -747,7 +749,7 @@
         <p class="hint mt">Para una IP que hayas visto en un correo, un registro de conexiones, etc. Vigía comprueba heurísticas propias (formato, rangos privados/reservados) y, si lo pides, consulta geolocalización/organización en un servicio externo, más enlaces para contrastarla en bases de datos de reputación reales.</p>
         <label class="field-label mt" for="ip-input">Dirección IP (una o varias, una por línea)</label>
         <textarea id="ip-input" rows="3" placeholder="203.0.113.55&#10;2001:db8::1"></textarea>
-        <div class="row mt">
+        <div class="row mt hz-actions">
           <button class="btn" id="ip-analyze-btn">Analizar IP(s)</button>
           <button class="btn ghost" id="ip-clear-btn">Limpiar</button>
         </div>
@@ -780,12 +782,10 @@
     <div id="url-results" aria-live="polite" aria-atomic="false"></div>
   </section>
 
-  <section class="panel" id="panel-email">
+  <section class="panel hz-module" id="panel-email">
     <button type="button" class="contextual-back-btn" data-back-to="analizar"><svg aria-hidden="true"><use href="#icon-arrow-left"/></svg>Comprobar</button>
-    <h2 class="panel-title">Sube el correo o una captura.</h2>
-    <p class="panel-sub">Análisis de correo electrónico. Importa un archivo .eml o .msg (Outlook), pega la fuente del correo, sube una captura de pantalla, o analiza solo la dirección del remitente. Incluye ruta del mensaje, cliente de correo, lenguaje de manipulación, y verificación de autenticidad del remitente bajo petición. <span class="only-avanzado">(Cabeceras "Received", SPF/DKIM/DMARC.)</span></p>
+    <header class="hz-head"><h2 class="panel-title">Correo electrónico</h2><p class="panel-sub">Elige cómo comprobarlo.</p></header>
 
-    <div class="field-label" style="margin-bottom:10px;">¿Qué tienes?</div>
     <div class="tabbtn-inline" role="tablist" aria-label="¿Qué tienes?">
       <button role="tab" id="email-tab-eml" aria-selected="true" aria-controls="email-eml-block" tabindex="0" class="active" data-mode="eml"><svg aria-hidden="true"><use href="#icon-mail"></use></svg>El correo</button>
       <button role="tab" id="email-tab-shot" aria-selected="false" aria-controls="email-shot-block" tabindex="-1" data-mode="shot"><svg aria-hidden="true"><use href="#icon-camera"></use></svg>Una captura</button>
@@ -793,26 +793,25 @@
     </div>
 
     <div class="card" id="email-eml-block" role="tabpanel" aria-labelledby="email-tab-eml">
-      <p class="hint vg-eyebrow--mono">.eml / .msg</p>
-      <label class="field-label" for="eml-file">Importar archivo .eml o .msg (Outlook)</label>
-      <input type="file" id="eml-file" accept=".eml,.msg,.txt,message/rfc822">
+      <p class="hz-lead">Elige el archivo del correo o pega el original con sus cabeceras.</p>
+      <div class="hz-file"><input type="file" id="eml-file" accept=".eml,.msg,.txt,message/rfc822" class="hz-input" aria-describedby="eml-file-name"><label for="eml-file"><svg aria-hidden="true"><use href="#icon-mail"></use></svg><span class="hz-file-title">Elegir correo</span><span class="hz-file-sub">Archivos EML, MSG o TXT</span><span class="hz-file-name" id="eml-file-name"></span></label></div>
       <p class="hint mt" id="eml-file-status"></p>
-      <div class="mt">
-        <label class="field-label" for="eml-text">…o pega la fuente completa del correo (encabezados + cuerpo)</label>
+      <details class="hz-fold" id="hz-eml-source">
+        <summary>Pegar la fuente original</summary>
+        <label class="field-label" for="eml-text">Fuente completa del correo (cabeceras y cuerpo)</label>
         <textarea id="eml-text" rows="6" placeholder="From: Banco Seguro <soporte@banco-seguro-verificacion.com>&#10;Reply-To: recuperacion@mail-inbox.ru&#10;Subject: Verifica tu cuenta urgentemente&#10;...&#10;&#10;Estimado cliente, hemos detectado actividad inusual..."></textarea>
-      </div>
-      <div class="row mt">
+      </details>
+      <div class="row mt hz-actions">
         <button class="btn" id="eml-analyze-btn">Analizar correo</button>
         <button class="btn ghost" id="eml-clear-btn">Limpiar</button>
       </div>
     </div>
 
     <div class="card" id="email-shot-block" role="tabpanel" aria-labelledby="email-tab-shot" style="display:none;">
-      <p class="hint vg-eyebrow--mono">Lectura del texto de la imagen</p>
-      <label class="field-label" for="shot-file">Subir captura de pantalla</label>
-      <input type="file" id="shot-file" accept="image/*">
+      <p class="hz-lead">Elige una captura en la que se lea el correo.</p>
+      <div class="hz-file"><input type="file" id="shot-file" accept="image/*" class="hz-input" aria-describedby="shot-file-name"><label for="shot-file"><svg aria-hidden="true"><use href="#icon-image"></use></svg><span class="hz-file-title">Elegir captura</span><span class="hz-file-sub">Imagen con el texto del correo</span><span class="hz-file-name" id="shot-file-name"></span></label></div>
       <p class="hint mt">El texto se extrae en tu navegador mediante OCR (se descarga el motor la primera vez, requiere conexión puntual). No se sube la imagen a ningún servidor.</p>
-      <div class="row mt">
+      <div class="row mt hz-actions">
         <button class="btn" id="shot-analyze-btn">Extraer texto y analizar</button>
         <button class="btn ghost" id="shot-cancel-btn" style="display:none;">Cancelar</button>
         <button class="btn ghost" id="shot-clear-btn">Limpiar</button>
@@ -826,12 +825,11 @@
     </div>
 
     <div class="card" id="email-sender-block" role="tabpanel" aria-labelledby="email-tab-sender" style="display:none;">
-      <p class="hint vg-eyebrow--mono">Análisis del dominio</p>
       <label class="field-label" for="sender-addr">Dirección de correo del remitente</label>
       <input type="text" id="sender-addr" placeholder="soporte@paypa1-verificacion-cuentas.com">
       <p class="hint mt only-basico">Revisa la dirección en busca de imitaciones de marcas conocidas, letras que puedan confundirse con las originales, proveedores de correo desechables o temporales, y si el nombre de una marca conocida aparece en una dirección gratuita o ajena a la suya oficial.</p>
       <p class="hint mt only-avanzado">Revisa la dirección (typosquatting, TLD de riesgo, homógrafos), si es un proveedor de correo desechable/temporal, y si el nombre de una marca conocida aparece en una dirección gratuita o ajena a su dominio oficial.</p>
-      <div class="row mt">
+      <div class="row mt hz-actions">
         <button class="btn" id="sender-analyze-btn">Analizar remitente</button>
         <button class="btn ghost" id="sender-clear-btn">Limpiar</button>
       </div>
@@ -862,12 +860,10 @@
   </section>
 
 
-  <section class="panel" id="panel-apps">
+  <section class="panel hz-module" id="panel-apps">
     <button type="button" class="contextual-back-btn" data-back-to="analizar"><svg aria-hidden="true"><use href="#icon-arrow-left"/></svg>Comprobar</button>
-    <h2 class="panel-title">Dinos qué aplicación quieres comprobar.</h2>
-    <p class="panel-sub">Análisis de apps móviles (Android / iOS). Describe la app manualmente, sube su archivo de instalación, busca una app pública en Google Play / App Store, o analiza el registro de conexiones que haya establecido. <span class="only-avanzado">(Complemento heurístico a tu MTD; admite .apk / .ipa.)</span></p>
+    <header class="hz-head"><h2 class="panel-title">Aplicación</h2><p class="panel-sub">Elige cómo comprobarlo.</p></header>
 
-    <div class="field-label" style="margin-bottom:10px;">¿Qué tienes?</div>
     <div class="tabbtn-inline" role="tablist" aria-label="¿Qué tienes?">
       <button role="tab" id="apps-tab-manual" aria-selected="true" aria-controls="apps-manual-block" tabindex="0" class="active" data-mode="manual"><svg aria-hidden="true"><use href="#icon-phone"></use></svg>Solo el nombre de la aplicación</button>
       <button role="tab" id="apps-tab-file" aria-selected="false" aria-controls="apps-file-block" tabindex="-1" data-mode="file"><svg aria-hidden="true"><use href="#icon-box"></use></svg>El archivo APK/IPA</button>
@@ -911,7 +907,7 @@
         <label class="field-label" for="netlog-text">Pega el registro de conexiones (uno por línea, o el CSV exportado de TrackerControl u otra app)</label>
         <textarea id="netlog-text" rows="6" placeholder="graph.facebook.com&#10;googleads.g.doubleclick.net&#10;api.miapplegitima.com&#10;185.23.44.109"></textarea>
       </div>
-      <div class="row mt">
+      <div class="row mt hz-actions">
         <button class="btn" id="netlog-analyze-btn">Analizar conexiones</button>
         <button class="btn ghost" id="netlog-clear-btn">Limpiar</button>
       </div>
@@ -927,14 +923,14 @@
       </details>
 
       <div class="row">
-        <label class="chip active" style="cursor:pointer;"><input type="radio" name="store-platform" value="ios" checked style="display:none;"> App Store (iOS)</label>
-        <label class="chip" style="cursor:pointer;"><input type="radio" name="store-platform" value="android" style="display:none;"> Google Play (Android)</label>
+        <label class="chip active" style="cursor:pointer;"><input type="radio" name="store-platform" value="ios" checked class="hz-radio"> App Store (iOS)</label>
+        <label class="chip" style="cursor:pointer;"><input type="radio" name="store-platform" value="android" class="hz-radio"> Google Play (Android)</label>
       </div>
       <div class="mt">
         <label class="field-label" for="store-query">Nombre de la app, desarrollador, o URL de la tienda</label>
         <input type="text" id="store-query" placeholder="Ej. «WhatsApp», «Meta Platforms», o https://play.google.com/store/apps/details?id=com.whatsapp">
       </div>
-      <div class="row mt">
+      <div class="row mt hz-actions">
         <button class="btn" id="store-analyze-btn">Buscar aplicación</button>
         <button class="btn ghost" id="store-clear-btn">Limpiar</button>
         <span id="store-status" class="hint" role="status" aria-live="polite"></span>
@@ -943,15 +939,16 @@
 
     <div class="card" id="apps-manual-block" role="tabpanel" aria-labelledby="apps-tab-manual">
       <div class="mt" style="margin-top:0;">
-        <label class="field-label" for="app-name">Nombre de la app</label>
-        <input type="text" id="app-name" placeholder="Ej. Linterna Ultra Pro">
+        <p class="hz-lead">Escribe el nombre e indica de dónde procede la aplicación.</p>
+        <label class="field-label" for="app-name">Nombre de la aplicación</label>
+        <input type="text" id="app-name" placeholder="Ej. Linterna">
       </div>
       <div class="mt">
-        <label class="field-label" for="app-publisher">Editor / desarrollador (si lo sabes)</label>
+        <label class="field-label" for="app-publisher">Desarrollador (opcional)</label>
         <input type="text" id="app-publisher" placeholder="Nombre del publicador">
       </div>
       <div class="mt">
-        <label class="field-label" for="app-source">De dónde procede</label>
+        <label class="field-label" for="app-source">Procedencia</label>
         <select id="app-source">
           <option value="store-oficial">Google Play / App Store</option>
           <option value="store-terceros">Tienda de terceros</option>
@@ -1002,18 +999,20 @@
         </div>
       </div>
 
-      <div class="row mt">
-        <button class="btn" id="app-analyze-btn">Analizar app</button>
+      <div class="row mt hz-actions">
+        <button class="btn" id="app-analyze-btn">Analizar aplicación</button>
         <button class="btn ghost" id="app-clear-btn">Limpiar</button>
       </div>
     </div>
 
     <div class="card" id="apps-file-block" role="tabpanel" aria-labelledby="apps-tab-file" style="display:none;">
-      <label class="field-label" for="app-file">Archivo .apk o .ipa</label>
-      <input type="file" id="app-file" accept=".apk,.ipa">
+      <p class="hz-lead">Elige el archivo de instalación. No se instala ni se ejecuta.</p>
+      <div class="hz-file"><input type="file" id="app-file" accept=".apk,.ipa" class="hz-input" aria-describedby="app-file-name"><label for="app-file"><svg aria-hidden="true"><use href="#icon-box"></use></svg><span class="hz-file-title">Elegir aplicación</span><span class="hz-file-sub">Archivos APK o IPA</span><span class="hz-file-name" id="app-file-name"></span></label></div>
+      <details class="hz-fold"><summary>Formatos y límites</summary>
       <p class="hint mt">Todo se procesa en tu navegador, sin subir el archivo a ningún sitio ni instalarlo o ejecutarlo en ningún momento. Se extraen y analizan: permisos (y permisos peligrosos), librerías y SDKs de terceros, SDKs de publicidad, Firebase, dominios embebidos, certificado/firma, hash SHA-256 (con enlace opcional a VirusTotal) y posibles empaquetadores/protectores. Es una extracción heurística: puede no detectar todo, y no sustituye un análisis estático/dinámico completo.</p>
+      <p class="hint">Tamaño máximo por archivo: 50 MB.</p></details>
       <label class="hint" style="display:flex;gap:8px;align-items:flex-start;margin-top:8px;"><input type="checkbox" id="appfile-applinks" style="margin-top:3px;"> <span>Comprobar también los App Links (solo APK): Vigía pediría <span class="vg-mono">/.well-known/assetlinks.json</span> a los dominios que declare la app. <b>Sale a internet</b>: esos dominios (los elige quien hizo la app) verían tu IP. Desactivado por defecto; no funciona en modo exclusivamente local.</span></label>
-      <div class="row mt">
+      <div class="row mt hz-actions">
         <button class="btn" id="appfile-analyze-btn">Extraer y analizar app</button>
         <button class="btn ghost" id="appfile-clear-btn">Limpiar</button>
         <span id="appfile-status" class="hint" role="status" aria-live="polite"></span>
@@ -1023,52 +1022,38 @@
     <div id="apps-results" aria-live="polite" aria-atomic="false"></div>
   </section>
 
-  <section class="panel" id="panel-sms">
+  <section class="panel hz-module" id="panel-sms">
     <button type="button" class="contextual-back-btn" data-back-to="analizar"><svg aria-hidden="true"><use href="#icon-arrow-left"/></svg>Comprobar</button>
-    <h2 class="panel-title">Pega el mensaje que has recibido.</h2>
-    <p class="panel-sub">Vigía buscará señales habituales de estafa. <svg aria-hidden="true" style="width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;vertical-align:-2px;"><use href="#icon-lock"></use></svg> <b class="vg-strong">Copia y pega el mensaje</b> — Vigía nunca lee tu bandeja de SMS automáticamente.</p>
+    <header class="hz-head"><h2 class="panel-title">SMS o teléfono</h2><p class="panel-sub">Elige qué quieres revisar.</p></header>
 
     <div class="tabbtn-inline" role="tablist" aria-label="Tipo de comprobación">
-      <button role="tab" id="sms-tab-text" aria-selected="true" aria-controls="sms-text-block" tabindex="0" class="active" data-mode="text"><svg aria-hidden="true"><use href="#icon-chat"></use></svg>Mensaje de texto (SMS)</button>
-      <button role="tab" id="sms-tab-phone" aria-selected="false" aria-controls="sms-phone-block" tabindex="-1" data-mode="phone"><svg aria-hidden="true"><use href="#icon-phone-call"></use></svg>Número de teléfono</button>
+      <button role="tab" id="sms-tab-text" aria-selected="true" aria-controls="sms-text-block" tabindex="0" class="active" data-mode="text"><svg aria-hidden="true"><use href="#icon-chat"></use></svg>Mensaje SMS</button>
+      <button role="tab" id="sms-tab-phone" aria-selected="false" aria-controls="sms-phone-block" tabindex="-1" data-mode="phone"><svg aria-hidden="true"><use href="#icon-phone-call"></use></svg>Teléfono</button>
     </div>
 
     <div class="card" id="sms-text-block" role="tabpanel" aria-labelledby="sms-tab-text">
-      <div class="subgrid">
-        <div>
-          <label class="field-label" for="sms-sender">Remitente / número (opcional)</label>
-          <input type="text" id="sms-sender" placeholder="Ej. +34 600 000 000 o «BBVA»">
-        </div>
-        <div></div>
-      </div>
+      <p class="hz-lead">Pega el SMS completo, incluido el enlace. No hace falta abrirlo.</p>
       <p class="hint" id="share-status" role="status" aria-live="polite" style="display:none;"></p>
+      <div class="hz-labelrow"><label class="field-label" for="sms-text">Texto del mensaje</label><button type="button" class="hz-paste" data-paste="sms-text" aria-label="Pegar el texto del mensaje">Pegar</button></div>
+      <textarea id="sms-text" rows="5" placeholder="Escribe o pega el SMS"></textarea>
       <div class="mt">
-        <label class="field-label" for="sms-text">Texto del mensaje</label>
-        <textarea id="sms-text" rows="5" placeholder="Correos: su paquete esta retenido en aduana, complete el pago aqui: http://correos-tasas.tk/abc123"></textarea>
+        <label class="field-label" for="sms-sender">Remitente (opcional)</label>
+        <input type="text" id="sms-sender" placeholder="Nombre o número">
       </div>
-      <div class="row mt">
+      <div class="row mt hz-actions">
         <button class="btn" id="sms-analyze-btn">Analizar SMS</button>
         <button class="btn ghost" id="sms-clear-btn">Limpiar</button>
       </div>
-
-      <details class="eli5-details vg-mt-3-5">
-        <summary class="eli5-summary">¿Qué revisamos?</summary>
-        <p class="hint vg-mt-2">Buscamos patrones de smishing: lenguaje de presión, suplantación del remitente, enlaces acortados u ocultos, números de tarificación especial y datos de tarjeta con formato válido.</p>
-      </details>
     </div>
 
     <div class="card" id="sms-phone-block" role="tabpanel" aria-labelledby="sms-tab-phone" style="display:none;">
-      <label class="field-label" for="phone-input">Número de teléfono</label>
-      <input type="text" id="phone-input" placeholder="+216 12 345 678, 807 517 xxx, 691 234 567…">
-      <div class="row mt">
+      <p class="hz-lead">Escribe el número tal como aparece en la llamada. Incluye el prefijo del país si lo conoces.</p>
+      <div class="hz-labelrow"><label class="field-label" for="phone-input">Número de teléfono</label><button type="button" class="hz-paste" data-paste="phone-input" aria-label="Pegar el número de teléfono">Pegar</button></div>
+      <input type="tel" id="phone-input" autocomplete="off" placeholder="Escribe o pega el número">
+      <div class="row mt hz-actions">
         <button class="btn" id="phone-analyze-btn">Analizar número</button>
         <button class="btn ghost" id="phone-clear-btn">Limpiar</button>
       </div>
-
-      <details class="eli5-details vg-mt-3-5">
-        <summary class="eli5-summary">¿Qué revisamos?</summary>
-        <p class="hint vg-mt-2">Comprueba el prefijo internacional, tarificación especial y patrones típicos de estafa telefónica (llamadas que hacen sonar el teléfono y cuelgan esperando que devuelvas la llamada, números cortos, números con formato inválido).</p>
-      </details>
     </div>
 
     <details class="eli5-details" style="margin:14px 0 0;">
@@ -1084,10 +1069,9 @@
     <div id="sms-results" aria-live="polite" aria-atomic="false"></div>
   </section>
 
-  <section class="panel" id="panel-archivos">
+  <section class="panel hz-module" id="panel-archivos">
     <button type="button" class="contextual-back-btn" data-back-to="analizar"><svg aria-hidden="true"><use href="#icon-arrow-left"/></svg>Comprobar</button>
-    <h2 class="panel-title">Selecciona el archivo antes de abrirlo.</h2>
-    <p class="panel-sub">Revisa el archivo <b>antes de abrirlo</b>, en busca de cosas escondidas dentro. <span class="only-avanzado">(Datos añadidos tras el final del archivo, macros y scripts que se ejecutan al abrir, contenido empaquetado/ofuscado, hipervínculos a dominios externos, y discordancias entre la extensión y el contenido real.)</span></p>
+    <header class="hz-head"><h2 class="panel-title">Archivo</h2><p class="panel-sub">Elige cómo comprobarlo.</p></header>
 
     <div class="tabbtn-inline" role="tablist" aria-label="¿Qué archivo tienes?" id="archivos-type-grid">
       <button role="tab" id="archivos-tab-image" aria-selected="true" aria-controls="archivos-image-block" tabindex="0" class="active" data-mode="image"><svg aria-hidden="true"><use href="#icon-image"></use></svg>Imagen</button>
@@ -1098,8 +1082,9 @@
     </div>
 
     <div class="card" id="archivos-image-block" role="tabpanel" aria-labelledby="archivos-tab-image">
-      <label class="field-label" for="image-file">Selecciona una imagen</label>
-      <input type="file" id="image-file" accept="image/jpeg,image/png,image/gif,image/bmp,image/webp,image/svg+xml,.jpg,.jpeg,.png,.gif,.bmp,.webp,.svg">
+      <p class="hz-lead">Selecciona una imagen para revisarla.</p>
+      <div class="hz-file"><input type="file" id="image-file" accept="image/jpeg,image/png,image/gif,image/bmp,image/webp,image/svg+xml,.jpg,.jpeg,.png,.gif,.bmp,.webp,.svg" class="hz-input" aria-describedby="image-file-name"><label for="image-file"><svg aria-hidden="true"><use href="#icon-image"></use></svg><span class="hz-file-title">Elegir imagen</span><span class="hz-file-sub">JPG, PNG, GIF, BMP, WEBP o SVG</span><span class="hz-file-name" id="image-file-name"></span></label></div>
+      <details class="hz-fold"><summary>Formatos y límites</summary>
       <p class="only-basico hint mt"><svg aria-hidden="true" class="vg-icon"><use href="#icon-search"></use></svg>Admitimos JPG, PNG, GIF, BMP, WEBP y SVG. Comprobamos si la imagen esconde algo dentro, si en realidad es otra cosa disfrazada de imagen (por ejemplo, un programa) y si guarda datos que no sabías que llevaba, como el lugar exacto donde se tomó. Si quieres ver exactamente qué se revisa en cada formato, activa el <b class="vg-strong">modo Técnico</b> en Ajustes.</p>
       <div class="hint mt only-avanzado" style="line-height:1.7;">
         <b class="vg-strong">Formatos admitidos y qué se comprueba en cada uno:</b>
@@ -1120,7 +1105,8 @@
         </ul>
         En todos los casos se comprueba además si el contenido real coincide con la extensión declarada (para detectar, por ejemplo, un ejecutable o script disfrazado de imagen).
       </div>
-      <div class="row mt">
+      <p class="hint">Tamaño máximo por archivo: 50 MB. En imágenes se comprueban además las dimensiones antes de abrirlas (hasta 30.000 px por lado y 150 megapíxeles).</p></details>
+      <div class="row mt hz-actions">
         <label class="chip" style="display:inline-flex;gap:6px;align-items:center;margin:6px 0;"><input type="checkbox" id="image-ocr-opt"> <span>Reconocer también el texto de la imagen (OCR; descarga el motor la primera vez)</span></label>
         <button class="btn" id="image-analyze-btn">Analizar imagen</button>
         <button class="btn ghost" id="image-clear-btn">Limpiar</button>
@@ -1129,20 +1115,18 @@
     </div>
 
     <div class="card" id="archivos-qr-block" role="tabpanel" aria-labelledby="archivos-tab-qr" style="display:none;">
-      <p class="hint"><b class="vg-strong">Escanéalo sin abrirlo.</b> Los códigos QR ocultan su contenido real hasta que se escanean — es la base del "quishing" (phishing por QR). Vigía decodifica el código <b>sin abrir ni seguir</b> lo que contiene, y te muestra el resultado antes de que decidas hacer nada con él.</p>
       <div class="subgrid mt">
         <div>
-          <label class="field-label" for="qr-file">Subir imagen con un QR</label>
-          <input type="file" id="qr-file" accept="image/*">
+          <p class="hz-lead">Elige una imagen que contenga el código o haz una foto.</p>
+      <div class="hz-file"><input type="file" id="qr-file" accept="image/*" class="hz-input" aria-describedby="qr-file-name"><label for="qr-file"><svg aria-hidden="true"><use href="#icon-image"></use></svg><span class="hz-file-title">Elegir imagen</span><span class="hz-file-sub">Selecciona una captura o una foto</span><span class="hz-file-name" id="qr-file-name"></span></label></div>
         </div>
         <div>
-          <label class="field-label" for="qr-camera-file">O hacer una foto ahora</label>
-          <input type="file" id="qr-camera-file" accept="image/*" capture="environment">
+          <div class="hz-file hz-file--link"><input type="file" id="qr-camera-file" accept="image/*" capture="environment" class="hz-input" aria-describedby="qr-camera-file-name"><label for="qr-camera-file"><svg aria-hidden="true"><use href="#icon-camera"></use></svg><span class="hz-file-title">Hacer una foto</span><span class="hz-file-name" id="qr-camera-file-name"></span></label></div>
         </div>
       </div>
-      <div class="row mt qr-actions-row">
-        <button class="btn" id="qr-analyze-btn">Analizar QR subido</button>
-        <button class="btn ghost" id="qr-live-btn"><svg aria-hidden="true" style="width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px;margin-right:6px;"><use href="#icon-camera"></use></svg>Escanear en directo con la cámara</button>
+      <div class="row mt qr-actions-row hz-actions">
+        <button class="btn" id="qr-analyze-btn">Analizar QR</button>
+        <button class="btn ghost hz-live" id="qr-live-btn"><svg aria-hidden="true" style="width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px;margin-right:6px;"><use href="#icon-camera"></use></svg>Escanear en directo</button>
         <button class="btn ghost" id="qr-clear-btn">Limpiar</button>
         <span id="qr-status" class="hint" role="status" aria-live="polite"></span>
       </div>
@@ -1155,11 +1139,13 @@
     </div>
 
     <div class="card" id="archivos-exe-block" role="tabpanel" aria-labelledby="archivos-tab-exe" style="display:none;">
-      <label class="field-label" for="exe-file">Selecciona un ejecutable o script</label>
-      <input type="file" id="exe-file" accept=".exe,.dll,.scr,.com,.msi,.bat,.cmd,.vbs,.vbe,.js,.jse,.wsf,.ps1,.psm1,.sh,.py,.jar,.hta,.elf,.bin">
+      <p class="hz-lead">Selecciona el programa para revisarlo sin ejecutarlo.</p>
+      <div class="hz-file"><input type="file" id="exe-file" accept=".exe,.dll,.scr,.com,.msi,.bat,.cmd,.vbs,.vbe,.js,.jse,.wsf,.ps1,.psm1,.sh,.py,.jar,.hta,.elf,.bin" class="hz-input" aria-describedby="exe-file-name"><label for="exe-file"><svg aria-hidden="true"><use href="#icon-code"></use></svg><span class="hz-file-title">Elegir programa o script</span><span class="hz-file-sub">EXE, DLL, scripts y otros</span><span class="hz-file-name" id="exe-file-name"></span></label></div>
+      <details class="hz-fold"><summary>Formatos y límites</summary>
       <p class="hint mt only-basico"><svg aria-hidden="true" class="vg-icon"><use href="#icon-search"></use></svg>Admitimos ejecutables de Windows/Linux/macOS y los scripts más comunes (.bat, .vbs, .js, .ps1, .sh, .py…). Comprobamos si el archivo esconde algo, si se hace pasar por otra cosa, si tiene un aspecto "sospechosamente aleatorio" (típico de algo oculto), y si el código contiene instrucciones peligrosas conocidas — todo <b class="vg-strong">sin ejecutarlo en ningún momento</b>. Para ver el detalle técnico exacto de cada comprobación, activa el <b class="vg-strong">modo Técnico</b> en Ajustes.</p>
       <p class="hint mt only-avanzado">Windows (.exe/.dll/.scr), scripts (.bat/.vbs/.js/.ps1/.sh/.py/.hta…) y binarios Linux/macOS. Se analiza la cabecera real del binario, señales de empaquetado/ofuscación (entropía, secciones de packers conocidos), firma digital declarada, y patrones de código peligroso en scripts, sin ejecutar nada en ningún momento.</p>
-      <div class="row mt">
+      <p class="hint">Tamaño máximo por archivo: 50 MB.</p></details>
+      <div class="row mt hz-actions">
         <button class="btn" id="exe-analyze-btn">Analizar ejecutable/script</button>
         <button class="btn ghost" id="exe-clear-btn">Limpiar</button>
         <span id="exe-status" class="hint" role="status" aria-live="polite"></span>
@@ -1167,11 +1153,13 @@
     </div>
 
     <div class="card" id="archivos-archive-block" role="tabpanel" aria-labelledby="archivos-tab-archive" style="display:none;">
-      <label class="field-label" for="archive-file">Selecciona un archivo comprimido</label>
-      <input type="file" id="archive-file" accept=".zip,.jar,.rar,.7z,.tar,.gz,.tgz">
+      <p class="hz-lead">Selecciona el comprimido para revisarlo sin extraerlo.</p>
+      <div class="hz-file"><input type="file" id="archive-file" accept=".zip,.jar,.rar,.7z,.tar,.gz,.tgz" class="hz-input" aria-describedby="archive-file-name"><label for="archive-file"><svg aria-hidden="true"><use href="#icon-box"></use></svg><span class="hz-file-title">Elegir comprimido</span><span class="hz-file-sub">ZIP, TAR, RAR, 7z y otros</span><span class="hz-file-name" id="archive-file-name"></span></label></div>
+      <details class="hz-fold"><summary>Formatos y límites</summary>
       <p class="hint mt only-basico"><svg aria-hidden="true" class="vg-icon"><use href="#icon-search"></use></svg>Admitimos ZIP, JAR, TAR/TAR.GZ, RAR y 7z. Miramos dentro del comprimido para comprobar que ningún archivo intenta escribirse fuera de la carpeta donde lo descomprimes, que ningún archivo se hace pasar por un documento cuando en realidad es un programa, y que el propio comprimido no esté diseñado para colapsar tu dispositivo al abrirlo. Para ver el listado técnico completo, activa el <b class="vg-strong">modo Técnico</b> en Ajustes.</p>
       <p class="hint mt only-avanzado">ZIP/JAR y TAR(.gz) se listan por completo (nombres, tamaños, y el contenido real de cada archivo interno, no solo su extensión). RAR y 7z se identifican y se escanean en busca de nombres de archivo peligrosos visibles en cabeceras sin necesidad de descomprimir. Se comprueba también path traversal ("zip slip"), contraseñas y dobles extensiones.</p>
-      <div class="row mt">
+      <p class="hint">Tamaño máximo por archivo: 50 MB. El contenido interno tiene además límites de entradas, tamaño y profundidad.</p></details>
+      <div class="row mt hz-actions">
         <button class="btn" id="archive-analyze-btn">Analizar comprimido</button>
         <button class="btn ghost" id="archive-clear-btn">Limpiar</button>
         <span id="archive-status" class="hint" role="status" aria-live="polite"></span>
@@ -1179,11 +1167,13 @@
     </div>
 
     <div class="card" id="archivos-doc-block" role="tabpanel" aria-labelledby="archivos-tab-doc" style="display:none;">
-      <label class="field-label" for="doc-file">Selecciona un documento</label>
-      <input type="file" id="doc-file" accept=".doc,.docx,.docm,.dotm,.dot,.xls,.xlsx,.xlsm,.xltm,.ppt,.pptx,.pptm,.pdf,.rtf">
+      <p class="hz-lead">Selecciona un documento para revisarlo antes de abrirlo.</p>
+      <div class="hz-file"><input type="file" id="doc-file" accept=".doc,.docx,.docm,.dotm,.dot,.xls,.xlsx,.xlsm,.xltm,.ppt,.pptx,.pptm,.pdf,.rtf" class="hz-input" aria-describedby="doc-file-name"><label for="doc-file"><svg aria-hidden="true"><use href="#icon-file"></use></svg><span class="hz-file-title">Elegir documento</span><span class="hz-file-sub">PDF, Word, Excel y otros formatos</span><span class="hz-file-name" id="doc-file-name"></span></label></div>
+      <details class="hz-fold"><summary>Formatos y límites</summary>
       <p class="hint mt only-basico"><svg aria-hidden="true" class="vg-icon"><use href="#icon-search"></use></svg>Admitimos Word, Excel, PowerPoint y PDF. Comprobamos si el documento puede ejecutar algo automáticamente al abrirlo, si intenta descargar contenido de internet en secreto, o si incluye enlaces hacia fuera que conviene revisar antes de confiar en él. El resultado te dirá primero si es seguro abrirlo y qué hacer; el detalle técnico completo queda disponible activando el <b class="vg-strong">modo Técnico</b> en Ajustes.</p>
       <p class="hint mt only-avanzado">Formatos admitidos: Word/Excel/PowerPoint (.doc/.docx/.docm, .xls/.xlsx/.xlsm, .ppt/.pptx/.pptm) y PDF. Se busca la presencia de macros, acciones automáticas, JavaScript embebido, objetos OLE, plantillas remotas e hipervínculos externos.</p>
-      <div class="row mt">
+      <p class="hint">Tamaño máximo por archivo: 50 MB.</p></details>
+      <div class="row mt hz-actions">
         <button class="btn" id="doc-analyze-btn">Analizar documento</button>
         <button class="btn ghost" id="doc-clear-btn">Limpiar</button>
         <span id="doc-status" class="hint" role="status" aria-live="polite"></span>
@@ -1346,6 +1336,7 @@
 <script src="js/ui/pwned-passwords.js"></script>
 
 <script src="js/ui/keyboard.js"></script>
+<script src="js/ui/horizonte.js"></script>
 
 <script src="js/ui/incident-response.js"></script>
 

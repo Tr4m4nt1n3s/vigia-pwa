@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('ui/navigation@v237');
+(self.__vigiaParts = self.__vigiaParts || []).push('ui/navigation@v238');
 /* ============ Navegación de pestañas ============ */
 const tabButtons = document.querySelectorAll('nav.tabs button');
 // Módulos que ya no tienen su propio botón en la barra principal (son "hijos" de Analizar o de
@@ -655,7 +655,10 @@ if(!navigator.onLine){
 (function vgFaro(){
   const panel = document.getElementById('tech-panel'), help = document.getElementById('faro-help');
   if(!panel || !help) return;
-  document.querySelectorAll('#analizar-grid [data-short]').forEach(card=>{
+  /* v238: Inicio conserva su propio orden aunque Comprobar agrupe las opciones por familias. */
+  ['url','sms/text','email','archivos/image','apps','archivos/qr'].forEach(key=>{
+    const [route, sub] = key.split('/');
+    const card = document.querySelector('#analizar-grid [data-short][data-route="'+route+'"]'+(sub ? '[data-submode="'+sub+'"]' : ''));
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'tech-cell';
     b.dataset.route = card.dataset.route; if(card.dataset.submode) b.dataset.submode = card.dataset.submode;

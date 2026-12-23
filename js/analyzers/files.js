@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/files@v237');
+(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/files@v238');
 /* =========================================================================
    MÓDULO 5 — Análisis de archivos: imágenes y documentos ofimáticos/PDF
    ========================================================================= */
@@ -3075,7 +3075,8 @@ async function startQrCamera(){
     schedule();
   }catch(err){
     if(run.isStale(err) || !run.alive()){ if(qrLive === ctl && !ctl.stopping) stopQrCamera(run.reason || 'cancelled'); return; }   // v234: cancelada mientras se esperaba el permiso o la cámara
-    run.fail(`<p class="hint">No se pudo acceder a la cámara (${escapeHtml(err.message||'permiso denegado')}). Puedes usar en su lugar el campo "hacer una foto ahora", que abre la cámara nativa del sistema.</p>`);
+    const denied = err && (err.name === 'NotAllowedError' || err.name === 'SecurityError');   // v238
+    run.fail(`<p class="hint">${denied ? '<b>Permiso de cámara denegado.</b> Puedes permitirlo en los ajustes del navegador.' : '<b>Cámara no disponible</b> en este dispositivo o en uso por otra aplicación.'} Puedes usar «Hacer una foto» o «Elegir imagen».</p>`);
     if(qrLive === ctl && !ctl.stopping) stopQrCamera('error');
   }
 }
@@ -5103,7 +5104,7 @@ async function analyzeArchiveFile(file, opts){   // v234: opts.signal cancela de
    liberación de datos temporales (URLs blob:, informes, cachés de correo) y PDF con datos enmascarados. Ver el bloque «v209» al inicio de los scripts. */
 /* v213 — Technical Consolidation: componentes de terceros autohospedados (vendor/) con respaldo a CDN bajo consentimiento, extracción de cadenas
    en Web Worker para binarios grandes, exportación JSON + indicadores observados (IOC) y pruebas/documentación en tests/ y docs/. Ver el bloque «v213». */
-const VIGIA_BUILD = 'v237'; // versión de esta compilación; el nombre de caché del Service Worker (vigia-shell-v235) debe coincidir
+const VIGIA_BUILD = 'v238'; // versión de esta compilación; el nombre de caché del Service Worker (vigia-shell-v235) debe coincidir
 try{ const vEl = document.getElementById('vigia-version'); if(vEl) vEl.textContent = 'Vigía ' + VIGIA_BUILD; }catch(_){ /* sin pie */ }
 const ARTIFACT_EXT_KINDS = Object.freeze({
   png:'image', jpg:'image', jpeg:'image', gif:'image', bmp:'image', webp:'image', svg:'image',

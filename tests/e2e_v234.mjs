@@ -121,7 +121,7 @@ ok('[nueva ejecución] el estado final es «listo»', (await status('image-statu
 // ------------------------------------------------------------------------------------------------
 await reset(); await goImage();
 await ev(() => window.__gate('S.png')); await setImg('S.png'); await p.click('#image-analyze-btn'); await settle();
-await p.click('#archivos-tab-doc'); await settle(100);
+await p.selectOption('#hz-method-archivos', 'doc'); await settle(100);
 ok('[submodo] cambiar de submodo cancela la ejecución de imágenes', await ev(() => VigiaRuns.active().length === 0));
 await ev(() => window.__g['S.png'].res()); await settle(400);
 ok('[submodo] el resultado tardío no aparece en el panel del otro submodo', (await results()) === '' && (await histLen()) === 0);
@@ -129,7 +129,7 @@ ok('[submodo] el resultado tardío no aparece en el panel del otro submodo', (aw
 await reset(); await goImage();
 await ev(() => { window.__gate('A2.png'); window.__gate('doc.txt'); });
 await setImg('A2.png'); await p.click('#image-analyze-btn'); await settle();
-await p.click('#archivos-tab-doc'); await p.setInputFiles('#doc-file', { name: 'doc.txt', mimeType: 'text/plain', buffer: Buffer.from('Hola, documento ficticio.') });
+await p.selectOption('#hz-method-archivos', 'doc'); await p.setInputFiles('#doc-file', { name: 'doc.txt', mimeType: 'text/plain', buffer: Buffer.from('Hola, documento ficticio.') });
 await p.click('#doc-analyze-btn'); await settle();
 await ev(() => window.__g['doc.txt'].res()); await settle(600);
 const docHtml = await results();
@@ -179,7 +179,7 @@ await p.click('#qr-live-btn'); await p.waitForFunction(() => document.getElement
 ok('[cámara] activa: hay un flujo y una ejecución viva', await ev(() => qrLive !== null && VigiaRuns.active().some(r => r.key === 'qr-camera')));
 await p.click('#qr-live-btn', { force: true }); await settle(100);
 ok('[cámara] doble clic en «cámara»: sigue habiendo un único flujo', (await ev(() => window.__tracks.made)) === 1);
-await p.click('#archivos-tab-exe'); await settle(150);
+await p.selectOption('#hz-method-archivos', 'exe'); await settle(150);
 const t6b = await ev(() => window.__tracks);
 ok('[cámara] cambiar de submodo cierra la cámara y libera las pistas', t6b.stopped === t6b.made && await ev(() => qrLive === null), t6b);
 await ev(() => activateTab('archivos', 'qr')); await ev(() => { window.__tracks = { made: 0, stopped: 0 }; });
