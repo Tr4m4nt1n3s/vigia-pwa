@@ -16,7 +16,7 @@ Versión v238, build 1374522911ab, sobre v237 build c98cc2d45958. Entrega para r
 - clipboard-read=(self) aprobado en la auditoría. El resto de restricciones no cambia.
 
 ## Desviaciones respecto a la guía
-- La cabecera y navegación globales siguen como en v237 (fuera del alcance).
+- La cabecera Faro pasa a ser global (ver V238_CABECERA_FARO.md).
 - El método se llama «Código QR», no «Imagen del QR».
 - El aviso «Tu privacidad es importante» de Comprobar se sustituye por la línea de privacidad de la guía.
 - Los textos de ayuda difieren de las láminas para ajustarse a lo que hacen los motores.

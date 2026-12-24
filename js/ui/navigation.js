@@ -244,7 +244,7 @@ function setupTablistKeyboardNav(tablist){
     if(next){
       e.preventDefault();
       next.focus();
-      next.click();
+      if(!(tablist.id === 'nav-tabs-list' && window.matchMedia('(max-width:680px)').matches)) next.click();   // v238
     }
   });
 }
@@ -261,6 +261,8 @@ function updateNavToggle(navName){
   document.getElementById('nav-toggle-btn')?.setAttribute('aria-label', 'Menú, sección actual '+sectionName);
   if(icon) icon.querySelector('use')?.setAttribute('href', '#'+(NAV_TAB_ICON[navName] || 'icon-home'));
   // Se colapsa sola al elegir pestaña — el usuario ya ha hecho lo que quería abrirla para hacer.
+  const menu = document.querySelector('.nav-wrap');
+  if(menu?.classList.contains('nav-expanded') && menu.contains(document.activeElement)) document.getElementById('nav-toggle-btn')?.focus({preventScroll:true});
   document.querySelector('.nav-wrap')?.classList.remove('nav-expanded');
   document.getElementById('nav-toggle-btn')?.setAttribute('aria-expanded', 'false');
 }
@@ -684,22 +686,8 @@ if(!navigator.onLine){
   const scene = inicio.querySelector('.faro-scene'), cta = inicio.querySelector('.faro-cta');
   /* v237: la separación exterior es un bloque propio en flujo, fuera de la altura del paisaje. */
   const gap = document.createElement('div'); gap.className = 'faro-gap'; gap.setAttribute('aria-hidden','true');
-  const head = document.querySelector('.vg-head'), brand = head.querySelector('.brand');
-  const nav = head.querySelector('.nav-wrap'), tools = head.querySelector('.vg-tools'), topbar = head.querySelector('.topbar');
-  /* En una fila el tema va tras las pestañas también en el DOM (orden de Tab = orden visual). */
-  function header(active){
-    head.classList.remove('dos-filas');
-    const wide = active && window.matchMedia('(min-width:681px)').matches;
-    const two = wide && nav.offsetTop >= brand.offsetTop + brand.offsetHeight;
-    head.classList.toggle('dos-filas', two);
-    const focused = tools.contains(document.activeElement) ? document.activeElement : null;
-    if(wide && !two){ if(nav.nextElementSibling !== tools) nav.after(tools); }
-    else if(tools.parentElement !== topbar) topbar.append(tools);
-    focused?.focus({preventScroll:true});
-  }
   function fit(){
     const active = inicio.classList.contains('active');
-    header(active);
     if(!active) return;
     const inside = !document.body.classList.contains('mode-avanzado') && window.matchMedia('(min-width:761px)').matches;
     const last = inside ? cta : scene;
@@ -717,4 +705,43 @@ if(!navigator.onLine){
   window.addEventListener('resize', fit); document.fonts?.ready.then(fit); fit();
   window.addEventListener('resize', place);
   window.addEventListener('load', ()=>requestAnimationFrame(()=>document.body.classList.add('vg-fade-ready')));
+})();
+
+/* v238: distribución de la cabecera, igual en todas las pantallas. */
+(function vgHeader(){
+  const head = document.querySelector('.vg-head'); if(!head) return;
+  const brand = head.querySelector('.brand'), wrap = head.querySelector('.nav-wrap'), tabs = wrap.querySelector('nav.tabs');
+  const tools = head.querySelector('.vg-tools'), topbar = head.querySelector('.topbar'), toggle = document.getElementById('nav-toggle-btn');
+  const mobile = window.matchMedia('(max-width:680px)');
+  /* En una fila el tema va tras las pestañas también en el DOM (orden de Tab = orden visual). */
+  function layout(){
+    head.classList.remove('dos-filas'); tabs.classList.remove('tabs-rejilla');
+    const wide = !mobile.matches;
+    const two = wide && wrap.offsetTop >= brand.offsetTop + brand.offsetHeight;
+    head.classList.toggle('dos-filas', two);
+    const focused = tools.contains(document.activeElement) ? document.activeElement : null;
+    if(wide && !two){ if(wrap.nextElementSibling !== tools) wrap.after(tools); }
+    else if(tools.parentElement !== topbar) topbar.append(tools);
+    focused?.focus({preventScroll:true});
+    /* Si las pestañas no caben en una línea, dos filas de tres en lugar de una suelta. */
+    if(wide && new Set([...tabs.children].map(t=>t.offsetTop)).size > 1) tabs.classList.add('tabs-rejilla');
+  }
+  const close = ()=>{ wrap.classList.remove('nav-expanded'); toggle.setAttribute('aria-expanded','false'); };
+  /* Abierto con teclado: el foco va a la sección actual. */
+  toggle.addEventListener('click', e=>{ if(e.detail === 0 && wrap.classList.contains('nav-expanded')) tabs.querySelector('[aria-selected="true"]')?.focus(); });
+  document.addEventListener('keydown', e=>{
+    if(e.key !== 'Escape' || e.defaultPrevented || document.querySelector('[aria-modal="true"]:not([style*="display:none"]):not([hidden])')?.getClientRects().length || !mobile.matches || !wrap.classList.contains('nav-expanded')) return;
+    e.preventDefault(); close(); toggle.focus();
+  });
+  let last = null;
+  document.addEventListener('focusin', e=>{ last = e.target; });
+  mobile.addEventListener('change', ()=>{
+    const inMenu = wrap.contains(last), onToggle = last === toggle;
+    close(); layout();
+    if(mobile.matches && inMenu) toggle.focus({preventScroll:true});
+    else if(!mobile.matches && onToggle) tabs.querySelector('[aria-selected="true"]')?.focus({preventScroll:true});
+  });
+  const ro = new ResizeObserver(layout); ro.observe(head); ro.observe(document.body);
+  new MutationObserver(layout).observe(document.body, { attributes:true, attributeFilter:['class'] });
+  window.addEventListener('resize', layout); document.fonts?.ready.then(layout); layout();
 })();

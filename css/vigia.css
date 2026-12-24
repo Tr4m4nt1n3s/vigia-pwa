@@ -460,8 +460,8 @@ nav.tabs button[aria-selected="true"]{
   .nav-toggle-chevron{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:1.6;
     stroke-linecap:round;stroke-linejoin:round;color:var(--text-dim);transition:transform .2s ease;flex:none;}
   .nav-toggle-btn[aria-expanded="true"] .nav-toggle-chevron{transform:rotate(180deg);}
-  .nav-wrap{max-height:0;overflow:hidden;transition:max-height .25s ease;margin-bottom:0;}
-  .nav-wrap.nav-expanded{max-height:400px;}
+  .nav-wrap{display:none;margin-bottom:0;}
+  .nav-wrap.nav-expanded{display:block;}
   /* Petición del usuario: el chip "en línea"/"sin conexión" de la cabecera ocupaba espacio
      valioso en móvil sin aportar gran cosa (la propia app ya avisa si algo falla por falta
      de red al analizar). Se mantiene en escritorio, donde sí hay sitio de sobra. El chip de
@@ -1371,11 +1371,13 @@ div:has(> #private-mode-chip){flex-shrink:1!important;margin-left:auto;}
 @media(max-width:680px){
   .topbar{flex-wrap:wrap;gap:8px;padding:12px 18px 8px;}
   .topbar .nav-toggle-btn{width:auto;margin:0;min-height:44px;gap:8px;}
-  .topbar .nav-toggle-btn .tab-icon,.topbar .nav-toggle-chevron,body:has(#panel-inicio.active) .nav-toggle-label{display:none;}
+  .topbar .nav-toggle-btn .tab-icon,.topbar .nav-toggle-chevron,body .vg-head .nav-toggle-label{display:none;}
   .nav-toggle-menu::after{content:" ≡";font-size:1.3em;}
 }
-body:has(#panel-inicio.active){--faro-ink:#0A2B2C;--faro-accent:#005E50;--faro-on:#FAFAF5;--faro-page:#FAFAF5;--faro-panel:#FFFFFF;--faro-soft:#E2F3EC;--faro-line:#8FB3AA;position:relative;isolation:isolate;background:var(--faro-page);}
-body.theme-dark:has(#panel-inicio.active){--faro-ink:#F2FAF8;--faro-accent:#83F1CD;--faro-on:#081D24;--faro-page:#081D24;--faro-panel:#112E36;--faro-soft:#17393F;--faro-line:#3F666A;}
+/* v238: la paleta Faro es global porque la cabecera lo es; el paisaje sigue siendo solo de Inicio. */
+body{--faro-ink:#0A2B2C;--faro-accent:#005E50;--faro-on:#FAFAF5;--faro-page:#FAFAF5;--faro-panel:#FFFFFF;--faro-soft:#E2F3EC;--faro-line:#8FB3AA;}
+body.theme-dark{--faro-ink:#F2FAF8;--faro-accent:#83F1CD;--faro-on:#081D24;--faro-page:#081D24;--faro-panel:#112E36;--faro-soft:#17393F;--faro-line:#3F666A;}
+body:has(#panel-inicio.active){position:relative;isolation:isolate;background:var(--faro-page);}
 body:has(#panel-inicio.active) .faro-bg{display:block;position:absolute;top:0;left:0;right:0;z-index:-1;pointer-events:none;--art:min(275px,70.5vw);--tw:191/275;}
 body.mode-avanzado:has(#panel-inicio.active) .faro-bg{--art:min(206px,52.8vw);--tw:191/206;}
 .faro-bg i{display:block;width:0;height:var(--art);}
@@ -1402,24 +1404,24 @@ body.vg-fade-ready :is(.faro-title,.faro-title em,.faro-sub,.brand h1){transitio
 .vg-no-motion .faro-bg::after,.vg-no-motion :is(.faro-title,.faro-title em,.faro-sub,.brand h1){transition:none!important;}
 
 /* Cabecera de Inicio */
-body:has(#panel-inicio.active) .topbar{background:none;border:0;box-shadow:none;backdrop-filter:none;}
-body:has(#panel-inicio.active) .brand h1{color:var(--faro-ink);font-weight:700;}
-body:has(#panel-inicio.active) .brand>div{display:flex;flex-wrap:wrap;align-items:center;column-gap:8px;}
-body:has(#panel-inicio.active) .brand small{margin:0;color:var(--faro-accent);background:var(--faro-soft);}
-body:has(#panel-inicio.active) :is(#theme-toggle-btn,#nav-toggle-btn){min-width:44px;min-height:44px;background:none;border-color:transparent;color:var(--faro-ink);box-shadow:none;}
+body .vg-head .topbar{background:none;border:0;box-shadow:none;backdrop-filter:none;}
+body .vg-head .brand h1{color:var(--faro-ink);font-weight:700;}
+body .vg-head .brand>div{display:flex;flex-wrap:wrap;align-items:center;column-gap:8px;}
+body .vg-head .brand small{margin:0;color:var(--faro-accent);background:var(--faro-soft);}
+body .vg-head :is(#theme-toggle-btn,#nav-toggle-btn){min-width:44px;min-height:44px;background:none;border-color:transparent;color:var(--faro-ink);box-shadow:none;}
 @media(min-width:681px){
-  body:has(#panel-inicio.active) .vg-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;max-width:1176px;margin:0 auto;padding:14px 20px 0;box-sizing:border-box;}
-  body:has(#panel-inicio.active) .topbar{display:contents;}
-  body:has(#panel-inicio.active) .brand{flex:0 0 auto;order:1;}
-  body:has(#panel-inicio.active) .nav-wrap{order:2;flex:1 1 auto;margin:0;padding:0;border:0;background:none;box-shadow:none;position:static;max-width:none;}
-  body:has(#panel-inicio.active) .vg-tools{order:3;margin-left:auto;}
-  body:has(#panel-inicio.active) .vg-flags{order:5;flex-basis:100%;padding:0;}
-  body:has(#panel-inicio.active) .nav-scroll-btn,body:has(#panel-inicio.active) .nav-wrap::before,body:has(#panel-inicio.active) .nav-wrap::after{display:none;}
-  body:has(#panel-inicio.active) .tabs{flex-wrap:wrap;justify-content:center;overflow:visible;border:0;background:none;margin:0;padding:0;mask-image:none;-webkit-mask-image:none;}
-  body:has(#panel-inicio.active) .tabs button{border:0;border-radius:99px;background:none;box-shadow:none;color:var(--faro-ink);min-height:44px;padding:8px 14px;}
-  body:has(#panel-inicio.active) .tabs button::before,body:has(#panel-inicio.active) .tabs button::after{display:none;}
-  body:has(#panel-inicio.active) .tabs button[aria-selected="true"]{background:var(--faro-ink);color:var(--faro-page);}
-  body:has(#panel-inicio.active) .tabs .tab-icon{display:none;}
+  body .vg-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;max-width:1176px;margin:0 auto;padding:14px 20px 0;box-sizing:border-box;}
+  body .vg-head .topbar{display:contents;}
+  body .vg-head .brand{flex:0 0 auto;order:1;}
+  body .vg-head .nav-wrap{order:2;flex:1 1 auto;margin:0;padding:0;border:0;background:none;box-shadow:none;position:static;max-width:none;}
+  body .vg-head .vg-tools{order:3;margin-left:auto;}
+  body .vg-head .vg-flags{order:5;flex-basis:100%;padding:0;}
+  body .vg-head .nav-scroll-btn,body .vg-head .nav-wrap::before,body .vg-head .nav-wrap::after{display:none;}
+  body .vg-head .tabs{flex-wrap:wrap;justify-content:center;overflow:visible;border:0;background:none;margin:0;padding:0;mask-image:none;-webkit-mask-image:none;}
+  body .vg-head .tabs button{border:0;border-radius:99px;background:none;box-shadow:none;color:var(--faro-ink);min-height:44px;padding:8px 14px;}
+  body .vg-head .tabs button::before,body .vg-head .tabs button::after{display:none;}
+  body .vg-head .tabs button[aria-selected="true"]{background:var(--faro-ink);color:var(--faro-page);}
+  body .vg-head .tabs .tab-icon{display:none;}
 }
 body:has(#panel-inicio.active) main{max-width:1176px;padding-top:0;}
 
@@ -1486,8 +1488,8 @@ body:has(#local-only-chip:not([style*="none"])) .p-local{display:inline;}
 #panel-inicio .tech-wrap{margin:0 0 20px;}
 @media(min-width:761px){#panel-inicio .faro-cta{margin-bottom:0;}body.mode-avanzado #panel-inicio .faro-cta{margin:0;}}
 @media(min-width:681px){
-  body:has(#panel-inicio.active) .vg-head.dos-filas .vg-tools{order:1;margin-left:auto;}
-  body:has(#panel-inicio.active) .vg-head.dos-filas .nav-wrap{order:4;flex-basis:100%;}
+  body .vg-head.dos-filas .vg-tools{order:1;margin-left:auto;}
+  body .vg-head.dos-filas .nav-wrap{order:4;flex-basis:100%;}
 }
 /* Entrada de Inicio solo con opacidad: no altera las medidas. */
 @media(prefers-reduced-motion:no-preference){#panel-inicio.active{animation-name:vg-faro-in;}}
@@ -1636,3 +1638,18 @@ body.theme-dark .hz-head{background-image:url("../assets/faro/ondas-noche.svg");
 }
 .hz-paste-msg{margin:0 0 8px;color:var(--hz-ink);font-size:calc(14px * var(--fs-scale));line-height:1.45;}
 .hz-paste-msg:empty{margin:0;}
+
+/* ---------- v238: cabecera Faro global ---------- */
+@media(min-width:681px){html{overflow-y:scroll;}}   /* sin saltos horizontales entre pantallas cortas y largas */
+.vg-head :is(button,[role="tab"]):focus-visible{outline:3px solid var(--faro-accent);outline-offset:2px;}
+@media(min-width:681px){
+  body .vg-head .tabs.tabs-rejilla{display:grid;grid-template-columns:repeat(3,auto);justify-content:center;column-gap:8px;row-gap:4px;}
+}
+@media(max-width:680px){ .vg-head nav.tabs button{min-width:44px;overflow-wrap:anywhere;} }
+/* Menú móvil (hasta 680 px, el mismo corte que el botón): rejilla sin recortes. */
+@media(max-width:680px){
+  .vg-head nav.tabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(calc(92px * var(--fs-scale)),1fr));overflow:visible;padding:6px 8px;gap:6px;mask-image:none;-webkit-mask-image:none;}
+  .vg-head nav.tabs button{min-height:60px;padding:8px 4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;white-space:normal;border-radius:10px;border-bottom:none;}
+  .vg-head nav.tabs .tab-icon{width:19px;height:19px;margin-right:0;}
+  .vg-head .nav-scroll-btn{display:none;}
+}

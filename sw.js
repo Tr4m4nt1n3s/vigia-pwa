@@ -128,7 +128,7 @@ const SCOPE_URL  = new URL(self.registration.scope);      // p. ej. https://host
 const SCOPE_PATH = SCOPE_URL.pathname;                    // p. ej. /vigia-pwa/
 
 /* BEGIN INTEGRITY (generado por tools/build.mjs --write; no editar a mano). '' es el documento (index.html). */
-const BUILD_ID = '1374522911ab';
+const BUILD_ID = '9db5e6bc4259';
 const INTEGRITY = {
   '': 'sha384-NjpOnGoSpJzYKTBlib+qJoRwhw3FtFBO+ctqQDwY2wYeK2R4Cpd0z4WULFaBe6/E',
   'assets/faro/mar-escritorio-sencillo-dia.svg': 'sha384-976poza89KZSCMLfrXLJy1Sczzf5Q9c/ckOU/izslHRzpZhOT41AIdSz09aRhjfX',
@@ -149,7 +149,7 @@ const INTEGRITY = {
   'assets/faro/torre-movil-sencillo-noche.svg': 'sha384-EsZVITDpKAVq5MJLvQq8cYeM45z7NHtCqCUzXviNnukN2N4vY9Dt7BrEo2wVTh+E',
   'assets/faro/torre-movil-tecnico-dia.svg': 'sha384-2vezmRwBebxc6qctzXB6tCHfpcX3ZUA7xfd1LCTMkwG/bVfXmSdW8Pz2gCeUF9jU',
   'assets/faro/torre-movil-tecnico-noche.svg': 'sha384-XgMM1iltZyxOqE0Sdw1VwxciBU6ZiJjhh9GFsEUc30NSeFpm/IqwMV5G/y2AeVnD',
-  'css/vigia.css': 'sha384-q1zGawmbrry6MuIgbqmTVFGb/r0TGfwqnkbxoC/B7hb0lVJYKL46szdhF9WQ0mfE',
+  'css/vigia.css': 'sha384-U+Wv3C7LZBGxM8j4b0Z0Rr5uwXEaDXYssl/MhzXOelgOAc816h7XFFIhdy3rFXtU',
   'fonts/AtkinsonHyperlegibleNext-Bold.woff2': 'sha384-4YtkyjfcbUUO+dCpRDsbCnMpuLCUt9Hdahp2Z4VdSCCejWKCtuN2Ye7Yrh61y4uj',
   'fonts/AtkinsonHyperlegibleNext-Medium.woff2': 'sha384-7g6VM/qWDSN/I5daEcVS+NCXXZjViNrWgcOdym0+dFd2eFfRz33Zw1Y6WeBXuXia',
   'fonts/AtkinsonHyperlegibleNext-Regular.woff2': 'sha384-0J8+eAfhx4Z/cBoKjOO8SNmABU9Vk25s4WPqv9etTJq6YVmPo4k+SJpEyfkhtsoM',
@@ -177,7 +177,7 @@ const INTEGRITY = {
   'js/ui/incident-response.js': 'sha384-nevveduvcIs7qfB5gkkCX8BZnf+TaBWqNWiPKZfNhUa2T327MhDgi2bUVpSi5mb5',
   'js/ui/install-guide.js': 'sha384-yrkRKcbDKRK4NpJyTXQvHuiSoyjDb4i4JCQiFIKi0uLlKaelL46254SoyrnFmVfa',
   'js/ui/keyboard.js': 'sha384-b29zDbjoyL4+dyIgvvbUuq3BuX7eufS5JKsjcTiT6GmgnKAfkh576yus9Oa25w1b',
-  'js/ui/navigation.js': 'sha384-3deUP+ZV2G728zl2vrLDPZ6u8hqNxacnKUGHWoa79NRyeHBdJDNTU5v6tVoYV8a+',
+  'js/ui/navigation.js': 'sha384-AKc3ckqu702qsfRYbJYvELuUnpKjZf9RtsEqaab8CNJEZUUxmzbDgmpcdICJztNC',
   'js/ui/pwa.js': 'sha384-+xYbn/K82aEPaaGvK07SJ8joZJj7DHX1ZbGZJr5P2K39W/ld1gNb3gwaiR40PofD',
   'js/ui/pwned-passwords.js': 'sha384-iP5OjBHroI+LR9qB0gA6MUp0J7qdwajf6yrvHp/5KpnZNDyte4Na8XRNmujZA5bY',
   'manifest.json': 'sha384-lSD8eVXrEyfNgXJ50/5wkGGOllHBX0SYbgyHm38oYfvMdTUattG6KdOhAvnLlkT/',

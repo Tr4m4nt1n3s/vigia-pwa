@@ -181,6 +181,113 @@ for(const w of [320,360,375,390,430,768]) await t(`cabecera sin superposiciones 
   if(bad.length) console.log(`DETALLE ${w}: ${bad.length}/${combos}`, bad.slice(0,6));
   assert.equal(bad.length, 0);
 });
+/* ---------- Cabecera Faro global y menú ---------- */
+const NAV_VIEWS = ['inicio','analizar','sms','historial','guia','ajustes','contacto','email'];
+const headerState = () => {
+  const vis = e => e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
+  const box = e => { const r = e.getBoundingClientRect(); return [r.x, r.y + scrollY, r.width, r.height].map(Math.round); };
+  const style = e => { const s = getComputedStyle(e); return [s.color, s.backgroundColor, s.borderRadius, s.borderBottomWidth, s.fontSize, s.fontWeight, s.fontFamily].join('|'); };
+  const tabs = [...document.querySelectorAll('#nav-tabs-list [role="tab"]')], mobile = innerWidth <= 680, bad = [];
+  const parts = ['.brand-mark','.brand h1','.mode-badge','#theme-toggle-btn', mobile ? '#nav-toggle-btn' : '#nav-tabs-list'].map(s => document.querySelector(s));
+  if(!parts.every(vis)) bad.push('falta elemento');
+  const toggle = document.getElementById('nav-toggle-btn');
+  if(mobile){
+    if(tabs.some(vis)) bad.push('menú cerrado con opciones visibles');
+    if(vis(document.querySelector('.nav-toggle-label'))) bad.push('nombre de sección visible');
+    if(toggle.getAttribute('aria-expanded') !== 'false') bad.push('aria-expanded');
+  } else {
+    if(vis(toggle)) bad.push('botón de menú en escritorio');
+    const rects = tabs.map(x => x.getBoundingClientRect());
+    tabs.forEach((x, i) => { const a = rects[i]; if(!vis(x) || a.left < -.5 || a.right > innerWidth + .5 || x.scrollWidth > x.clientWidth + 1) bad.push('recortada:' + x.id);
+      if(vis(x.querySelector('.tab-icon'))) bad.push('icono:' + x.id);
+      for(const b of [...rects.slice(i + 1), ...['.brand','#theme-toggle-btn'].map(s => document.querySelector(s).getBoundingClientRect())]) if(Math.min(a.right,b.right) - Math.max(a.left,b.left) > .5 && Math.min(a.bottom,b.bottom) - Math.max(a.top,b.top) > .5) bad.push('solapa:' + x.id); });
+    const list = document.getElementById('nav-tabs-list'); if(list.scrollWidth > list.clientWidth + 1) bad.push('desplazamiento en pestañas');
+  }
+  for(const e of [toggle, document.getElementById('theme-toggle-btn'), ...tabs].filter(vis)){ const r = e.getBoundingClientRect(); if(r.width < 43.5 || r.height < 43.5) bad.push('<44:' + e.id); }
+  const selected = tabs.find(x => x.getAttribute('aria-selected') === 'true'), other = tabs.find(x => x !== selected);
+  return { bad, selected: selected.dataset.tab, sig: JSON.stringify({ boxes: parts.map(box), tabs: mobile ? [] : tabs.map(box), h1: style(parts[1]), badge: style(parts[2]), theme: style(parts[3]), on: mobile ? '' : style(selected), off: mobile ? '' : style(other) }) };
+};
+for(const w of [320,360,375,390,430,680,681,768,1024,1280,1440,1920]) await t(`cabecera global idéntica a Inicio a ${w} px (modos, temas, tamaños, indicadores)`, async () => {
+  const bad = []; let combos = 0;
+  for(const mode of ['basico','avanzado']) for(const theme of ['claro','oscuro']) for(const [priv, local] of [[0,0],[1,0],[0,1],[1,1]]){
+    const p = await open(w, 800, { mode, theme, hash:'#inicio', init:`localStorage.setItem('vigia_private_mode','${priv}'); localStorage.setItem('vigia_local_only','${local}');` });
+    await p.evaluate(() => { const s = new CSSStyleSheet(); s.replaceSync('*,*::before,*::after{transition:none!important}'); document.adoptedStyleSheets = [...document.adoptedStyleSheets, s]; });   // medir el estado final, no a mitad de la transición
+    for(const size of ['', 'text-large', 'text-xlarge']){
+      let ref;
+      for(const view of NAV_VIEWS){
+        await p.evaluate(([s, v]) => { document.body.classList.remove('text-large','text-xlarge'); if(s) document.body.classList.add(s); location.hash = v; scrollTo(0, 0); }, [size, view]); await p.waitForTimeout(40);
+        const r = await p.evaluate(headerState); combos++;
+        const expected = ['sms','email'].includes(view) ? 'analizar' : view;
+        if(r.selected !== expected) r.bad.push('activa:' + r.selected);
+        if(view === 'inicio') ref = r.sig; else if(r.sig !== ref){ const a = JSON.parse(ref), b = JSON.parse(r.sig); r.bad.push('distinta de Inicio: ' + Object.keys(a).filter(k => JSON.stringify(a[k]) !== JSON.stringify(b[k])).map(k => `${k} ${JSON.stringify(a[k])}→${JSON.stringify(b[k])}`).join('; ').slice(0,300)); }
+        if(r.bad.length) bad.push(`${mode}/${theme}/${priv}${local}/${size || 'normal'}/${view}: ${r.bad}`);
+      }
+    }
+    await done(p);
+  }
+  if(bad.length) console.log(`DETALLE ${w}: ${bad.length}/${combos}`, bad.slice(0,5));
+  assert.equal(bad.length, 0);
+});
+const active = p => p.evaluate(() => document.activeElement.id);
+const menuOpen = p => p.isVisible('#nav-tab-contacto');
+for(const theme of ['claro','oscuro']) await t(`menú móvil con teclado: cerrado, abrir, flechas, Escape, Intro (${theme})`, async () => {
+  const p = await open(390, 844, { theme, hash:'#historial' }), seen = [];
+  for(let i = 0; i < 60; i++){ await p.keyboard.press('Tab'); seen.push(await active(p)); }
+  assert.deepEqual(seen.filter(x => x.startsWith('nav-tab-')), []); assert.equal(await menuOpen(p), false);
+  assert.equal(await p.getByRole('tab', { name:'Contacto' }).count(), 0);
+  await p.focus('#nav-toggle-btn'); await p.keyboard.press('Enter');
+  assert.equal(await p.getAttribute('#nav-toggle-btn','aria-expanded'), 'true'); assert.equal(await p.getAttribute('#nav-toggle-btn','aria-controls'), 'nav-tabs-list'); assert.equal(await active(p), 'nav-tab-historial');
+  await p.keyboard.press('ArrowRight'); assert.equal(await active(p), 'nav-tab-guia'); assert.equal(await menuOpen(p), true);
+  assert.notEqual(await p.$eval('#nav-tab-guia', e => getComputedStyle(e).outlineStyle), 'none');
+  await p.keyboard.press('ArrowLeft'); await p.keyboard.press('End'); assert.equal(await active(p), 'nav-tab-contacto');
+  await p.keyboard.press('Shift+Tab'); assert.equal(await active(p), 'nav-tab-historial'); await p.keyboard.press('Tab');   // una sola parada de tabulación; Escape cierra también desde fuera
+  await p.keyboard.press('Escape'); assert.equal(await menuOpen(p), false); assert.equal(await active(p), 'nav-toggle-btn'); assert.equal(await p.getAttribute('#nav-toggle-btn','aria-expanded'), 'false');
+  await p.keyboard.press('Enter'); await p.keyboard.press('ArrowRight'); await p.keyboard.press('Enter'); await p.waitForTimeout(150);
+  assert.equal(await p.evaluate(() => location.hash), '#guia'); assert.equal(await menuOpen(p), false);
+  assert.equal(await p.evaluate(() => { const a = document.activeElement; return a !== document.body && a.getClientRects().length > 0; }), true);
+  assert.match(await p.getAttribute('#nav-toggle-btn','aria-label'), /sección actual Aprender/); await done(p);
+});
+await t('menú: cambio de orientación y de móvil a escritorio', async () => {
+  const p = await open(390, 844, { hash:'#ajustes' });
+  await p.focus('#nav-toggle-btn'); await p.keyboard.press('Enter');
+  await p.setViewportSize({ width:844, height:390 }); await p.waitForTimeout(250);
+  assert.equal(await p.isVisible('#nav-toggle-btn'), false); assert.equal(await menuOpen(p), true); assert.equal(await p.getAttribute('#nav-toggle-btn','aria-expanded'), 'false');
+  await p.focus('#nav-tab-ajustes'); await p.setViewportSize({ width:390, height:844 }); await p.waitForTimeout(250);
+  assert.equal(await menuOpen(p), false); assert.equal(await active(p), 'nav-toggle-btn');
+  await p.setViewportSize({ width:1280, height:850 }); await p.waitForTimeout(250); assert.equal(await active(p), 'nav-tab-ajustes');
+  await p.keyboard.press('ArrowRight'); await p.waitForTimeout(100); assert.equal(await p.evaluate(() => location.hash), '#contacto'); await done(p);
+});
+for(const [w,h] of [[320,568],[390,844],[680,400]]) await t(`menú abierto con texto Muy grande a ${w}×${h}: todas las opciones enteras`, async () => {
+  const p = await open(w, h, { size:'text-xlarge', hash:'#historial' }); await p.click('#nav-toggle-btn');
+  for(const id of ['inicio','analizar','historial','guia','ajustes','contacto']){
+    const tab = p.locator('#nav-tab-' + id); await tab.scrollIntoViewIfNeeded(); const b = await tab.boundingBox();
+    assert.ok(b && b.x >= 0 && b.x + b.width <= w && b.y >= 0 && b.y + b.height <= h + 1, id);
+    assert.equal(await tab.evaluate(e => { const r = document.createRange(); r.selectNodeContents(e.lastChild); return e.scrollWidth <= e.clientWidth + 1 && r.getClientRects().length === 1; }), true, id + ' partido');
+  }
+  if(shots) await p.screenshot({ path:path.join(shots, `60-menu-muy-grande-${w}.png`) }); await done(p);
+});
+await t('menú: movimiento reducido sin transiciones', async () => {
+  const p = await open(390, 844); await p.emulateMedia({ reducedMotion:'reduce' }); await p.click('#nav-toggle-btn');
+  assert.equal(await p.$eval('.nav-wrap', e => getComputedStyle(e).transitionDuration), '0s'); await done(p);
+});
+await t('Atrás y Adelante, resultados e incidente conservan cabecera y sección activa', async () => {
+  const p = await open(1280, 850, { hash:'#inicio' }), sel = () => p.$eval('#nav-tabs-list [aria-selected="true"]', e => e.dataset.tab);
+  const top = () => p.$eval('.brand', e => { const r = e.getBoundingClientRect(); return [Math.round(r.x), Math.round(r.y + scrollY)]; });
+  const ref = await top();
+  await p.click('#nav-tab-analizar'); await p.click('#analizar-grid [data-route="url"]'); await p.fill('#url-input','https://tienda.example/pedido'); await p.click('#url-analyze-btn'); await p.waitForSelector('#url-results .verdict');
+  assert.equal(await sel(), 'analizar'); assert.deepEqual(await top(), ref);
+  await p.goBack(); await p.waitForTimeout(150); assert.equal(await sel(), 'analizar'); await p.goForward(); await p.waitForTimeout(150); assert.equal(await sel(), 'analizar');
+  await p.click('#nav-tab-analizar'); await p.click('#analizar-grid [data-route="incidente"]'); await p.waitForTimeout(150); assert.deepEqual(await top(), ref);
+  assert.equal(await p.evaluate(headerState).then(r => r.bad.join()), ''); await done(p);
+});
+if(shots) for(const [w,h,n] of [[1280,850,'escritorio'],[390,844,'movil'],[768,1024,'768'],[320,640,'320-muy-grande']]) await t('capturas comparativas ' + n, async () => {
+  for(const theme of ['claro','oscuro']){
+    const p = await open(w, h, { theme, hash:'#inicio', size: w === 320 ? 'text-xlarge' : undefined });
+    for(const v of ['inicio','analizar','sms','historial','guia','ajustes','contacto']){ await p.evaluate(v => { location.hash = v; scrollTo(0,0); }, v); await p.waitForTimeout(700); await p.evaluate(() => document.activeElement.blur()); await p.screenshot({ path:path.join(shots, `70-${n}-${theme}-${v}.png`) }); }
+    if(w <= 680){ await p.evaluate(() => { location.hash = 'inicio'; }); await p.waitForTimeout(500); await p.screenshot({ path:path.join(shots, `80-${n}-${theme}-menu-cerrado.png`) }); await p.click('#nav-toggle-btn'); await p.waitForTimeout(300); await p.screenshot({ path:path.join(shots, `80-${n}-${theme}-menu-abierto.png`) }); }
+    await done(p);
+  }
+});
 await t('sin errores de página', () => assert.deepEqual(errors, []));
 await t('sin peticiones externas', () => assert.deepEqual(external, []));
 await br.close(); srv.close(); console.log(`${total} casos, ${fail} fallos`); process.exit(fail ? 1 : 0);
