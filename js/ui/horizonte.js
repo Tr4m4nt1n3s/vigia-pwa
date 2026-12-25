@@ -2,10 +2,11 @@
 /* v238: Comprobar y formularios Horizonte. Solo presentación y entrada de datos: no analiza, no consulta ni pide cámara.
    HELP es la única fuente de «¿Qué se revisa?» para móvil y escritorio. */
 (function vgHorizonte(){
+  const SHARE = 'En móviles compatibles puedes compartir un enlace o un mensaje directamente con Vigía. Elige Compartir y busca Vigía entre las aplicaciones disponibles. Si no aparece, copia el contenido y pégalo aquí.';
   const HELP = {
-    'sms/text':['Mensaje SMS','Vigía busca lenguaje de presión, suplantación del remitente, enlaces acortados u ocultos, números de tarificación especial y datos de tarjeta.','Vigía no lee tu bandeja de SMS.'],
+    'sms/text':['Mensaje SMS','Vigía busca lenguaje de presión, suplantación del remitente, enlaces acortados u ocultos, números de tarificación especial y datos de tarjeta.','Vigía no lee tu bandeja de SMS.', SHARE],
     'sms/phone':['Número de teléfono','Vigía revisa el prefijo, el formato, la tarificación especial y patrones de estafa telefónica. No puede identificar a quien llamó.','Vigía no consulta tu registro de llamadas.'],
-    'url/urls':['Enlace o dominio','Vigía revisa el texto de la dirección y busca señales de engaño, como nombres que imitan a otras webs. No la abre. Las consultas de DNS o WHOIS solo se hacen si las pides.','Un enlace acortado puede ocultar su destino final.'],
+    'url/urls':['Enlace o dominio','Vigía revisa el texto de la dirección y busca señales de engaño, como nombres que imitan a otras webs. No la abre. Las consultas de DNS o WHOIS solo se hacen si las pides.','Un enlace acortado puede ocultar su destino final.', SHARE],
     'url/ip':['IPs públicas','Vigía revisa el formato y si la dirección es pública, privada o reservada. La geolocalización se consulta solo si la pides.','Detectar tu IP pública requiere una consulta externa.'],
     'url/dns':['Fugas de IP y DNS','Compara tu IP pública con la que puede revelar WebRTC. El test DNS completo se hace en un servicio externo.','La comprobación contacta con servidores externos.'],
     'email/eml':['Correo completo','Vigía revisa el remitente, las cabeceras, el contenido, los adjuntos y los enlaces que encuentra. La autenticidad con DNS solo se consulta si la pides.','Con la fuente original hay más datos que con el texto suelto.'],
@@ -34,7 +35,7 @@
     aside.setAttribute('aria-labelledby','hz-help-title-'+id);
     aside.innerHTML = '<button type="button" class="hz-help-toggle" aria-expanded="false" aria-controls="hz-help-body-'+id+'"><span>¿Qué se revisa?</span><b aria-hidden="true"></b></button>'
       + '<div class="hz-help-art"><h3 id="hz-help-title-'+id+'">¿Qué se revisa?</h3><p class="hz-help-method"></p></div>'
-      + '<div class="hz-help-body" id="hz-help-body-'+id+'"><p class="hz-help-text"></p><p class="hz-help-note">'+svg('icon-lock')+'<span></span></p></div>';
+      + '<div class="hz-help-body" id="hz-help-body-'+id+'"><p class="hz-help-text"></p><p class="hz-help-share" hidden></p><p class="hz-help-note">'+svg('icon-lock')+'<span></span></p></div>';
     layout.append(main, aside);
     panel.insertBefore(layout, results);
     if(back) layout.before(back);
@@ -58,6 +59,7 @@
       aside.querySelector('.hz-help-method').textContent = help[0];
       aside.querySelector('.hz-help-text').textContent = help[1];
       aside.querySelector('.hz-help-note span').textContent = help[2];
+      const share = aside.querySelector('.hz-help-share'); share.textContent = help[3] || ''; share.hidden = !help[3];
       if(id === 'archivos') main.querySelector('.hz-head h2').textContent = mode === 'qr' ? 'Código QR' : 'Archivo';
     };
     new MutationObserver(sync).observe(list, { subtree:true, attributes:true, attributeFilter:['aria-selected'] });

@@ -4,12 +4,31 @@ import { startServer } from './static-server.mjs'; import { chromium } from 'pla
 const root = path.resolve(process.argv[2] || '.'), shots = process.env.SHOTS; if(shots) fs.mkdirSync(shots, { recursive:true });
 const srv = await startServer(root), url = `http://127.0.0.1:${srv.address().port}/`, br = await chromium.launch();
 let fail = 0, total = 0; const errors = [], external = [];
+/* Sincronización determinista: se espera al estado de la interfaz, no a un tiempo fijo. */
+const frames = p => p.evaluate(async () => { await document.fonts.ready; await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); });
+const step = async (p, how) => { const from = p.url(); await p[how](); await p.waitForFunction(u => location.href !== u, from); await frames(p); };   // Atrás/Adelante
+const go = async (p, hash) => { await p.evaluate(async h => { if(location.hash.slice(1) !== h){ const changed = new Promise(r => addEventListener('hashchange', r, { once:true })); location.hash = h; await changed; } }, hash); await frames(p); };
+const ready = async p => { await p.waitForFunction(() => document.querySelector('.hz-layout') && document.querySelector('section.panel.active')); await frames(p); };
+const animated = p => p.evaluate(() => Promise.all(document.getAnimations().filter(a => a.effect.getTiming().iterations !== Infinity).map(a => a.finished.catch(() => {}))));
+const onPanel = async (p, id) => { await p.waitForFunction(i => document.querySelector('section.panel.active')?.id === i, id); await frames(p); };
+/* Recorre tamaños × vistas dentro de la página (sin un viaje a Playwright por paso) y devuelve un estado por combinación. */
+const sweep = (p, fn, sizes, views, resize) => p.evaluate(async ({ fn, sizes, views, resize }) => {
+  await document.fonts.ready;
+  const frames = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))), out = [];
+  for(const size of sizes) for(const view of views){
+    document.body.classList.remove('text-large','text-xlarge'); if(size) document.body.classList.add(size);
+    if(location.hash.slice(1) !== view){ const changed = new Promise(r => addEventListener('hashchange', r, { once:true })); location.hash = view; await changed; }
+    scrollTo(0, 0); if(resize) dispatchEvent(new Event('resize')); await frames();
+    out.push({ size, view, r: window[fn]() });
+  }
+  return out;
+}, { fn, sizes, views, resize });
 async function open(w, h, { theme='claro', mode='basico', size, hash='#analizar', sw='block', init } = {}){
   const ctx = await br.newContext({ viewport:{ width:w, height:h }, serviceWorkers:sw });
   await ctx.addInitScript(s => { localStorage.setItem('vigia_onboarding_done','1'); localStorage.setItem('vigia_onboarding_seen','1'); localStorage.setItem('vigia_color_theme',s.theme); localStorage.setItem('vigia_result_mode',s.mode); }, { theme, mode });
   if(init) await ctx.addInitScript(init);
   const p = await ctx.newPage(); p.on('pageerror', e => errors.push(e.message)); p.on('request', r => { if(!r.url().startsWith(url) && !/^(data|blob):/.test(r.url())) external.push(r.url()); });
-  await p.goto(url + hash); await p.waitForTimeout(300);
+  await p.goto(url + hash); await ready(p);
   if(size) await p.evaluate(s => document.body.classList.add(s), size);
   return p;
 }
@@ -28,24 +47,24 @@ await t('orden de Comprobar (por familias) y de Inicio Técnico', async () => {
   await done(p);
 });
 for(const k of ROUTES) await t(`destino ${k}, atrás y retorno del foco`, async () => {
-  const p = await open(390, 844); await p.focus(sel(k)); await p.keyboard.press('Enter'); await p.waitForTimeout(150);
-  const [r] = k.split('/'); assert.equal(await p.evaluate(() => document.querySelector('section.panel.active').id), 'panel-' + r);
+  const p = await open(390, 844); await p.focus(sel(k)); await p.keyboard.press('Enter'); const [r] = k.split('/'); await onPanel(p, 'panel-' + r);
+  assert.equal(await p.evaluate(() => document.querySelector('section.panel.active').id), 'panel-' + r);
   if(k === 'archivos/qr') assert.equal(await p.textContent('#panel-archivos .hz-head h2'), 'Código QR');
-  await p.click(`#panel-${r} .contextual-back-btn`); await p.waitForTimeout(150);
+  await p.click(`#panel-${r} .contextual-back-btn`); await onPanel(p, 'panel-analizar');
   assert.equal(await p.evaluate(s => document.activeElement === document.querySelector(s), sel(k)), true); await done(p);
 });
 await t('ayuda «¿Mensaje o enlace?»: cerrada al entrar, teclado, foco estable', async () => {
   const p = await open(390, 844); assert.equal(await p.isVisible('#hz-doubt-text'), false);
   await p.focus('#hz-doubt-btn'); await p.keyboard.press('Enter'); assert.equal(await p.isVisible('#hz-doubt-text'), true);
   assert.equal(await p.getAttribute('#hz-doubt-btn','aria-expanded'), 'true'); assert.equal(await p.evaluate(() => document.activeElement.id), 'hz-doubt-btn');
-  await p.click(sel('url')); await p.click('#panel-url .contextual-back-btn'); await p.waitForTimeout(100); assert.equal(await p.isVisible('#hz-doubt-text'), false); await done(p);
+  await p.click(sel('url')); await p.click('#panel-url .contextual-back-btn'); await onPanel(p, 'panel-analizar'); assert.equal(await p.isVisible('#hz-doubt-text'), false); await done(p);
 });
 await t('selector de método: cambia bloque, ayuda y ruta; conserva lo escrito', async () => {
   const p = await open(1280, 850, { hash:'#email' });
   await p.fill('#sender-addr', 'x').catch(()=>{}); await p.selectOption('#hz-method-email', 'sender'); await p.fill('#sender-addr', 'aviso@tienda.example');
   assert.equal(await p.textContent('#panel-email .hz-help-method'), 'Solo el remitente'); assert.equal(await p.evaluate(() => location.hash), '#email/sender');
   await p.selectOption('#hz-method-email', 'eml'); await p.selectOption('#hz-method-email', 'sender'); assert.equal(await p.inputValue('#sender-addr'), 'aviso@tienda.example');
-  await p.goto(url + '#apps/netlog'); await p.waitForTimeout(200); assert.equal(await p.inputValue('#hz-method-apps'), 'netlog'); await done(p);
+  await go(p, 'apps/netlog'); assert.equal(await p.inputValue('#hz-method-apps'), 'netlog'); await done(p);
 });
 await t('SMS: campo vacío con error asociado; datos ficticios llegan a resultados', async () => {
   const p = await open(390, 844, { hash:'#sms' }); await p.click('#sms-analyze-btn');
@@ -72,8 +91,8 @@ for(const [hash, id, prev] of PASTE){
 }
 await t('sin lecturas automáticas: carga, cambio de método, foco, escritura, teclado y análisis', async () => {
   const p = await open(390, 844, { hash:'#sms', init:clip('no debe leerse') });
-  for(const h of ['sms/phone','url','email','analizar','sms/text']){ await p.evaluate(h => { location.hash = h; }, h); await p.waitForTimeout(80); }
-  await p.focus('#sms-text'); await p.keyboard.type('hola'); await p.keyboard.press('Control+V'); await p.click('#sms-analyze-btn'); await p.waitForTimeout(200);
+  for(const h of ['sms/phone','url','email','analizar','sms/text']){ await go(p, h); }
+  await p.focus('#sms-text'); await p.keyboard.type('hola'); await p.keyboard.press('Control+V'); await p.click('#sms-analyze-btn'); await p.waitForSelector('#sms-results > *');
   assert.equal(await p.evaluate(() => window.__reads), 0); await done(p);
 });
 for(const [hash, id] of [['#sms','sms-text'], ['#url','url-input']]) await t(`pegar en ${id}: respeta cursor y selección parcial`, async () => {
@@ -91,7 +110,7 @@ await t('pegar en teléfono: no concatena números', async () => {
 });
 await t('pegar no analiza, no guarda ni registra el contenido', async () => {
   const p = await open(390, 844, { hash:'#sms', init:clip('SECRETO-ficticio http://ejemplo.tk') }), logs = []; p.on('console', m => logs.push(m.text()));
-  const before = await stored(p); await p.click('[data-paste="sms-text"]'); await p.waitForTimeout(400);
+  const before = await stored(p); await p.click('[data-paste="sms-text"]'); await p.waitForFunction(() => document.getElementById('sms-text').value.includes('SECRETO')); await p.waitForTimeout(400);   // ventana acotada para comprobar que NO ocurre nada más
   assert.equal(await stored(p), before); assert.equal((await p.textContent('#sms-results')).trim(), ''); assert.ok(!logs.some(l => l.includes('SECRETO'))); await done(p);
 });
 await t('pegado manual con el teclado: sigue disponible y no usa la API del portapapeles', async () => {
@@ -107,7 +126,7 @@ await t('errores: limpiar no borra un aria-describedby previo', async () => {
 });
 await t('archivo: el nombre aparece en la tarjeta y Limpiar lo quita', async () => {
   const p = await open(390, 844, { hash:'#archivos/doc' }); await p.setInputFiles('#doc-file', { name:'ficticio.pdf', mimeType:'application/pdf', buffer:Buffer.from('%PDF-1.4\n%%EOF') });
-  assert.equal(await p.textContent('#doc-file-name'), 'ficticio.pdf'); await p.click('#doc-clear-btn'); await p.waitForTimeout(100); assert.equal(await p.textContent('#doc-file-name'), ''); await done(p);
+  assert.equal(await p.textContent('#doc-file-name'), 'ficticio.pdf'); await p.click('#doc-clear-btn'); await p.waitForFunction(() => !document.getElementById('doc-file-name').textContent); assert.equal(await p.textContent('#doc-file-name'), ''); await done(p);
 });
 for(const [name, label] of [['NotAllowedError', /Permiso de cámara denegado/], ['NotFoundError', /Cámara no disponible/]]) await t('cámara: ' + name, async () => {
   const p = await open(390, 844, { hash:'#archivos/qr', init:`window.__gum=0; Object.defineProperty(navigator,'mediaDevices',{configurable:true,value:{getUserMedia:async()=>{window.__gum++; throw new DOMException('x','${name}');}}});` });
@@ -117,7 +136,7 @@ for(const [name, label] of [['NotAllowedError', /Permiso de cámara denegado/], 
 const VIEWS = ['analizar','sms','sms/phone','email','email/shot','email/sender','url','url/ip','url/dns','archivos/qr','archivos/image','archivos/exe','archivos/archive','archivos/doc','apps','apps/file','apps/store','apps/netlog'];
 for(const [w,h] of [[320,640],[390,844],[430,932],[768,1024],[844,390],[1024,768],[1280,850],[1912,1000]]) for(const size of [undefined,'text-xlarge']) await t(`sin desplazamiento horizontal y controles ≥44 px · ${w}×${h}${size?' · Muy grande':''}`, async () => {
   const p = await open(w, h, { size, mode: size ? 'avanzado' : 'basico' }), bad = [];
-  for(const v of VIEWS){ await p.evaluate(v => { location.hash = v; }, v); await p.waitForTimeout(60);
+  for(const v of VIEWS){ await go(p, v);
     const r = await p.evaluate(() => ({ wide: document.documentElement.scrollWidth - innerWidth,
       small: [...document.querySelectorAll('section.panel.active :is(button,select,input,textarea,summary,.hz-input + label)')].filter(e => !e.matches('.hz-input,[type=checkbox],[type=radio]') && e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden').map(e => { const b = e.getBoundingClientRect(); return b.width < 43.5 || b.height < 43.5 ? (e.id || e.textContent.trim().slice(0,30)) + ` ${Math.round(b.width)}×${Math.round(b.height)}` : null; }).filter(Boolean) }));
     if(r.wide > 0 || r.small.length) bad.push([v, r]); }
@@ -127,7 +146,7 @@ await t('contraste AA del texto en ambos temas y modos', async () => {
   const bad = [];
   for(const theme of ['claro','oscuro']) for(const mode of ['basico','avanzado']){
     const p = await open(1280, 850, { theme, mode });
-    for(const v of VIEWS){ await p.evaluate(v => { location.hash = v; }, v); await p.waitForTimeout(60);
+    for(const v of VIEWS){ await go(p, v);
       bad.push(...await p.evaluate(tag => {
         const rgb = s => (s.match(/[\d.]+/g) || []).map(Number), lum = c => { const [r,g,b] = c.map(x => { x/=255; return x <= .04045 ? x/12.92 : ((x+.055)/1.055)**2.4; }); return .2126*r+.7152*g+.0722*b; };
         const bg = e => { for(; e; e = e.parentElement){ const s = getComputedStyle(e); if(e.matches('.hz-help-art,.hz-head') && s.backgroundImage !== 'none') return [14,101,91]; const c = rgb(s.backgroundColor); if(c.length && (c.length < 4 || c[3] > .5)) return c.slice(0,3); } return [255,255,255]; };
@@ -137,8 +156,8 @@ await t('contraste AA del texto en ambos temas y modos', async () => {
   if(bad.length) console.log('DETALLE', JSON.stringify([...new Set(bad)].slice(0,30))); assert.equal(bad.length, 0);
 });
 await t('sin conexión: recarga con Service Worker y recursos v238 en caché', async () => {
-  const p = await open(1280, 850, { sw:'allow', hash:'#sms' }); await p.evaluate(() => navigator.serviceWorker.ready); await p.waitForTimeout(1500); await p.reload(); await p.waitForTimeout(800);
-  await p.context().setOffline(true); await p.reload(); await p.waitForTimeout(800);
+  const p = await open(1280, 850, { sw:'allow', hash:'#sms' }); await p.evaluate(() => navigator.serviceWorker.ready); await p.waitForFunction(async () => { const k = []; for(const n of await caches.keys()) for(const r of await (await caches.open(n)).keys()) k.push(r.url); return ['js/ui/horizonte.js','assets/faro/ondas-noche.svg'].every(f => k.some(u => u.endsWith(f))); }); await p.reload(); await ready(p);
+  await p.context().setOffline(true); await p.reload(); await ready(p);
   assert.equal(await p.isVisible('#hz-method-email') || await p.isVisible('#panel-sms .hz-help-art'), true);
   const keys = await p.evaluate(async () => { const out = []; for(const n of await caches.keys()) for(const r of await (await caches.open(n)).keys()) out.push(r.url); return out; });
   for(const f of ['js/ui/horizonte.js','assets/faro/ondas-dia.svg','assets/faro/ondas-noche.svg']) assert.ok(keys.some(k => k.endsWith(f)), f); await done(p);
@@ -147,7 +166,7 @@ if(shots){
   for(const [w,h,d] of [[390,844,'movil'],[1280,850,'escritorio']]) for(const theme of ['claro','oscuro']) for(const mode of ['basico','avanzado']){
     const p = await open(w, h, { theme, mode }); const tag = `${d}-${theme}-${mode === 'basico' ? 'sencillo' : 'tecnico'}`;
     await shot(p, `01-comprobar-cerrada-${tag}`); await p.click('#hz-doubt-btn'); await shot(p, `02-comprobar-abierta-${tag}`);
-    for(const v of ['sms','sms/phone','email','url','archivos/qr','archivos/doc','apps']){ await p.evaluate(v => { location.hash = v; }, v); await p.waitForTimeout(120); await p.evaluate(() => document.activeElement.blur()); await shot(p, `10-${v.replace('/','-')}-${tag}`); }
+    for(const v of ['sms','sms/phone','email','url','archivos/qr','archivos/doc','apps']){ await go(p, v); await animated(p); await p.evaluate(() => document.activeElement.blur()); await shot(p, `10-${v.replace('/','-')}-${tag}`); }
     await done(p); }
   for(const [w,h,size,n] of [[320,640,'text-xlarge','30-320-muy-grande'],[844,390,undefined,'31-horizontal'],[640,425,undefined,'32-equivalente-zoom-200'],[1912,1000,undefined,'33-1912']]){
     const p = await open(w, h, { size, hash:'#email' }); await p.click('#panel-email .hz-help-toggle').catch(()=>{}); await shot(p, n + '-correo'); await done(p); }
@@ -167,19 +186,18 @@ const overlaps = () => {
 for(const w of [320,360,375,390,430,768]) await t(`cabecera sin superposiciones a ${w} px (modos, temas, tamaños, indicadores)`, async () => {
   const bad = []; let combos = 0;
   for(const mode of ['basico','avanzado']) for(const theme of ['claro','oscuro']) for(const [priv, local] of [[0,0],[1,0],[0,1],[1,1]]){
-    const p = await open(w, 800, { mode, theme, init:`localStorage.setItem('vigia_private_mode','${priv}'); localStorage.setItem('vigia_local_only','${local}');` });
-    for(const size of ['', 'text-large', 'text-xlarge']) for(const view of ['inicio','analizar','historial','guia','ajustes','contacto','sms']){
-      await p.evaluate(([s, v]) => { document.body.classList.remove('text-large','text-xlarge'); if(s) document.body.classList.add(s); location.hash = v; dispatchEvent(new Event('resize')); }, [size, view]); await p.waitForTimeout(25);
-      const r = await p.evaluate(overlaps); combos++;
+    const p = await open(w, 800, { mode, theme, init:`window.__ov=${overlaps}; localStorage.setItem('vigia_private_mode','${priv}'); localStorage.setItem('vigia_local_only','${local}');` });
+    for(const { size, view, r } of await sweep(p, '__ov', ['', 'text-large', 'text-xlarge'], ['inicio','analizar','historial','guia','ajustes','contacto','sms'], true)){
+      combos++;
       if(priv && !r.names.includes('private-mode-chip') || local && !r.names.includes('local-only-chip')) r.bad.push('falta indicador');
       if(!['marca','nombre','modo','tema'].every(n => r.names.includes(n))) r.bad.push('falta elemento');
       if(r.bad.length) bad.push(`${mode}/${theme}/${priv}${local}/${size || 'normal'}/${view}: ${r.bad}`);
-      if(shots && mode === 'basico' && priv && local && size === 'text-xlarge' && view === 'analizar' && (w === 320 || (theme === 'claro' && [390,768].includes(w)))) { await p.waitForTimeout(700); await p.screenshot({ path:path.join(shots, `50-cabecera-${w}-${theme}.png`) }); }
     }
+    if(shots && mode === 'basico' && priv && local && (w === 320 || (theme === 'claro' && [390,768].includes(w)))){ await go(p, 'analizar'); await animated(p); await p.screenshot({ path:path.join(shots, `50-cabecera-${w}-${theme}.png`) }); }
     await done(p);
   }
   if(bad.length) console.log(`DETALLE ${w}: ${bad.length}/${combos}`, bad.slice(0,6));
-  assert.equal(bad.length, 0);
+  assert.equal(combos, 336); assert.equal(bad.length, 0);
 });
 /* ---------- Cabecera Faro global y menú ---------- */
 const NAV_VIEWS = ['inicio','analizar','sms','historial','guia','ajustes','contacto','email'];
@@ -210,23 +228,20 @@ const headerState = () => {
 for(const w of [320,360,375,390,430,680,681,768,1024,1280,1440,1920]) await t(`cabecera global idéntica a Inicio a ${w} px (modos, temas, tamaños, indicadores)`, async () => {
   const bad = []; let combos = 0;
   for(const mode of ['basico','avanzado']) for(const theme of ['claro','oscuro']) for(const [priv, local] of [[0,0],[1,0],[0,1],[1,1]]){
-    const p = await open(w, 800, { mode, theme, hash:'#inicio', init:`localStorage.setItem('vigia_private_mode','${priv}'); localStorage.setItem('vigia_local_only','${local}');` });
+    const p = await open(w, 800, { mode, theme, hash:'#inicio', init:`window.__hs=${headerState}; localStorage.setItem('vigia_private_mode','${priv}'); localStorage.setItem('vigia_local_only','${local}');` });
     await p.evaluate(() => { const s = new CSSStyleSheet(); s.replaceSync('*,*::before,*::after{transition:none!important}'); document.adoptedStyleSheets = [...document.adoptedStyleSheets, s]; });   // medir el estado final, no a mitad de la transición
-    for(const size of ['', 'text-large', 'text-xlarge']){
-      let ref;
-      for(const view of NAV_VIEWS){
-        await p.evaluate(([s, v]) => { document.body.classList.remove('text-large','text-xlarge'); if(s) document.body.classList.add(s); location.hash = v; scrollTo(0, 0); }, [size, view]); await p.waitForTimeout(40);
-        const r = await p.evaluate(headerState); combos++;
-        const expected = ['sms','email'].includes(view) ? 'analizar' : view;
-        if(r.selected !== expected) r.bad.push('activa:' + r.selected);
-        if(view === 'inicio') ref = r.sig; else if(r.sig !== ref){ const a = JSON.parse(ref), b = JSON.parse(r.sig); r.bad.push('distinta de Inicio: ' + Object.keys(a).filter(k => JSON.stringify(a[k]) !== JSON.stringify(b[k])).map(k => `${k} ${JSON.stringify(a[k])}→${JSON.stringify(b[k])}`).join('; ').slice(0,300)); }
-        if(r.bad.length) bad.push(`${mode}/${theme}/${priv}${local}/${size || 'normal'}/${view}: ${r.bad}`);
-      }
+    let ref;
+    for(const { size, view, r } of await sweep(p, '__hs', ['', 'text-large', 'text-xlarge'], NAV_VIEWS, false)){
+      combos++;
+      const expected = ['sms','email'].includes(view) ? 'analizar' : view;
+      if(r.selected !== expected) r.bad.push('activa:' + r.selected);
+      if(view === 'inicio') ref = r.sig; else if(r.sig !== ref){ const a = JSON.parse(ref), b = JSON.parse(r.sig); r.bad.push('distinta de Inicio: ' + Object.keys(a).filter(k => JSON.stringify(a[k]) !== JSON.stringify(b[k])).map(k => `${k} ${JSON.stringify(a[k])}→${JSON.stringify(b[k])}`).join('; ').slice(0,300)); }
+      if(r.bad.length) bad.push(`${mode}/${theme}/${priv}${local}/${size || 'normal'}/${view}: ${r.bad}`);
     }
     await done(p);
   }
   if(bad.length) console.log(`DETALLE ${w}: ${bad.length}/${combos}`, bad.slice(0,5));
-  assert.equal(bad.length, 0);
+  assert.equal(combos, 384); assert.equal(bad.length, 0);
 });
 const active = p => p.evaluate(() => document.activeElement.id);
 const menuOpen = p => p.isVisible('#nav-tab-contacto');
@@ -242,7 +257,7 @@ for(const theme of ['claro','oscuro']) await t(`menú móvil con teclado: cerrad
   await p.keyboard.press('ArrowLeft'); await p.keyboard.press('End'); assert.equal(await active(p), 'nav-tab-contacto');
   await p.keyboard.press('Shift+Tab'); assert.equal(await active(p), 'nav-tab-historial'); await p.keyboard.press('Tab');   // una sola parada de tabulación; Escape cierra también desde fuera
   await p.keyboard.press('Escape'); assert.equal(await menuOpen(p), false); assert.equal(await active(p), 'nav-toggle-btn'); assert.equal(await p.getAttribute('#nav-toggle-btn','aria-expanded'), 'false');
-  await p.keyboard.press('Enter'); await p.keyboard.press('ArrowRight'); await p.keyboard.press('Enter'); await p.waitForTimeout(150);
+  await p.keyboard.press('Enter'); await p.keyboard.press('ArrowRight'); await p.keyboard.press('Enter'); await onPanel(p, 'panel-guia');
   assert.equal(await p.evaluate(() => location.hash), '#guia'); assert.equal(await menuOpen(p), false);
   assert.equal(await p.evaluate(() => { const a = document.activeElement; return a !== document.body && a.getClientRects().length > 0; }), true);
   assert.match(await p.getAttribute('#nav-toggle-btn','aria-label'), /sección actual Aprender/); await done(p);
@@ -250,12 +265,12 @@ for(const theme of ['claro','oscuro']) await t(`menú móvil con teclado: cerrad
 await t('menú: cambio de orientación y de móvil a escritorio', async () => {
   const p = await open(390, 844, { hash:'#ajustes' });
   await p.focus('#nav-toggle-btn'); await p.keyboard.press('Enter');
-  await p.setViewportSize({ width:844, height:390 }); await p.waitForTimeout(250);
+  await p.setViewportSize({ width:844, height:390 }); await p.waitForFunction(() => document.getElementById('nav-toggle-btn').getAttribute('aria-expanded') === 'false'); await frames(p);
   assert.equal(await p.isVisible('#nav-toggle-btn'), false); assert.equal(await menuOpen(p), true); assert.equal(await p.getAttribute('#nav-toggle-btn','aria-expanded'), 'false');
-  await p.focus('#nav-tab-ajustes'); await p.setViewportSize({ width:390, height:844 }); await p.waitForTimeout(250);
+  await p.focus('#nav-tab-ajustes'); await p.setViewportSize({ width:390, height:844 }); await p.waitForFunction(() => document.activeElement.id === 'nav-toggle-btn'); await frames(p);
   assert.equal(await menuOpen(p), false); assert.equal(await active(p), 'nav-toggle-btn');
-  await p.setViewportSize({ width:1280, height:850 }); await p.waitForTimeout(250); assert.equal(await active(p), 'nav-tab-ajustes');
-  await p.keyboard.press('ArrowRight'); await p.waitForTimeout(100); assert.equal(await p.evaluate(() => location.hash), '#contacto'); await done(p);
+  await p.setViewportSize({ width:1280, height:850 }); await p.waitForFunction(() => document.activeElement.id === 'nav-tab-ajustes'); await frames(p); assert.equal(await active(p), 'nav-tab-ajustes');
+  await p.keyboard.press('ArrowRight'); await onPanel(p, 'panel-contacto'); assert.equal(await p.evaluate(() => location.hash), '#contacto'); await done(p);
 });
 for(const [w,h] of [[320,568],[390,844],[680,400]]) await t(`menú abierto con texto Muy grande a ${w}×${h}: todas las opciones enteras`, async () => {
   const p = await open(w, h, { size:'text-xlarge', hash:'#historial' }); await p.click('#nav-toggle-btn');
@@ -276,17 +291,125 @@ await t('Atrás y Adelante, resultados e incidente conservan cabecera y sección
   const ref = await top();
   await p.click('#nav-tab-analizar'); await p.click('#analizar-grid [data-route="url"]'); await p.fill('#url-input','https://tienda.example/pedido'); await p.click('#url-analyze-btn'); await p.waitForSelector('#url-results .verdict');
   assert.equal(await sel(), 'analizar'); assert.deepEqual(await top(), ref);
-  await p.goBack(); await p.waitForTimeout(150); assert.equal(await sel(), 'analizar'); await p.goForward(); await p.waitForTimeout(150); assert.equal(await sel(), 'analizar');
-  await p.click('#nav-tab-analizar'); await p.click('#analizar-grid [data-route="incidente"]'); await p.waitForTimeout(150); assert.deepEqual(await top(), ref);
+  await step(p, 'goBack'); assert.equal(await sel(), 'analizar'); await step(p, 'goForward'); assert.equal(await sel(), 'analizar');
+  await p.click('#nav-tab-analizar'); await p.click('#analizar-grid [data-route="incidente"]'); await onPanel(p, 'panel-incidente'); assert.deepEqual(await top(), ref);
   assert.equal(await p.evaluate(headerState).then(r => r.bad.join()), ''); await done(p);
 });
 if(shots) for(const [w,h,n] of [[1280,850,'escritorio'],[390,844,'movil'],[768,1024,'768'],[320,640,'320-muy-grande']]) await t('capturas comparativas ' + n, async () => {
   for(const theme of ['claro','oscuro']){
     const p = await open(w, h, { theme, hash:'#inicio', size: w === 320 ? 'text-xlarge' : undefined });
-    for(const v of ['inicio','analizar','sms','historial','guia','ajustes','contacto']){ await p.evaluate(v => { location.hash = v; scrollTo(0,0); }, v); await p.waitForTimeout(700); await p.evaluate(() => document.activeElement.blur()); await p.screenshot({ path:path.join(shots, `70-${n}-${theme}-${v}.png`) }); }
-    if(w <= 680){ await p.evaluate(() => { location.hash = 'inicio'; }); await p.waitForTimeout(500); await p.screenshot({ path:path.join(shots, `80-${n}-${theme}-menu-cerrado.png`) }); await p.click('#nav-toggle-btn'); await p.waitForTimeout(300); await p.screenshot({ path:path.join(shots, `80-${n}-${theme}-menu-abierto.png`) }); }
+    for(const v of ['inicio','analizar','sms','historial','guia','ajustes','contacto']){ await go(p, v); await p.evaluate(() => scrollTo(0,0)); await animated(p); await p.evaluate(() => document.activeElement.blur()); await p.screenshot({ path:path.join(shots, `70-${n}-${theme}-${v}.png`) }); }
+    if(w <= 680){ await go(p, 'inicio'); await animated(p); await p.screenshot({ path:path.join(shots, `80-${n}-${theme}-menu-cerrado.png`) }); await p.click('#nav-toggle-btn'); await animated(p); await p.screenshot({ path:path.join(shots, `80-${n}-${theme}-menu-abierto.png`) }); }
     await done(p);
   }
+});
+/* ---------- Accesos directos, Compartir y teclado ---------- */
+const manifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.json'), 'utf8'));
+for(const s of manifest.shortcuts) await t(`acceso directo ${s.url}: módulo, cabecera y sección activa`, async () => {
+  const hash = s.url.slice(s.url.indexOf('#')), p = await open(390, 844, { hash }); await onPanel(p, 'panel-' + hash.slice(1));
+  assert.equal(await p.$eval('#nav-tabs-list [aria-selected="true"]', e => e.dataset.tab), 'analizar');
+  assert.equal(await p.isVisible(`#panel-${hash.slice(1)} .hz-head h2`), true); assert.equal((await p.evaluate(headerState)).bad.join(), ''); await done(p);
+});
+async function share(fields, w = 390){
+  const p = await open(w, 844, { sw:'allow', hash:'#inicio' }); await p.evaluate(() => navigator.serviceWorker.ready); await p.waitForFunction(() => !!navigator.serviceWorker.controller);
+  await p.goto(url + 'manifest.json');   // página del mismo origen sin CSP desde la que enviar el POST, como hace el sistema
+  await p.evaluate(f => { const form = document.createElement('form'); form.method = 'POST'; form.action = 'share-target'; for(const [k, v] of Object.entries(f)){ const i = document.createElement('textarea'); i.name = k; i.value = v; form.append(i); } document.body.append(form); form.submit(); }, fields);
+  await p.waitForSelector('.hz-layout', { state:'attached' }); return p;
+}
+await t('Compartir un mensaje: llega a SMS y se analiza', async () => {
+  const p = await share({ text:'Su paquete esta retenido, pague en http://correos-tasas.tk/abc' }); await p.waitForSelector('#sms-results .verdict');
+  assert.match(await p.inputValue('#sms-text'), /correos-tasas/); assert.ok(!p.url().includes('correos-tasas')); await done(p);
+});
+await t('Compartir un enlace: llega a Enlace y se analiza', async () => {
+  const p = await share({ url:'https://tienda.example/pedido' }); await p.waitForSelector('#url-results .verdict');
+  assert.equal(await p.inputValue('#url-input'), 'https://tienda.example/pedido'); await done(p);
+});
+await t('Compartir un número: pregunta antes de analizar, con cuadro visible y manejable con teclado', async () => {
+  const p = await share({ text:'+34 600 000 000' }); await p.waitForSelector('#share-choice');
+  const look = await p.$eval('#share-choice', e => { const s = getComputedStyle(e); return { border:parseFloat(s.borderTopWidth), padding:parseFloat(s.paddingTop), bg:s.backgroundColor !== 'rgba(0, 0, 0, 0)' || s.backgroundImage !== 'none' }; });
+  assert.ok(look.border >= 1 && look.padding >= 8 && look.bg, JSON.stringify(look));
+  assert.equal((await p.textContent('#sms-results')).trim(), ''); await shot(p, '90-compartir-elegir-390');
+  await p.focus('#share-choice button'); await p.keyboard.press('Enter'); await p.waitForSelector('#sms-results .verdict'); assert.equal(await p.inputValue('#phone-input'), '+34 600 000 000'); await done(p);
+});
+await t('Compartir sin contenido: aviso claro y sin análisis', async () => {
+  const p = await share({ title:'x' }); await p.waitForFunction(() => /No se ha recibido/.test(document.getElementById('share-status').textContent));
+  assert.equal(await p.isVisible('#share-status'), true); await done(p);
+});
+await t('selector de método manejable con teclado', async () => {
+  const p = await open(1280, 850, { hash:'#email' }); await p.focus('#hz-method-email'); await p.keyboard.press('ArrowDown'); await p.waitForFunction(() => location.hash === '#email/shot');
+  assert.equal(await p.textContent('#panel-email .hz-help-method'), 'Captura de pantalla'); assert.equal(await p.evaluate(() => document.activeElement.id), 'hz-method-email'); await done(p);
+});
+/* ---------- Teclado (opción C), accesos directos y Compartir ---------- */
+const mac = `Object.defineProperty(navigator,'platform',{configurable:true,get:()=>'MacIntel'}); Object.defineProperty(navigator,'userAgentData',{configurable:true,get:()=>undefined});`;
+const MULTI = [['#url','url-input','url-analyze-btn'],['#url/ip','ip-input','ip-analyze-btn'],['#sms','sms-text','sms-analyze-btn'],['#email','eml-text','eml-analyze-btn'],['#apps/netlog','netlog-text','netlog-analyze-btn']];
+const SINGLE = [['#sms/phone','phone-input','phone-analyze-btn'],['#sms','sms-sender','sms-analyze-btn'],['#email/sender','sender-addr','sender-analyze-btn'],['#apps','app-name','app-analyze-btn'],['#apps/store','store-query','store-analyze-btn']];
+const count = (p, btn) => p.evaluate(b => { window.__n = 0; document.getElementById(b).addEventListener('click', e => { window.__n++; e.stopImmediatePropagation(); }, true); }, btn);
+const clicks = p => p.evaluate(() => window.__n);
+const openField = async (p, id) => { await p.evaluate(i => { const d = document.getElementById(i).closest('details'); if(d) d.open = true; }, id); await p.focus('#' + id); };
+for(const [os, key, other, init, label] of [['Windows/Linux','Control','Meta',undefined,'Ctrl + ↵'], ['macOS','Meta','Control',mac,'⌘ + ↵']]) for(const mode of ['basico','avanzado']) await t(`teclado ${os} en multilínea (${mode})`, async () => {
+  for(const [hash, id, btn] of MULTI){
+    const p = await open(1280, 850, { hash, mode, init }); await openField(p, id); await count(p, btn);
+    await p.keyboard.type('uno'); await p.keyboard.press('Enter'); await p.keyboard.type('dos'); await p.keyboard.press('Shift+Enter'); await p.keyboard.type('tres');
+    assert.equal(await p.inputValue('#' + id), 'uno\ndos\ntres', id); await p.keyboard.press(other + '+Enter'); await p.keyboard.press(key + '+Alt+Enter'); assert.equal(await clicks(p), 0, id);
+    await p.keyboard.press(key + '+Enter'); assert.equal(await clicks(p), 1, id);
+    assert.equal(await p.textContent(`#${btn} kbd`), label, btn); assert.equal(await p.getAttribute('#' + btn, 'aria-keyshortcuts'), key + '+Enter'); await done(p);
+  }
+});
+await t('teclado en campos de una línea: Intro, Ctrl+Intro y ⌘+Intro', async () => {
+  for(const [hash, id, btn] of SINGLE) for(const combo of ['Enter','Control+Enter','Meta+Enter']){
+    const p = await open(1280, 850, { hash }); await openField(p, id); await count(p, btn); await p.fill('#' + id, 'dato ficticio'); await p.focus('#' + id);
+    await p.keyboard.press(combo); assert.equal(await clicks(p), 1, id + ' ' + combo); await done(p);
+  }
+});
+await t('teclado: repetición, composición, evento cancelado, deshabilitado, diálogo, panel oculto y pulsación doble', async () => {
+  const p = await open(1280, 850, { hash:'#sms/phone' }); await count(p, 'phone-analyze-btn'); await p.fill('#phone-input', '+34 600 000 000');
+  const fire = extra => p.evaluate(x => { const e = new KeyboardEvent('keydown', Object.assign({ key:'Enter', bubbles:true, cancelable:true }, x)); if(x.cancelled) e.preventDefault(); document.getElementById('phone-input').dispatchEvent(e); }, extra);
+  for(const x of [{ repeat:true }, { isComposing:true }, { cancelled:true }, { shiftKey:true }, { altKey:true }]){ await fire(x); assert.equal(await clicks(p), 0, JSON.stringify(x)); }
+  for(const attr of ['disabled','aria-disabled','aria-busy']){ await p.$eval('#phone-analyze-btn', (b, a) => b.setAttribute(a, 'true'), attr); await fire({}); assert.equal(await clicks(p), 0, attr); await p.$eval('#phone-analyze-btn', (b, a) => b.removeAttribute(a), attr); }
+  await p.evaluate(() => { const d = document.createElement('div'); d.id = 'x'; d.setAttribute('aria-modal','true'); d.textContent = 'Confirmar'; document.body.append(d); }); await fire({}); assert.equal(await clicks(p), 0, 'diálogo'); await p.$eval('#x', e => e.remove());
+  await fire({}); await fire({}); assert.equal(await clicks(p), 1, 'doble');
+  await go(p, 'url'); await fire({}); assert.equal(await clicks(p), 1, 'panel oculto'); await done(p);
+});
+await t('teclado: Solo local y Sin historial se respetan, sin consultas externas', async () => {
+  const p = await open(1280, 850, { hash:'#url', init:`localStorage.setItem('vigia_local_only','1'); localStorage.setItem('vigia_private_mode','1');` }), before = external.length;
+  await p.fill('#url-input', 'https://tienda.example/ficticio-teclado'); await p.keyboard.press('Control+Enter'); await p.waitForSelector('#url-results .verdict');
+  assert.equal(external.length, before); assert.equal(await p.evaluate(() => JSON.stringify(localStorage).includes('ficticio-teclado')), false); await done(p);
+});
+await t('indicaciones de atajo: ocultas en móvil, sin desbordar en escritorio en ambos temas', async () => {
+  for(const [w, theme, size] of [[390,'claro'],[681,'claro','text-xlarge'],[1024,'oscuro','text-xlarge'],[1280,'oscuro']]){
+    const p = await open(w, 850, { theme, size, hash:'#sms' });
+    for(const v of ['sms','sms/phone','email','email/sender','url','url/ip','apps','apps/netlog']){ await go(p, v);
+      const bad = await p.evaluate(() => [...document.querySelectorAll('section.panel.active .btn')].filter(b => b.querySelector('.vg-kbd') && b.getClientRects().length).map(b => { const k = b.querySelector('kbd'), shown = k.getClientRects().length > 0; return (innerWidth <= 680 && shown) || b.scrollWidth > b.clientWidth + 1 || b.getBoundingClientRect().height < 43.5 || (shown && k.getBoundingClientRect().right > b.getBoundingClientRect().right) ? b.id : null; }).filter(Boolean));
+      assert.deepEqual(bad, [], `${w} ${theme} ${v}`); }
+    if(shots && w === 1280) for(const v of ['sms/text','sms/phone','url','email']){ await go(p, v); await animated(p); await p.screenshot({ path:path.join(shots, `95-atajos-${v.replace('/','-')}.png`) }); }
+    await done(p);
+  }
+});
+await t('accesos directos: iconos declarados, existentes y con el tamaño indicado', async () => {
+  assert.equal(manifest.shortcuts.length, 4);
+  for(const s of manifest.shortcuts){ assert.equal(s.icons.length, 2, s.name); for(const i of s.icons){ const b = fs.readFileSync(path.join(root, i.src)); assert.equal(b.readUInt32BE(16) + 'x' + b.readUInt32BE(20), i.sizes, i.src); } }
+});
+await t('accesos directos: mandan sobre la pantalla de inicio preferida, la última sección y el modo', async () => {
+  for(const mode of ['basico','avanzado']) for(const s of manifest.shortcuts){
+    const hash = s.url.slice(s.url.indexOf('#')), p = await open(390, 844, { mode, hash:'#historial', init:`localStorage.setItem('vigia-start-pref','historial');` });
+    await p.goto(url + s.url.slice(2)); await ready(p); await onPanel(p, 'panel-' + hash.slice(1)); await done(p);
+  }
+});
+for(const [name, fields, check] of [
+  ['varias direcciones', { text:'https://uno.example/a\nhttps://dos.example/b' }, async p => { await p.waitForSelector('#share-choice'); assert.equal((await p.textContent('#url-results')).trim(), ''); await p.click('#share-choice button'); await p.waitForSelector('#url-results > *'); assert.match(await p.inputValue('#url-input'), /uno\.example[\s\S]*dos\.example/); }],
+  ['mensaje con enlace', { text:'Mira esto', url:'https://tienda.example/x' }, async p => { await p.waitForSelector('#sms-results .verdict'); assert.equal(await p.inputValue('#sms-text'), 'Mira esto https://tienda.example/x'); }],
+  ['contenido muy largo', { text:'aviso ficticio '.repeat(2000) }, async p => { await p.waitForSelector('#sms-results [data-share-notice]'); assert.equal((await p.inputValue('#sms-text')).length <= 20000, true); assert.match(await p.textContent('#sms-results [data-share-notice]'), /Cobertura parcial/); }],
+  ['cuerpo por encima del máximo', { text:'a'.repeat(300000) }, async p => { await p.waitForFunction(() => /demasiado grande/.test(document.getElementById('share-status').textContent)); }],
+]) await t('Compartir ' + name, async () => { const p = await share(fields); await check(p); assert.ok(!p.url().includes('example') && !p.url().includes('aviso')); await done(p); });
+await t('Compartir con Solo local y Sin historial: sin consultas externas ni contenido guardado', async () => {
+  const p = await open(390, 844, { sw:'allow', hash:'#inicio', init:`localStorage.setItem('vigia_local_only','1'); localStorage.setItem('vigia_private_mode','1');` }), out = [];
+  p.context().on('request', r => { if(!r.url().startsWith(url)) out.push(r.url()); });
+  await p.evaluate(() => navigator.serviceWorker.ready); await p.waitForFunction(() => !!navigator.serviceWorker.controller);
+  const open2 = await p.context().newPage(); await open2.goto(url + 'manifest.json');   // la app ya está abierta en p
+  await open2.evaluate(() => { const f = document.createElement('form'); f.method = 'POST'; f.action = 'share-target'; const i = document.createElement('input'); i.name = 'url'; i.value = 'https://tienda.example/ficticio-compartido'; f.append(i); document.body.append(f); f.submit(); });
+  await open2.waitForSelector('#url-results .verdict'); assert.deepEqual(out, []);
+  assert.equal(await open2.evaluate(() => JSON.stringify([localStorage, sessionStorage]).includes('ficticio-compartido')), false);
+  assert.equal(await p.inputValue('#url-input'), '', 'la ventana ya abierta no se toca'); await done(p);
 });
 await t('sin errores de página', () => assert.deepEqual(errors, []));
 await t('sin peticiones externas', () => assert.deepEqual(external, []));

@@ -55,22 +55,78 @@
     {
       "name": "Analizar enlace",
       "short_name": "Enlace",
-      "url": "./#url"
+      "url": "./#url",
+      "icons": [
+        {
+          "src": "icons/shortcut-enlace-96.png",
+          "sizes": "96x96",
+          "type": "image/png",
+          "purpose": "any"
+        },
+        {
+          "src": "icons/shortcut-enlace-192.png",
+          "sizes": "192x192",
+          "type": "image/png",
+          "purpose": "any"
+        }
+      ]
     },
     {
       "name": "Analizar SMS o número",
       "short_name": "SMS",
-      "url": "./#sms"
+      "url": "./#sms",
+      "icons": [
+        {
+          "src": "icons/shortcut-sms-96.png",
+          "sizes": "96x96",
+          "type": "image/png",
+          "purpose": "any"
+        },
+        {
+          "src": "icons/shortcut-sms-192.png",
+          "sizes": "192x192",
+          "type": "image/png",
+          "purpose": "any"
+        }
+      ]
     },
     {
       "name": "Analizar correo",
       "short_name": "Correo",
-      "url": "./#email"
+      "url": "./#email",
+      "icons": [
+        {
+          "src": "icons/shortcut-correo-96.png",
+          "sizes": "96x96",
+          "type": "image/png",
+          "purpose": "any"
+        },
+        {
+          "src": "icons/shortcut-correo-192.png",
+          "sizes": "192x192",
+          "type": "image/png",
+          "purpose": "any"
+        }
+      ]
     },
     {
       "name": "Analizar archivo",
       "short_name": "Archivo",
-      "url": "./#archivos"
+      "url": "./#archivos",
+      "icons": [
+        {
+          "src": "icons/shortcut-documento-96.png",
+          "sizes": "96x96",
+          "type": "image/png",
+          "purpose": "any"
+        },
+        {
+          "src": "icons/shortcut-documento-192.png",
+          "sizes": "192x192",
+          "type": "image/png",
+          "purpose": "any"
+        }
+      ]
     }
   ],
   "share_target": {

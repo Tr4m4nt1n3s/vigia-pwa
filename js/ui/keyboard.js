@@ -1,37 +1,66 @@
 (self.__vigiaParts = self.__vigiaParts || []).push('ui/keyboard@v238');
-/* Enviar con Enter en modo escritorio (petición del usuario): fuera de los inputs de
-   texto sencillos (número de teléfono, remitente, nombre de la app...), pulsar Enter no
-   hacía nada — solo el clic en "Analizar X" funcionaba. En los campos de varias líneas
-   (pegar varias URLs/IPs a la vez) el Enter normal sigue insertando un salto de línea como
-   siempre — aquí solo se envía con Shift+Enter, igual que en la mayoría de cajas de chat,
-   para no romper el caso de pegar/escribir varias líneas. Solo se activa con puntero fino
-   (ratón/trackpad) vía "(pointer: fine)": en un dispositivo táctil el teclado virtual ya
-   tiene su propia tecla de "ir"/"buscar", y aquí interceptar Enter no aportaría nada. */
+/* v238 (opción C aprobada): en campos multilínea, Intro y Mayús+Intro insertan una línea; Ctrl+Intro (Windows/Linux) o
+   ⌘+Intro (macOS) analiza. En campos de una línea, Intro analiza, también con Ctrl o ⌘.
+   El atajo con modificador funciona con cualquier teclado físico (un teclado en pantalla no envía Ctrl ni ⌘). El Intro
+   suelto exige que haya algún puntero fino (any-pointer), para no convertir la tecla «Ir» táctil en un análisis. */
 const ENTER_SUBMIT_MAP = {
   'url-input':        {btn:'url-analyze-btn',    textarea:true},
-  'ip-input':         {btn:'ip-analyze-btn',      textarea:true},
-  'eml-text':         {btn:'eml-analyze-btn',     textarea:true},
-  'sms-text':         {btn:'sms-analyze-btn',     textarea:true},
-  'sms-sender':       {btn:'sms-analyze-btn',     textarea:false},
-  'phone-input':      {btn:'phone-analyze-btn',   textarea:false},
-  'sender-addr':      {btn:'sender-analyze-btn',  textarea:false},
-  'app-name':         {btn:'app-analyze-btn',     textarea:false},
-  'app-publisher':    {btn:'app-analyze-btn',     textarea:false},
-  'app-id':           {btn:'app-analyze-btn',     textarea:false},
-  'store-query':      {btn:'store-analyze-btn',   textarea:false},
-  'netlog-appname':   {btn:'netlog-analyze-btn',  textarea:false},
-  'netlog-owndomain': {btn:'netlog-analyze-btn',  textarea:false},
-  'netlog-text':      {btn:'netlog-analyze-btn',  textarea:true},
+  'ip-input':         {btn:'ip-analyze-btn',     textarea:true},
+  'eml-text':         {btn:'eml-analyze-btn',    textarea:true},
+  'sms-text':         {btn:'sms-analyze-btn',    textarea:true},
+  'sms-sender':       {btn:'sms-analyze-btn',    textarea:false},
+  'phone-input':      {btn:'phone-analyze-btn',  textarea:false},
+  'sender-addr':      {btn:'sender-analyze-btn', textarea:false},
+  'app-name':         {btn:'app-analyze-btn',    textarea:false},
+  'app-publisher':    {btn:'app-analyze-btn',    textarea:false},
+  'app-id':           {btn:'app-analyze-btn',    textarea:false},
+  'store-query':      {btn:'store-analyze-btn',  textarea:false},
+  'netlog-appname':   {btn:'netlog-analyze-btn', textarea:false},
+  'netlog-owndomain': {btn:'netlog-analyze-btn', textarea:false},
+  'netlog-text':      {btn:'netlog-analyze-btn', textarea:true},
 };
+const VG_MAC = /Mac|iPhone|iPad|iPod/.test((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '');
+const vgLastRun = new Map();   // botón → {valor, instante}: evita dos análisis idénticos por pulsaciones seguidas
 document.addEventListener('keydown', (e)=>{
   if(e.key !== 'Enter') return;
-  const cfg = ENTER_SUBMIT_MAP[e.target.id];
-  if(!cfg) return;
-  if(!window.matchMedia('(pointer: fine)').matches) return;
-  // En un campo multilínea, Enter solo (sin Shift) sigue siendo un salto de línea normal;
-  // Shift+Enter es lo que envía. En un campo de una sola línea, Enter siempre envía.
-  if(cfg.textarea && !e.shiftKey) return;
+  const field = e.target, cfg = ENTER_SUBMIT_MAP[field.id];
+  if(!cfg || e.defaultPrevented || e.repeat || e.isComposing || e.keyCode === 229 || e.altKey || e.shiftKey || (e.ctrlKey && e.metaKey)) return;
+  const mod = e.ctrlKey || e.metaKey;
+  if(cfg.textarea){ if(!(VG_MAC ? e.metaKey : e.ctrlKey)) return; }
+  else if(!mod && !window.matchMedia('(any-pointer: fine)').matches) return;
+  const btn = document.getElementById(cfg.btn), panel = field.closest('section.panel');
+  if(!btn || (panel && !panel.classList.contains('active')) || !field.getClientRects().length || !btn.getClientRects().length) return;
+  if([...document.querySelectorAll('[aria-modal="true"], dialog[open]')].some(d => d.getClientRects().length)) return;   // hay una confirmación pendiente
   e.preventDefault();
-  const btn = document.getElementById(cfg.btn);
-  if(btn && !btn.disabled) btn.click();
+  if(btn.disabled || btn.getAttribute('aria-disabled') === 'true' || btn.getAttribute('aria-busy') === 'true') return;
+  const last = vgLastRun.get(btn.id), now = performance.now();
+  if(last && last.value === field.value && now - last.at < 800) return;
+  vgLastRun.set(btn.id, { value:field.value, at:now });
+  btn.click();
 });
+
+/* Indicación visual discreta en los botones principales (solo con ratón y en ancho de escritorio, ver CSS). */
+(function vgShortcutHints(){
+  const done = new Set();
+  Object.values(ENTER_SUBMIT_MAP).forEach(cfg=>{
+    if(done.has(cfg.btn)) return;
+    const btn = document.getElementById(cfg.btn); if(!btn) return;
+    done.add(cfg.btn);
+    const multi = Object.values(ENTER_SUBMIT_MAP).some(c => c.btn === cfg.btn && c.textarea);
+    btn.setAttribute('aria-keyshortcuts', multi ? (VG_MAC ? 'Meta+Enter' : 'Control+Enter') : 'Enter');
+    const kbd = document.createElement('kbd'); kbd.className = 'vg-kbd'; kbd.setAttribute('aria-hidden', 'true');
+    kbd.textContent = multi ? (VG_MAC ? '⌘ + ↵' : 'Ctrl + ↵') : '↵';
+    btn.append(kbd);
+    /* Si no cabe junto al texto, se oculta la indicación; nunca se reduce el texto ni el botón. */
+    const fit = ()=>{
+      btn.classList.remove('vg-kbd-off');
+      if(!kbd.getClientRects().length) return;
+      const b = btn.getBoundingClientRect(), k = kbd.getBoundingClientRect(), r = document.createRange();
+      r.setStart(btn, 0); r.setEndBefore(kbd);
+      const lines = new Set([...r.getClientRects()].filter(x => x.width > 1).map(x => Math.round((x.top + x.bottom) / 16)));
+      if(btn.scrollWidth > btn.clientWidth + 1 || k.right > b.right - 4 || lines.size > 1) btn.classList.add('vg-kbd-off');
+    };
+    new ResizeObserver(fit).observe(btn);
+    new MutationObserver(()=>{ if(!kbd.isConnected && !btn.getAttribute('aria-busy')) btn.append(kbd); }).observe(btn, { childList:true });
+  });
+})();
