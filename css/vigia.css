@@ -1653,9 +1653,37 @@ body.theme-dark .hz-head{background-image:url("../assets/faro/ondas-noche.svg");
   .vg-head nav.tabs .tab-icon{width:19px;height:19px;margin-right:0;}
   .vg-head .nav-scroll-btn{display:none;}
 }
-/* v238: indicación del atajo dentro del botón principal. */
+/* v238: indicación del atajo dentro del botón principal (teclas independientes). */
 .vg-kbd{display:none;}
 @media(min-width:681px) and (any-pointer:fine){
-  .btn .vg-kbd{display:inline-block;margin-left:10px;padding:1px 7px;border:1px solid currentColor;border-radius:6px;font:600 .78em/1.5 var(--sans);white-space:nowrap;vertical-align:baseline;}
+  .btn .vg-kbd{display:inline-flex;align-items:center;gap:4px;margin-left:10px;vertical-align:middle;white-space:nowrap;}
+  .btn .vg-kbd kbd{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-width:24px;height:22px;padding:0 6px;border:1px solid currentColor;border-bottom-width:2px;border-radius:5px;font:600 12px/1 var(--sans);}
+  .btn .vg-kbd-plus{font:400 12px/1 var(--sans);opacity:.75;}
+  .btn .vg-kbd svg{width:14px;height:14px;margin:0;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
   .btn.vg-kbd-off .vg-kbd{display:none;}
+}
+/* v238: flechas SVG. Misma geometría que «volver»; tamaño según la jerarquía del control. */
+svg.vg-arrow{flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+.faro-cta b svg.vg-arrow--cta{display:block;width:23px;height:23px;stroke-width:2;}
+.faro-help b svg.vg-arrow--help{display:block;width:21px;height:21px;stroke-width:2;}
+#panel-inicio .home-shortcut svg.sc-arrow.vg-arrow{width:19px;height:19px;stroke-width:2;}
+.btn svg.vg-arrow--text,.intro-more-btn svg.vg-arrow--text,.nav-scroll-btn svg.vg-arrow--text{display:inline-block;width:17px;height:17px;margin:0 0 0 6px;vertical-align:-.2em;stroke-width:2;}
+.nav-scroll-btn svg.vg-arrow--text{margin:0;}
+.vg-flip{transform:scaleX(-1);}
+@media(min-width:761px){#panel-inicio .faro-title{text-wrap:balance;}}   /* desde que Inicio cambia de composición */
+/* v238: «Compartir desde el móvil». Desplegable solo en el panel lateral de escritorio; en móvil ya está dentro de «¿Qué se revisa?». */
+.hz-share{margin:0 0 12px;}
+.hz-share h4{margin:0 0 4px;font-size:calc(15px * var(--fs-scale));}
+.hz-share button{display:none;}
+.hz-share p{margin:0;}
+@media(min-width:1024px){
+  .hz-share{border-top:1px solid var(--hz-line);border-bottom:1px solid var(--hz-line);}
+  .hz-share h4{display:none;}
+  .hz-share button{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:44px;padding:6px 0;background:none;border:0;color:var(--hz-accent);font:700 calc(15px * var(--fs-scale)) var(--sans);text-align:left;cursor:pointer;}
+  .hz-share button b{font-weight:400;font-size:1.3em;}
+  .hz-share button b::after{content:"+";}
+  .hz-share button[aria-expanded="true"] b::after{content:"−";}
+  .hz-share button:focus-visible{outline:3px solid var(--hz-accent);outline-offset:2px;}
+  .hz-share button[aria-expanded="false"] + p{display:none;}
+  .hz-share button[aria-expanded="true"] + p{padding-bottom:10px;}
 }

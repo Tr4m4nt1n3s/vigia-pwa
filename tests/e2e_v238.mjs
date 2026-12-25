@@ -32,8 +32,18 @@ async function open(w, h, { theme='claro', mode='basico', size, hash='#analizar'
   if(size) await p.evaluate(s => document.body.classList.add(s), size);
   return p;
 }
-const ONLY = process.env.ONLY ? new RegExp(process.env.ONLY, 'i') : null;   // permite ejecutar por tandas
-async function t(name, fn){ if(ONLY && !ONLY.test(name)) return; total++; try{ await fn(); console.log('PASS ' + name); }catch(e){ fail++; console.log('FAIL ' + name + ': ' + e.message.split('\n').slice(0,3).join(' ')); } }
+const ONLY = process.env.ONLY ? new RegExp(process.env.ONLY, 'i') : null;
+const GROUPS = { 'cabecera-solapes':/^cabecera sin superposiciones/, 'cabecera-identica':/^cabecera global/, 'resto':/^(?!cabecera sin superposiciones|cabecera global)/ };
+const GRUPO = process.env.GRUPO; if(GRUPO && !GROUPS[GRUPO]) throw new Error('GRUPO desconocido: ' + GRUPO);
+const EVERY_GROUP = /^sin (errores de página|peticiones externas)/;   // vigilan lo ocurrido en su propio proceso: van en todos los grupos
+let ran = 0;   // permite ejecutar por tandas
+async function t(name, fn){
+  if(!EVERY_GROUP.test(name)){
+    if(Object.values(GROUPS).filter(r => r.test(name)).length !== 1) throw new Error('caso sin grupo único: ' + name);
+    if((GRUPO && !GROUPS[GRUPO].test(name)) || (ONLY && !ONLY.test(name))) return;
+    ran++;
+  }
+  total++; try{ await fn(); console.log('PASS ' + name); }catch(e){ fail++; console.log('FAIL ' + name + ': ' + e.message.split('\n').slice(0,3).join(' ')); } }
 const done = p => p.context().close();
 const shot = async (p, name) => { if(shots) await p.screenshot({ path:path.join(shots, name + '.png'), fullPage:true }); };
 const ROUTES = ['sms/text','email','url','archivos/qr','archivos/image','apps'];
@@ -346,19 +356,20 @@ const SINGLE = [['#sms/phone','phone-input','phone-analyze-btn'],['#sms','sms-se
 const count = (p, btn) => p.evaluate(b => { window.__n = 0; document.getElementById(b).addEventListener('click', e => { window.__n++; e.stopImmediatePropagation(); }, true); }, btn);
 const clicks = p => p.evaluate(() => window.__n);
 const openField = async (p, id) => { await p.evaluate(i => { const d = document.getElementById(i).closest('details'); if(d) d.open = true; }, id); await p.focus('#' + id); };
-for(const [os, key, other, init, label] of [['Windows/Linux','Control','Meta',undefined,'Ctrl + ↵'], ['macOS','Meta','Control',mac,'⌘ + ↵']]) for(const mode of ['basico','avanzado']) await t(`teclado ${os} en multilínea (${mode})`, async () => {
+for(const [os, key, other, init, label] of [['Windows/Linux','Control','Meta',undefined,['Ctrl','']], ['macOS','Meta','Control',mac,['⌘','']]]) for(const mode of ['basico','avanzado']) await t(`teclado ${os} en multilínea (${mode})`, async () => {
   for(const [hash, id, btn] of MULTI){
     const p = await open(1280, 850, { hash, mode, init }); await openField(p, id); await count(p, btn);
     await p.keyboard.type('uno'); await p.keyboard.press('Enter'); await p.keyboard.type('dos'); await p.keyboard.press('Shift+Enter'); await p.keyboard.type('tres');
     assert.equal(await p.inputValue('#' + id), 'uno\ndos\ntres', id); await p.keyboard.press(other + '+Enter'); await p.keyboard.press(key + '+Alt+Enter'); assert.equal(await clicks(p), 0, id);
     await p.keyboard.press(key + '+Enter'); assert.equal(await clicks(p), 1, id);
-    assert.equal(await p.textContent(`#${btn} kbd`), label, btn); assert.equal(await p.getAttribute('#' + btn, 'aria-keyshortcuts'), key + '+Enter'); await done(p);
+    assert.deepEqual(await p.$$eval(`#${btn} .vg-kbd kbd`, k => k.map(x => x.textContent)), label, btn); assert.deepEqual(await p.$eval(`#${btn} .vg-kbd`, w => [...w.children].map(c => c.tagName + (c.getAttribute('aria-hidden') === 'true' ? ':oculto' : '') + ':' + (c.tagName === 'SPAN' ? c.textContent : ''))), ['KBD:','SPAN:oculto:+','KBD:'], btn); assert.equal(await p.$eval(`#${btn} .vg-kbd kbd:last-child use`, u => u.getAttribute('href')), '#icon-return'); assert.equal(await p.getAttribute('#' + btn, 'aria-keyshortcuts'), key + '+Enter'); await done(p);
   }
 });
 await t('teclado en campos de una línea: Intro, Ctrl+Intro y ⌘+Intro', async () => {
   for(const [hash, id, btn] of SINGLE) for(const combo of ['Enter','Control+Enter','Meta+Enter']){
     const p = await open(1280, 850, { hash }); await openField(p, id); await count(p, btn); await p.fill('#' + id, 'dato ficticio'); await p.focus('#' + id);
-    await p.keyboard.press(combo); assert.equal(await clicks(p), 1, id + ' ' + combo); await done(p);
+    await p.keyboard.press(combo); assert.equal(await clicks(p), 1, id + ' ' + combo);
+    if(btn !== 'sms-analyze-btn') assert.deepEqual(await p.$eval(`#${btn} .vg-kbd`, w => [w.querySelectorAll('kbd').length, w.querySelectorAll('.vg-kbd-plus').length]), [1, 0], btn); await done(p);
   }
 });
 await t('teclado: repetición, composición, evento cancelado, deshabilitado, diálogo, panel oculto y pulsación doble', async () => {
@@ -411,6 +422,101 @@ await t('Compartir con Solo local y Sin historial: sin consultas externas ni con
   assert.equal(await open2.evaluate(() => JSON.stringify([localStorage, sessionStorage]).includes('ficticio-compartido')), false);
   assert.equal(await p.inputValue('#url-input'), '', 'la ventana ya abierta no se toca'); await done(p);
 });
+/* ---------- Flechas SVG ---------- */
+await t('flechas: sin caracteres tipográficos como icono, ocultas al árbol de accesibilidad', async () => {
+  const p = await open(1280, 850, { hash:'#inicio' });
+  const bad = await p.evaluate(() => [...document.querySelectorAll('button, a[href], summary')].filter(e => /[→←↵‹›➜]/.test(e.textContent.trim())).map(e => e.id || e.textContent.trim().slice(0,40)));
+  if(bad.length) console.log('DETALLE', JSON.stringify(bad)); assert.deepEqual(bad, []);
+  assert.equal(await p.$$eval('svg.vg-arrow', a => a.every(s => s.getAttribute('aria-hidden') === 'true' || s.closest('[aria-hidden="true"]'))), true);
+  for(const name of ['Comprobar algo']) assert.equal(await p.getByRole('button', { name, exact:true }).count(), 1, name);
+  await done(p);
+});
+for(const w of [320,360,375,390,412,430,480,768,1024,1280,1920]) await t(`flechas y título de Inicio a ${w} px (modos, temas, tamaños, indicadores)`, async () => {
+  for(const mode of ['basico','avanzado']) for(const theme of ['claro','oscuro']) for(const flags of ['0','1']){
+    const p = await open(w, 850, { mode, theme, hash:'#inicio', init:`localStorage.setItem('vigia_private_mode','${flags}'); localStorage.setItem('vigia_local_only','${flags}');` });
+    for(const size of ['', 'text-large', 'text-xlarge']){
+      await p.evaluate(s => { document.body.classList.remove('text-large','text-xlarge'); if(s) document.body.classList.add(s); }, size); await frames(p);
+      const r = await p.evaluate(() => {
+        const bad = [], seen = [], vis = e => e.getClientRects().length > 0;
+        for(const [sel, min, max] of [['.vg-arrow--cta',22,24],['.vg-arrow--help',20,22],['#panel-inicio .sc-arrow',18,20],['#panel-inicio .vg-arrow--text',16,18]]) for(const s of document.querySelectorAll(sel)){
+          if(!vis(s)) continue; seen.push(sel); const b = s.getBoundingClientRect(); if(b.width < min - .5 || b.width > max + .5 || Math.abs(b.width - b.height) > .5) bad.push(sel + ' ' + b.width + '×' + b.height);
+          if(sel === '.vg-arrow--cta'){ const c = s.parentElement.getBoundingClientRect(); if(Math.abs(c.width - 38) > .5 || Math.abs(c.height - 38) > .5) bad.push('círculo ' + c.width);
+            if(Math.abs((b.x + b.width/2) - (c.x + c.width/2)) > .5 || Math.abs((b.y + b.height/2) - (c.y + c.height/2)) > .5) bad.push('descentrada');
+            const g = s.querySelector('use').getBBox(); if(Math.abs(g.x + g.width/2 - b.width/2) > .6 || Math.abs(g.y + g.height/2 - b.height/2) > .6) bad.push('trazo descentrado ' + [g.x,g.y,g.width,g.height].map(Math.round)); }
+        }
+        const h = [...document.querySelectorAll('.faro-title')].find(vis); if(h && h.scrollWidth > h.clientWidth) bad.push('título desbordado');
+        if(document.documentElement.scrollWidth > innerWidth) bad.push('desplazamiento horizontal');
+        return { bad, seen };
+      });
+      assert.deepEqual(r.bad, [], `${mode}/${theme}/${flags}/${size || 'normal'}`);
+      if(mode === 'basico') assert.ok(r.seen.includes('.vg-arrow--cta')); assert.ok(r.seen.includes('.vg-arrow--help'), 'ayuda ' + mode);
+    }
+    if(shots && mode === 'basico' && flags === '0' && [320,412,1280].includes(w)){ await p.evaluate(() => document.body.classList.remove('text-large','text-xlarge')); await animated(p); await p.screenshot({ path:path.join(shots, `96-flechas-${w}-${theme}.png`) }); }
+    await done(p);
+  }
+});
+/* ---------- Cierre v238 ---------- */
+const TITLE_LINES = () => { const h = [...document.querySelectorAll('.faro-title')].find(e => e.getClientRects().length), lines = new Map(), walk = document.createTreeWalker(h, NodeFilter.SHOW_TEXT); let n;
+  while((n = walk.nextNode())) for(const m of n.textContent.matchAll(/\S+/g)){ const r = document.createRange(); r.setStart(n, m.index); r.setEnd(n, m.index + m[0].length); const y = Math.round(r.getBoundingClientRect().top / 10); lines.set(y, (lines.get(y) ? lines.get(y) + ' ' : '') + m[0]); }
+  return { lines:[...lines.values()], wrap:getComputedStyle(h).textWrap, size:parseFloat(getComputedStyle(h).fontSize), over:h.scrollWidth > h.clientWidth || document.documentElement.scrollWidth > innerWidth, br:!!h.querySelector('br') }; };
+for(const w of [320,390,412,760,761,768]) await t(`título de Inicio a ${w} px: balance solo desde 761, sin saltos fijos ni letra menor`, async () => {
+  for(const mode of ['basico','avanzado']) for(const theme of ['claro','oscuro']) for(const flags of ['0','1']){
+    const p = await open(w, 850, { mode, theme, hash:'#inicio', init:`localStorage.setItem('vigia_private_mode','${flags}'); localStorage.setItem('vigia_local_only','${flags}');` });
+    for(const size of ['', 'text-xlarge']){
+      await p.evaluate(s => { document.body.classList.remove('text-xlarge'); if(s) document.body.classList.add(s); }, size); await frames(p);
+      const r = await p.evaluate(TITLE_LINES), tag = `${mode}/${theme}/${flags}/${size || 'normal'}`;
+      assert.equal(r.wrap, w >= 761 ? 'balance' : 'wrap', tag); assert.equal(r.over || r.br, false, tag);
+      const natural = await p.evaluate(() => { const h = [...document.querySelectorAll('.faro-title')].find(e => e.getClientRects().length); h.style.textWrap = 'wrap'; const s = parseFloat(getComputedStyle(h).fontSize); h.style.textWrap = ''; return s; });
+      assert.equal(r.size, natural, tag);
+      if(w === 390 && mode === 'basico' && !size) assert.deepEqual(r.lines, ['¿Has recibido','algo','sospechoso?'], tag);
+      if(shots && theme === 'claro' && flags === '0'){
+        const name = `55-titulo-${w}-${mode}-${size || 'normal'}`;
+        await p.evaluate(() => { [...document.querySelectorAll('.faro-title')].forEach(h => h.style.textWrap = 'balance'); }); await animated(p); await p.screenshot({ path:path.join(shots, name + '-antes.png') });
+        await p.evaluate(() => { [...document.querySelectorAll('.faro-title')].forEach(h => h.style.textWrap = ''); }); await animated(p); await p.screenshot({ path:path.join(shots, name + '-despues.png') });
+      }
+    }
+    await done(p);
+  }
+});
+for(const hash of ['#sms/text','#url']) for(const theme of ['claro','oscuro']) await t(`«Compartir desde el móvil» en ${hash} (${theme}): desplegable en escritorio, una sola capa en móvil`, async () => {
+  const id = hash.slice(1).split('/')[0], root = `#panel-${id} .hz-share`, btn = root + ' button', text = root + ' p';
+  const p = await open(1280, 850, { theme, hash }); assert.equal(await p.isVisible(btn), true); assert.equal(await p.isVisible(text), false); assert.equal(await p.getAttribute(btn, 'aria-expanded'), 'false');
+  let reached = false; await p.focus(`#panel-${id} .hz-main textarea`); for(let i = 0; i < 40 && !reached; i++){ await p.keyboard.press('Tab'); reached = await p.evaluate(s => document.activeElement === document.querySelector(s), btn); } assert.equal(reached, true, 'alcanzable con Tab');
+  assert.notEqual(await p.$eval(btn, e => getComputedStyle(e).outlineStyle), 'none');
+  await p.keyboard.press('Enter'); assert.equal(await p.getAttribute(btn, 'aria-expanded'), 'true'); assert.equal(await p.isVisible(text), true); assert.match(await p.textContent(text), /Elige Compartir/);
+  assert.equal(await p.evaluate(s => document.activeElement === document.querySelector(s), btn), true); if(shots) await p.screenshot({ path:path.join(shots, `56-compartir-abierto-${id}-${theme}.png`) });
+  await p.keyboard.press('Space'); assert.equal(await p.isVisible(text), false);
+  if(id === 'sms'){ await go(p, 'sms/phone'); assert.equal(await p.isVisible(root), false); }
+  await p.setViewportSize({ width:390, height:844 }); await go(p, hash.slice(1)); await p.click(`#panel-${id} .hz-help-toggle`);
+  assert.equal(await p.isVisible(btn), false); assert.equal(await p.isVisible(root + ' h4'), true); assert.equal(await p.isVisible(text), true);
+  assert.equal(await p.$$eval(`#panel-${id} .hz-help :is(button,summary)`, a => a.filter(e => e.getClientRects().length).length), 1, 'una sola capa');
+  if(shots) await p.screenshot({ path:path.join(shots, `57-compartir-movil-${id}-${theme}.png`), fullPage:true }); await done(p);
+});
+await t('SMS recibido en la misma ventana: el analizador no hereda el remitente anterior (directo y tras elegir)', async () => {
+  const p = await open(1280, 850, { hash:'#sms/text' });
+  await p.evaluate(() => { window.__calls = []; const real = window.analyzeSmsText; window.analyzeSmsText = (sender, text) => { window.__calls.push([sender, text]); return real(sender, text); }; });
+  await p.fill('#sms-sender', 'Remitente Ficticio'); await p.fill('#sms-text', 'borrador');
+  await go(p, 'sms/phone'); await go(p, 'sms/text'); assert.equal(await p.inputValue('#sms-sender'), 'Remitente Ficticio', 'cambiar de método conserva el borrador'); assert.equal(await p.inputValue('#sms-text'), 'borrador');
+  await p.evaluate(() => handleSharedPayload({ title:'', text:'Mensaje ficticio nuevo', url:'' }, 'post')); await p.waitForFunction(() => window.__calls.length === 1);
+  assert.deepEqual(await p.evaluate(() => window.__calls[0]), ['', 'Mensaje ficticio nuevo']); assert.equal(await p.inputValue('#sms-sender'), '');
+  await p.fill('#sms-sender', 'Otro Ficticio');
+  await p.evaluate(() => handleSharedPayload({ title:'', text:'https://uno.example/a\nhttps://dos.example/b', url:'' }, 'post')); await p.waitForSelector('#share-choice');
+  assert.equal(await p.inputValue('#sms-sender'), 'Otro Ficticio', 'nada se borra antes de elegir');
+  await p.getByRole('button', { name:'Analizar como mensaje' }).click(); await p.waitForFunction(() => window.__calls.length === 2);
+  assert.equal(await p.evaluate(() => window.__calls[1][0]), ''); await done(p);
+});
+await t('teclado: la firma recordada se libera a los 800 ms y al limpiar, sin que un temporizador antiguo borre la nueva', async () => {
+  const p = await open(1280, 850, { hash:'#sms/text' }); await count(p, 'sms-analyze-btn'); await p.clock.install({ time:0 }); await p.clock.pauseAt(60_000);   // reloj detenido: solo avanza con runFor
+  const press = () => p.press('#sms-text', 'Control+Enter'), size = () => p.evaluate(() => vgLastRun.size);
+  await p.fill('#sms-text', 'uno'); await press(); await press(); assert.equal(await clicks(p), 1); await p.clock.runFor(799); await press(); assert.equal(await clicks(p), 1);
+  await p.clock.runFor(2); assert.equal(await size(), 0); await press(); assert.equal(await clicks(p), 2);
+  await p.fill('#sms-sender', 'Ficticio'); await press(); assert.equal(await clicks(p), 3, 'otro campo del formulario cambiado');
+  await p.click('#sms-clear-btn'); assert.equal(await size(), 0); await p.fill('#sms-text', 'uno'); await press(); assert.equal(await clicks(p), 4, 'tras limpiar');
+  await p.clock.runFor(500); await p.fill('#sms-text', 'dos'); await press(); assert.equal(await clicks(p), 5);
+  await p.clock.runFor(400); assert.equal(await size(), 1, 'el temporizador anterior no borra la entrada nueva'); await press(); assert.equal(await clicks(p), 5);
+  await p.clock.runFor(401); assert.equal(await size(), 0); await done(p);
+});
 await t('sin errores de página', () => assert.deepEqual(errors, []));
 await t('sin peticiones externas', () => assert.deepEqual(external, []));
+if(!ran){ fail++; console.log('FAIL grupo vacío: ' + (GRUPO || process.env.ONLY)); }
 await br.close(); srv.close(); console.log(`${total} casos, ${fail} fallos`); process.exit(fail ? 1 : 0);

@@ -8,10 +8,14 @@ const SUITE = [
   { f: 'unit_export.mjs' }, { f: 'unit_v229.mjs' }, { f: 'unit_v231.mjs' },
   { f: 'e2e_shorteners.mjs' }, { f: 'e2e_v226.mjs' }, { f: 'e2e_v227.mjs' }, { f: 'e2e_v230_pwned.mjs' }, { f: 'e2e_v230_manual.mjs' }, { f: 'e2e_v231.mjs' }, { f: 'e2e_v232.mjs' }, { f: 'e2e_v233.mjs' }, { f: 'e2e_v234.mjs' }, { f: 'e2e_v235.mjs' }, { f: 'e2e_v236.mjs' }, { f: 'e2e_v237.mjs' },
   // La matriz de 12 anchos y 4608 estados supera los cuatro minutos en Actions.
-  { f: 'e2e_v238.mjs', timeoutMs: 720_000 },
+  /* v238 en tres grupos, cada uno con el mismo límite. La propia prueba exige que cada caso pertenezca a un grupo y que ninguno quede vacío. */
+  { f: 'e2e_v238.mjs', label: 'e2e_v238.mjs (cabecera: superposiciones)', env: { GRUPO: 'cabecera-solapes' }, timeoutMs: 720_000 },
+  { f: 'e2e_v238.mjs', label: 'e2e_v238.mjs (cabecera: igual que Inicio)', env: { GRUPO: 'cabecera-identica' }, timeoutMs: 720_000 },
+  { f: 'e2e_v238.mjs', label: 'e2e_v238.mjs (resto)', env: { GRUPO: 'resto' }, timeoutMs: 720_000 },
   { f: 'e2e_update.mjs', label: 'e2e_update.mjs (v225 → actual)' },
   { f: 'e2e_update.mjs', label: 'e2e_update.mjs (v230 → actual)', env: { PREV_COMMIT: V230_COMMIT } },
-  { f: 'e2e_update.mjs', label: 'e2e_update.mjs (v231 → actual)', env: { PREV_COMMIT: V231_COMMIT } }
+  { f: 'e2e_update.mjs', label: 'e2e_update.mjs (v231 → actual)', env: { PREV_COMMIT: V231_COMMIT } },
+  { f: 'e2e_update.mjs', label: 'e2e_update.mjs (v237-3, build c98cc2d45958 → actual)', env: { PREV_COMMIT: 'efe77ed1b2b3b75210f8fb26fa8befc18ffc5484' } }
 ];
 let bad = 0;
 for(const t of SUITE){

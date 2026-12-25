@@ -93,6 +93,8 @@
      hace que cada icono herede automáticamente el color del texto del botón que lo usa. -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
+    <symbol id="icon-arrow-right" viewBox="0 0 24 24"><path d="M4.65 12H18.9M10.5 4.2 19.35 12 10.5 19.8"/></symbol>
+    <symbol id="icon-return" viewBox="0 0 24 24"><path d="M19 5v6a3 3 0 0 1-3 3H5M9 10l-4 4 4 4"/></symbol>
     <symbol id="icon-arrow-left" viewBox="0 0 16 16">
       <polyline points="9.5,2.8 3.6,8 9.5,13.2" stroke-linecap="round" stroke-linejoin="round"/>
       <line x1="4.1" y1="8" x2="13.4" y2="8" stroke-linecap="round"/>
@@ -346,10 +348,10 @@
   </svg>
 </div>
 
-<p class="intro"><strong>Compruébalo antes de abrirlo, hacer clic o instalarlo.</strong> Todo ocurre en tu propio dispositivo, sin enviar nada fuera salvo que tú lo pidas. <button class="intro-more-btn dash-goto-tab" data-tab="guia" data-submode="faq">¿Cómo funciona exactamente? →</button></p>
+<p class="intro"><strong>Compruébalo antes de abrirlo, hacer clic o instalarlo.</strong> Todo ocurre en tu propio dispositivo, sin enviar nada fuera salvo que tú lo pidas. <button class="intro-more-btn dash-goto-tab" data-tab="guia" data-submode="faq">¿Cómo funciona exactamente?<svg class="vg-arrow vg-arrow--text" aria-hidden="true" focusable="false"><use href="#icon-arrow-right"></use></svg></button></p>
 
 <div class="nav-wrap">
-  <button class="nav-scroll-btn left" id="nav-scroll-left" aria-label="Desplazar pestañas a la izquierda" type="button">‹</button>
+  <button class="nav-scroll-btn left" id="nav-scroll-left" aria-label="Desplazar pestañas a la izquierda" type="button"><svg class="vg-arrow vg-arrow--text vg-flip" aria-hidden="true" focusable="false"><use href="#icon-arrow-right"></use></svg></button>
   <nav class="tabs" id="nav-tabs-list" role="tablist" aria-label="Navegación principal">
     <button role="tab" id="nav-tab-inicio" aria-selected="true" aria-controls="panel-inicio" tabindex="0" data-tab="inicio"><svg class="tab-icon" aria-hidden="true"><use href="#icon-home"></use></svg>Inicio</button>
     <button role="tab" id="nav-tab-analizar" aria-selected="false" aria-controls="panel-analizar" tabindex="-1" data-tab="analizar"><svg class="tab-icon" aria-hidden="true"><use href="#icon-search"></use></svg>Comprobar</button>
@@ -358,7 +360,7 @@
     <button role="tab" id="nav-tab-ajustes" aria-selected="false" aria-controls="panel-ajustes" tabindex="-1" data-tab="ajustes"><svg class="tab-icon" aria-hidden="true"><use href="#icon-settings"></use></svg>Ajustes</button>
     <button role="tab" id="nav-tab-contacto" aria-selected="false" aria-controls="panel-contacto" tabindex="-1" data-tab="contacto"><svg class="tab-icon" aria-hidden="true"><use href="#icon-mail"></use></svg>Contacto</button>
   </nav>
-  <button class="nav-scroll-btn right" id="nav-scroll-right" aria-label="Desplazar pestañas a la derecha" type="button">›</button>
+  <button class="nav-scroll-btn right" id="nav-scroll-right" aria-label="Desplazar pestañas a la derecha" type="button"><svg class="vg-arrow vg-arrow--text" aria-hidden="true" focusable="false"><use href="#icon-arrow-right"></use></svg></button>
   <div class="nav-edge-fade" id="nav-edge-fade" aria-hidden="true"></div>
 </div>
 </div>
@@ -375,26 +377,26 @@
       <h2 class="panel-title faro-title only-avanzado">¿Qué quieres <em>revisar?</em></h2>
       <p class="faro-sub only-sencillo">Revisa un mensaje, un enlace o un archivo antes de abrirlo.</p>
     </div>
-    <button class="faro-cta only-sencillo dash-goto-tab" data-tab="analizar" type="button"><svg aria-hidden="true"><use href="#icon-search"></use></svg><span>Comprobar algo</span><b aria-hidden="true">→</b></button>
+    <button class="faro-cta only-sencillo dash-goto-tab" data-tab="analizar" type="button"><svg aria-hidden="true"><use href="#icon-search"></use></svg><span>Comprobar algo</span><b aria-hidden="true"><svg class="vg-arrow vg-arrow--cta" aria-hidden="true" focusable="false"><use href="#icon-arrow-right"></use></svg></b></button>
     <div class="tech-wrap only-avanzado"><div class="tech-panel" id="tech-panel" role="group" aria-label="Herramientas de análisis"></div></div>
-    <button class="faro-help dash-goto-tab" id="faro-help" data-tab="incidente" type="button"><svg aria-hidden="true"><use href="#icon-alert-circle"></use></svg><span><strong>Ya hice clic o di datos</strong><small>Ver qué hacer ahora</small></span><b aria-hidden="true">→</b></button>
+    <button class="faro-help dash-goto-tab" id="faro-help" data-tab="incidente" type="button"><svg aria-hidden="true"><use href="#icon-alert-circle"></use></svg><span><strong>Ya hice clic o di datos</strong><small>Ver qué hacer ahora</small></span><b aria-hidden="true"><svg class="vg-arrow vg-arrow--help" aria-hidden="true" focusable="false"><use href="#icon-arrow-right"></use></svg></b></button>
 
     <div class="home-shortcuts">
       <button class="card home-shortcut dash-goto-tab" data-tab="historial" data-submode="anteriores" type="button">
         <svg aria-hidden="true"><use href="#icon-clock"></use></svg>
         <span class="home-shortcut-title">Historial</span>
         <span class="home-shortcut-sub">Ver análisis anteriores</span>
-      <svg class="sc-arrow" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button>
+      <svg class="sc-arrow vg-arrow" aria-hidden="true" focusable="false"><use href="#icon-arrow-right"></use></svg></button>
       <button class="card home-shortcut dash-goto-tab" data-tab="guia" type="button">
         <svg aria-hidden="true"><use href="#icon-book"></use></svg>
         <span class="home-shortcut-title">Aprender</span>
         <span class="home-shortcut-sub">Cómo funciona Vigía</span>
-      <svg class="sc-arrow" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button>
+      <svg class="sc-arrow vg-arrow" aria-hidden="true" focusable="false"><use href="#icon-arrow-right"></use></svg></button>
       <button class="card home-shortcut dash-goto-tab" data-tab="ajustes" type="button">
         <svg aria-hidden="true"><use href="#icon-settings"></use></svg>
         <span class="home-shortcut-title">Ajustes</span>
         <span class="home-shortcut-sub">Personaliza Vigía</span>
-      <svg class="sc-arrow" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button>
+      <svg class="sc-arrow vg-arrow" aria-hidden="true" focusable="false"><use href="#icon-arrow-right"></use></svg></button>
     </div>
     <div class="card tip-card" id="tip-of-day-card"></div>
     <p class="faro-privacy only-sencillo"><svg aria-hidden="true"><use href="#icon-lock"></use></svg><span class="p-ext">Tú decides si se consulta algún servicio externo.</span><span class="p-local">Modo solo local: no se consultan servicios externos.</span></p>
@@ -539,7 +541,7 @@
         <li>Si diste datos de una tarjeta, avisa a tu banco para bloquearla cuanto antes.</li>
         <li>Guarda pruebas (capturas, el mensaje original) antes de borrar nada — te servirán si denuncias.</li>
       </ul>
-      <button type="button" class="btn ghost dash-goto-tab" data-tab="incidente" style="margin-top:10px;">Abrir el asistente paso a paso →</button>
+      <button type="button" class="btn ghost dash-goto-tab" data-tab="incidente" style="margin-top:10px;">Abrir el asistente paso a paso<svg class="vg-arrow vg-arrow--text" aria-hidden="true" focusable="false"><use href="#icon-arrow-right"></use></svg></button>
 
       <div class="vg-notice vg-notice--info vg-notice--block vg-mt-5">
         <h3 class="vg-notice__title"><svg aria-hidden="true" class="vg-icon"><use href="#icon-help"></use></svg>¿Necesitas ayuda?</h3>
@@ -651,7 +653,7 @@
       <p id="pc-status" class="hint" role="status" aria-live="polite" style="margin:10px 0 0;min-height:1.2em;"></p>
       <div style="border-top:1px dashed var(--line);margin:18px 0 14px;"></div>
       <p class="hint vg-after-2-5">Tu historial se guarda solo en este dispositivo <span class="only-avanzado">(localStorage)</span>, nunca en un servidor de Vigía. Puedes revisarlo o borrarlo del todo desde <b class="vg-strong">Análisis</b>.</p>
-      <button class="btn ghost dash-goto-tab" data-tab="historial" data-submode="anteriores">Ver y gestionar mi historial →</button>
+      <button class="btn ghost dash-goto-tab" data-tab="historial" data-submode="anteriores">Ver y gestionar mi historial<svg class="vg-arrow vg-arrow--text" aria-hidden="true" focusable="false"><use href="#icon-arrow-right"></use></svg></button>
     </div>
 
     <h3 class="settings-group-title"><svg aria-hidden="true" class="vg-icon vg-icon--md"><use href="#icon-download"></use></svg>Aplicación</h3>
@@ -1243,7 +1245,7 @@
       <div class="card" id="dash-recent-card">
         <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:6px;">
           <h3 style="font-family:var(--sans);font-size:calc(12.5px * var(--fs-scale));color:var(--text-dim);text-transform:uppercase;letter-spacing:.06em;margin:0;">Últimos análisis</h3>
-          <button class="btn ghost dash-goto-tab" data-tab="historial" data-submode="anteriores" style="padding:6px 12px;font-size:calc(11px * var(--fs-scale));">Ver historial completo →</button>
+          <button class="btn ghost dash-goto-tab" data-tab="historial" data-submode="anteriores" style="padding:6px 12px;font-size:calc(11px * var(--fs-scale));">Ver historial completo<svg class="vg-arrow vg-arrow--text" aria-hidden="true" focusable="false"><use href="#icon-arrow-right"></use></svg></button>
         </div>
         <div id="dash-recent-list"></div>
       </div>

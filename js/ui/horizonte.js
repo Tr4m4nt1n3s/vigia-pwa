@@ -35,11 +35,13 @@
     aside.setAttribute('aria-labelledby','hz-help-title-'+id);
     aside.innerHTML = '<button type="button" class="hz-help-toggle" aria-expanded="false" aria-controls="hz-help-body-'+id+'"><span>¿Qué se revisa?</span><b aria-hidden="true"></b></button>'
       + '<div class="hz-help-art"><h3 id="hz-help-title-'+id+'">¿Qué se revisa?</h3><p class="hz-help-method"></p></div>'
-      + '<div class="hz-help-body" id="hz-help-body-'+id+'"><p class="hz-help-text"></p><p class="hz-help-share" hidden></p><p class="hz-help-note">'+svg('icon-lock')+'<span></span></p></div>';
+      + '<div class="hz-help-body" id="hz-help-body-'+id+'"><p class="hz-help-text"></p><div class="hz-share" hidden><h4>Compartir desde el móvil</h4><button type="button" aria-expanded="false" aria-controls="hz-share-text-'+id+'"><span>Compartir desde el móvil</span><b aria-hidden="true"></b></button><p id="hz-share-text-'+id+'"></p></div><p class="hz-help-note">'+svg('icon-lock')+'<span></span></p></div>';
     layout.append(main, aside);
     panel.insertBefore(layout, results);
     if(back) layout.before(back);
     const toggle = aside.querySelector('.hz-help-toggle');
+    const shareBtn = aside.querySelector('.hz-share button');
+    shareBtn.addEventListener('click', ()=>shareBtn.setAttribute('aria-expanded', shareBtn.getAttribute('aria-expanded') !== 'true'));
     toggle.addEventListener('click', ()=>toggle.setAttribute('aria-expanded', toggle.getAttribute('aria-expanded') !== 'true'));
 
     const list = main.querySelector('.tabbtn-inline'), tabs = [...list.querySelectorAll('[data-mode]')];
@@ -59,7 +61,7 @@
       aside.querySelector('.hz-help-method').textContent = help[0];
       aside.querySelector('.hz-help-text').textContent = help[1];
       aside.querySelector('.hz-help-note span').textContent = help[2];
-      const share = aside.querySelector('.hz-help-share'); share.textContent = help[3] || ''; share.hidden = !help[3];
+      const share = aside.querySelector('.hz-share'); share.querySelector('p').textContent = help[3] || ''; share.hidden = !help[3];
       if(id === 'archivos') main.querySelector('.hz-head h2').textContent = mode === 'qr' ? 'Código QR' : 'Archivo';
     };
     new MutationObserver(sync).observe(list, { subtree:true, attributes:true, attributeFilter:['aria-selected'] });

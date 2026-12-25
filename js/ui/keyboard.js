@@ -20,7 +20,16 @@ const ENTER_SUBMIT_MAP = {
   'netlog-text':      {btn:'netlog-analyze-btn', textarea:true},
 };
 const VG_MAC = /Mac|iPhone|iPad|iPod/.test((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '');
-const vgLastRun = new Map();   // botón → {valor, instante}: evita dos análisis idénticos por pulsaciones seguidas
+const vgLastRun = new Map();   // botón → {firma, temporizador}: evita dos análisis idénticos seguidos; se libera a los 800 ms
+const vgSignature = btnId => JSON.stringify(Object.entries(ENTER_SUBMIT_MAP).filter(([, c]) => c.btn === btnId).map(([id]) => document.getElementById(id)?.value || ''));
+function vgForget(btnId){
+  const entry = vgLastRun.get(btnId); if(!entry) return;
+  clearTimeout(entry.timer); vgLastRun.delete(btnId);
+}
+/* Limpiar el formulario libera al momento lo recordado. */
+[...new Set(Object.values(ENTER_SUBMIT_MAP).map(c => c.btn))].forEach(btnId=>{
+  document.getElementById(btnId.replace('-analyze-btn', '-clear-btn'))?.addEventListener('click', ()=>vgForget(btnId));
+});
 document.addEventListener('keydown', (e)=>{
   if(e.key !== 'Enter') return;
   const field = e.target, cfg = ENTER_SUBMIT_MAP[field.id];
@@ -33,9 +42,12 @@ document.addEventListener('keydown', (e)=>{
   if([...document.querySelectorAll('[aria-modal="true"], dialog[open]')].some(d => d.getClientRects().length)) return;   // hay una confirmación pendiente
   e.preventDefault();
   if(btn.disabled || btn.getAttribute('aria-disabled') === 'true' || btn.getAttribute('aria-busy') === 'true') return;
-  const last = vgLastRun.get(btn.id), now = performance.now();
-  if(last && last.value === field.value && now - last.at < 800) return;
-  vgLastRun.set(btn.id, { value:field.value, at:now });
+  const signature = vgSignature(btn.id);
+  if(vgLastRun.get(btn.id)?.signature === signature) return;
+  vgForget(btn.id);   // anula el temporizador anterior para que no borre la entrada nueva
+  const entry = { signature };
+  entry.timer = setTimeout(()=>{ if(vgLastRun.get(btn.id) === entry) vgLastRun.delete(btn.id); }, 800);
+  vgLastRun.set(btn.id, entry);
   btn.click();
 });
 
@@ -48,8 +60,10 @@ document.addEventListener('keydown', (e)=>{
     done.add(cfg.btn);
     const multi = Object.values(ENTER_SUBMIT_MAP).some(c => c.btn === cfg.btn && c.textarea);
     btn.setAttribute('aria-keyshortcuts', multi ? (VG_MAC ? 'Meta+Enter' : 'Control+Enter') : 'Enter');
-    const kbd = document.createElement('kbd'); kbd.className = 'vg-kbd'; kbd.setAttribute('aria-hidden', 'true');
-    kbd.textContent = multi ? (VG_MAC ? '⌘ + ↵' : 'Ctrl + ↵') : '↵';
+    /* Propuesta B: teclas independientes; el retorno es un icono SVG, no el carácter. */
+    const kbd = document.createElement('span'); kbd.className = 'vg-kbd'; kbd.setAttribute('aria-hidden', 'true');
+    const RET = '<svg focusable="false"><use href="#icon-return"></use></svg>';
+    kbd.innerHTML = (multi ? '<kbd>' + (VG_MAC ? '⌘' : 'Ctrl') + '</kbd><span class="vg-kbd-plus" aria-hidden="true">+</span>' : '') + '<kbd>' + RET + '</kbd>';
     btn.append(kbd);
     /* Si no cabe junto al texto, se oculta la indicación; nunca se reduce el texto ni el botón. */
     const fit = ()=>{

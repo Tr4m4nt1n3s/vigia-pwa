@@ -472,7 +472,7 @@ function renderTipOfDay(){
   const el = document.getElementById('tip-of-day-card');
   if(!el) return;
   el.innerHTML = `<div class="tip-icon"><svg aria-hidden="true" style="width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round;color:var(--tip-icon-color);"><use href="#icon-lightbulb"></use></svg></div>
-    <div><p class="tip-title">Consejo de hoy</p><p class="tip-text">${escapeHtml(pickTipOfDay())}</p><button class="intro-more-btn dash-goto-tab" data-tab="guia" data-submode="habitos">Saber más en Hábitos →</button></div>`;
+    <div><p class="tip-title">Consejo de hoy</p><p class="tip-text">${escapeHtml(pickTipOfDay())}</p><button class="intro-more-btn dash-goto-tab" data-tab="guia" data-submode="habitos">Saber más en Hábitos<svg class="vg-arrow vg-arrow--text" aria-hidden="true" focusable="false"><use href="#icon-arrow-right"></use></svg></button></div>`;
   // El enganche genérico de .dash-goto-tab (más abajo en el script) solo recorre una vez los
   // botones que ya existen al cargar la página — este botón se crea después, dinámicamente,
   // así que necesita su propio listener aquí mismo.
@@ -534,7 +534,10 @@ function shareApplyAs(kind, value){
   if(kind === 'phone'){
     activateTab('sms', 'phone'); document.getElementById('phone-input').value = value; document.getElementById('phone-analyze-btn').click(); return 'sms-results';
   }
-  activateTab('sms', 'text'); document.getElementById('sms-text').value = value; document.getElementById('sms-analyze-btn').click(); return 'sms-results';
+  activateTab('sms', 'text');
+  const sender = document.getElementById('sms-sender');   // v238: un SMS recibido no hereda el remitente de uno anterior
+  sender.value = ''; sender.dispatchEvent(new Event('input', { bubbles:true }));
+  document.getElementById('sms-text').value = value; document.getElementById('sms-analyze-btn').click(); return 'sms-results';
 }
 function applySharedContent(text, url){   // compatibilidad: sigue existiendo como «analizar como mensaje»
   return shareApplyAs('sms', [text, url].filter(Boolean).join(' '));

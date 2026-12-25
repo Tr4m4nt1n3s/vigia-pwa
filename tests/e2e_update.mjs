@@ -41,11 +41,49 @@ const controlled = p => p.waitForFunction(() => navigator.serviceWorker.controll
 const info = p => p.evaluate(async () => ({
   build: VIGIA_BUILD, parts: (self.__vigiaParts || []).length, mixed: (self.__vigiaParts || []).filter(x => !x.endsWith('@' + VIGIA_BUILD)),
   marker: !!document.querySelector('meta[name="x-marker"]'), caches: (await caches.keys()).sort() }));
-const update = p => p.evaluate(async () => {
+/* Búsqueda de actualización observada. Se registran hora, resultado de update(), estados, cambios y errores; nunca datos ni cuerpos.
+   El plazo total es único y acotado. retry (solo en la recuperación) permite como máximo UNA búsqueda más, y solo si la primera terminó
+   sin candidata y sin instalación en curso. Los rechazos de update() ya no se silencian: forman parte del resultado. */
+const DEADLINE_MS = 30_000, QUIET_MS = 1_000;
+const observeUpdate = (p, step, { retry = false } = {}) => p.evaluate(async ({ retry, deadlineMs, quietMs }) => {
   const reg = await navigator.serviceWorker.getRegistration();
-  try{ await reg.update(); }catch(_){}
-  for(let i = 0; i < 200 && reg.installing; i++) await new Promise(r => setTimeout(r, 100));
-  return { waiting: !!reg.waiting, installing: !!reg.installing };
+  const t0 = performance.now(), events = [], errors = [], watched = new Map();
+  let wake = () => {}, lastEvent = t0, attempts = 0, settled = false;
+  const snap = () => ({ installing: reg.installing?.state || null, waiting: reg.waiting?.state || null, active: reg.active?.state || null });
+  const log = (what, extra) => { lastEvent = performance.now(); events.push({ hora: new Date().toISOString(), ms: Math.round(lastEvent - t0), what, ...extra, ...snap() }); wake(); };
+  const watch = w => {
+    if(!w || watched.has(w)) return;
+    const change = () => log('statechange', { state: w.state }), error = e => { errors.push('worker: ' + (e.message || 'error')); log('error del worker'); };
+    w.addEventListener('statechange', change); w.addEventListener('error', error); watched.set(w, [change, error]);
+  };
+  const found = () => { watch(reg.installing); log('updatefound'); };
+  reg.addEventListener('updatefound', found);
+  const search = () => {
+    attempts++; settled = false; log('update() llamado', { intento: attempts });
+    reg.update().then(() => { settled = true; log('update() resuelto', { intento: attempts }); },
+      e => { settled = true; errors.push('update(): ' + e.name + ': ' + e.message); log('update() rechazado', { intento: attempts }); });
+  };
+  try{
+    log('inicio'); watch(reg.installing); search();
+    while(!reg.waiting && performance.now() - t0 < deadlineMs){
+      watch(reg.installing);
+      if(settled && !reg.installing && performance.now() - lastEvent >= quietMs){
+        if(!retry || attempts > 1 || errors.length) break;
+        log('primer intento sin candidata: segunda búsqueda'); search();
+      }
+      await new Promise(r => { wake = r; setTimeout(r, 100); });
+    }
+    log('fin');
+  } finally {
+    reg.removeEventListener('updatefound', found);
+    for(const [w, [change, error]] of watched){ w.removeEventListener('statechange', change); w.removeEventListener('error', error); }
+  }
+  return { waiting: !!reg.waiting, installing: !!reg.installing, attempts, errors, events };
+}, { retry, deadlineMs: DEADLINE_MS, quietMs: QUIET_MS }).then(r => {
+  const trace = { paso: step, ...r };
+  if(process.env.UPDATE_TRACE) fs.appendFileSync(process.env.UPDATE_TRACE, JSON.stringify(trace) + '\n');
+  console.log(`TRAZA ${step}: intentos=${r.attempts} waiting=${r.waiting} installing=${r.installing} errores=${r.errors.length} eventos=${r.events.map(e => e.what + (e.state ? ':' + e.state : '') + '@' + e.ms).join(' | ')}`);
+  return { waiting: r.waiting, installing: r.installing, attempts: r.attempts, errors: r.errors };
 });
 // nº de partes de cada compilación: los <script src> de su index.html (v231: antes fijo en 17 para la anterior, lo que impedía partir de v230)
 const scriptCount = dir => (fs.readFileSync(path.join(dir, 'index.html'), 'utf8').replace(/<!--[\s\S]*?-->/g, '').match(/<script\b[^>]*\bsrc=/g) || []).length;
@@ -77,7 +115,7 @@ const acceptUpdate = async p => { await p.click('#update-banner .btn'); await p.
   chk(`punto de partida ${PREV}`, coherent(await info(p), `${PREV}`));
   await p.evaluate(() => localStorage.setItem('vigia_e2e_keep', 'dato'));
   s.server.state.root = root;
-  const u = await update(p); chk(`${PREV}→${CUR}: la versión nueva queda en espera`, u.waiting, u);
+  const u = await observeUpdate(p, `${PREV}→${CUR}`); chk(`${PREV}→${CUR}: la versión nueva queda en espera`, u.waiting && !u.errors.length, u);
   await p.reload(); await controlled(p); let i = await info(p);
   chk(`${PREV}→${CUR}: antes de aceptar sigue ${PREV} sin mezcla`, coherent(i, `${PREV}`), i);
   await p.locator('#update-banner .btn').waitFor();
@@ -104,11 +142,12 @@ const acceptUpdate = async p => { await p.click('#update-banner .btn'); await p.
   };
   for(const [name, override] of Object.entries(cases)){
     s.server.state.override = override;
-    const u = await update(p); await p.reload(); await controlled(p); const i = await info(p);
-    chk(`rollout interrumpido (${name}): sigue ${CUR}, sin candidata`, !u.waiting && coherent(i, `${CUR}`) && !i.marker && i.caches.length === 1, { u, i });
+    const u = await observeUpdate(p, `negativo: ${name}`); await p.reload(); await controlled(p); const i = await info(p);
+    chk(`rollout interrumpido (${name}): sigue ${CUR}, sin candidata`, !u.waiting && !u.installing && !u.errors.length && coherent(i, `${CUR}`) && !i.marker && i.caches.length === 1, { u, i });
   }
   s.server.state.override = null;
-  const u = await update(p); chk('rollout completado: ahora sí queda en espera', u.waiting, u);
+  const u = await observeUpdate(p, `recuperación ${CUR}→${NEXT}`, { retry:true }); chk('rollout completado: ahora sí queda en espera', u.waiting && !u.errors.length, u);
+  console.log('RECUPERACIÓN: ' + (!u.waiting || u.errors.length ? 'fallida' : u.attempts > 1 ? 'con segunda búsqueda' : 'a la primera'));
   s.server.state.down = true; await p.reload(); await controlled(p); let i = await info(p);
   chk(`offline con actualización en espera: ${CUR} coherente`, coherent(i, `${CUR}`) && !i.marker, i);
   chk('sin errores de página (rollout)', !s.errors.length, s.errors); await s.close();
@@ -130,7 +169,7 @@ const acceptUpdate = async p => { await p.click('#update-banner .btn'); await p.
 {
   const s = await session(root); const a = await s.open(); await controlled(a); const b = await s.open(); await controlled(b);
   s.server.state.root = next;
-  const u = await update(b); chk('dos ventanas: versión en espera', u.waiting, u);
+  const u = await observeUpdate(b, 'dos ventanas'); chk('dos ventanas: versión en espera', u.waiting && !u.errors.length, u);
   await a.evaluate(() => { const d = document.createElement('div'); d.className = 'spinner'; d.id = 'fake-busy'; document.querySelector('.panel').appendChild(d); });
   await b.locator('#update-banner .btn').waitFor(); await acceptUpdate(b);
   const refused = await b.getByText('Hay un análisis en otra ventana').waitFor({ timeout:8000 }).then(() => true, () => false);
