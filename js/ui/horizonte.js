@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('ui/horizonte@v238');
+(self.__vigiaParts = self.__vigiaParts || []).push('ui/horizonte@v239');
 /* v238: Comprobar y formularios Horizonte. Solo presentación y entrada de datos: no analiza, no consulta ni pide cámara.
    HELP es la única fuente de «¿Qué se revisa?» para móvil y escritorio. */
 (function vgHorizonte(){

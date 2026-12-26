@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/url@v238');
+(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/url@v239');
 /* =========================================================================
    MÓDULO 1 — Análisis de URLs, dominios e IPs
    ========================================================================= */

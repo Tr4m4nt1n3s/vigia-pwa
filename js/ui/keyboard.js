@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('ui/keyboard@v238');
+(self.__vigiaParts = self.__vigiaParts || []).push('ui/keyboard@v239');
 /* v238 (opción C aprobada): en campos multilínea, Intro y Mayús+Intro insertan una línea; Ctrl+Intro (Windows/Linux) o
    ⌘+Intro (macOS) analiza. En campos de una línea, Intro analiza, también con Ctrl o ⌘.
    El atajo con modificador funciona con cualquier teclado físico (un teclado en pantalla no envía Ctrl ni ⌘). El Intro

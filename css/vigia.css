@@ -1687,3 +1687,17 @@ svg.vg-arrow{flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linec
   .hz-share button[aria-expanded="false"] + p{display:none;}
   .hz-share button[aria-expanded="true"] + p{padding-bottom:10px;}
 }
+
+/* v239 Resultados Horizonte */
+.verdict.hz{display:block;position:relative;border-color:var(--faro-line);background:var(--hz-sky) var(--hz-img) top center/100% auto no-repeat;padding-top:calc(51.2% + 12px);}
+.verdict.hz-despejado{--hz-img:url("../assets/faro/resultado-despejado-dia.svg");--hz-sky:#DBF6EF;}
+body.theme-dark .verdict.hz-despejado{--hz-img:url("../assets/faro/resultado-despejado-noche.svg");--hz-sky:#10393C;}
+.verdict.hz-precaucion{--hz-img:url("../assets/faro/resultado-precaucion-dia.svg");--hz-sky:#FFF2D4;}
+body.theme-dark .verdict.hz-precaucion{--hz-img:url("../assets/faro/resultado-precaucion-noche.svg");--hz-sky:#413024;}
+.verdict.hz-peligro{--hz-img:url("../assets/faro/resultado-peligro-dia.svg");--hz-sky:#FFEBE3;}
+body.theme-dark .verdict.hz-peligro{--hz-img:url("../assets/faro/resultado-peligro-noche.svg");--hz-sky:#442531;}
+.verdict.hz-parcial{--hz-img:url("../assets/faro/resultado-parcial-dia.svg");--hz-sky:#EDF0F7;}
+body.theme-dark .verdict.hz-parcial{--hz-img:url("../assets/faro/resultado-parcial-noche.svg");--hz-sky:#1D3143;}
+.verdict.hz-sin-datos{--hz-img:url("../assets/faro/resultado-sin-datos-dia.svg");--hz-sky:#E6EEEE;}
+body.theme-dark .verdict.hz-sin-datos{--hz-img:url("../assets/faro/resultado-sin-datos-noche.svg");--hz-sky:#1B3038;}
+@media (min-width:768px){.verdict.hz{background-position:right bottom;background-size:auto 100%;min-height:184px;padding-top:16px;padding-right:376px;}}

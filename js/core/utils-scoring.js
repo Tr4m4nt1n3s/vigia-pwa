@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('core/utils-scoring@v238');
+(self.__vigiaParts = self.__vigiaParts || []).push('core/utils-scoring@v239');
 /* =========================================================================
    VIGÍA — utilidades compartidas
    ========================================================================= */
@@ -1063,6 +1063,9 @@ function renderVerdict(scoreIn, extraDesc, moduleType, findings){
     ? `<div class="desc" style="margin-top:4px;font-size:calc(12.5px * var(--fs-scale));color:var(--text-dim);">Privacidad: ${escapeHtml(asm.verdicts.privacy.label.toLowerCase())}. Esto no indica por sí solo que sea dañino.</div>` : '';
   const partialNote = (asm && !indet && asm.coverage.state === 'partial')
     ? `<div class="desc" style="margin-top:4px;font-size:calc(12.5px * var(--fs-scale));color:var(--text-dim);">Parte del análisis no se pudo completar (${asm.coverage.limitations.length}); lo que no se comprobó está indicado más abajo.</div>` : '';
+  // v239: ambiente Horizonte. Solo presentación; no recalcula el riesgo.
+  const hz = indet && !findings.length ? 'sin-datos' : (hiddenDest || indet) ? 'parcial'
+    : score >= 35 ? 'peligro' : (score > 0 || (asm && asm.privacyConcern)) ? 'precaucion' : 'despejado';
   const r = 27, c = 2*Math.PI*r;
   const offset = c - (score/100)*c;
   // Cuarta depuración UX (Word del experto, sobre v170, punto 1): en la v170 el círculo de
@@ -1078,16 +1081,7 @@ function renderVerdict(scoreIn, extraDesc, moduleType, findings){
   // avisos". Aplicado el mismo tinte de color-mix también en 0 puntos, usando simple.fill
   // (ya devuelve --safe-fill para este caso desde v175) en vez de condicionar solo a score>0.
   return `
-  <div class="verdict" style="border-color:${simple.fill};background:color-mix(in srgb, ${simple.fill} 10%, var(--panel));">
-    <div class="ring only-avanzado" aria-hidden="true">
-      <svg viewBox="0 0 64 64">
-        <circle class="bg" cx="32" cy="32" r="${r}"></circle>
-        <circle class="fg" cx="32" cy="32" r="${r}" stroke="${hiddenDest || indet ? simple.color : fill}"
-          stroke-dasharray="${c}" stroke-dashoffset="${c}" data-final-offset="${offset}" data-anim-pending="1"></circle>
-        <circle class="outline" cx="32" cy="32" r="${r+4}"></circle>
-      </svg>
-      <div class="score">${score}</div>
-    </div>
+  <div class="verdict hz hz-${hz}">
     <div>
       <div class="verdict-headline" style="color:${simple.color};">
         <span class="verdict-headline-emoji" aria-hidden="true"><svg aria-hidden="true"><use href="#${simple.icon}"></use></svg></span>${headlineText}
