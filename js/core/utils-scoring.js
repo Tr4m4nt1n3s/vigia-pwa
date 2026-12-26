@@ -1092,7 +1092,7 @@ function renderVerdict(scoreIn, extraDesc, moduleType, findings){
       ${override?.note && !indet ? `<div class="desc" style="margin-top:4px;font-size:calc(12.5px * var(--fs-scale));color:var(--text-dim);">${override.note}</div>` : ''}
       ${extraDesc ? `<div class="desc only-avanzado vg-mt-1-5">${extraDesc}</div>` : ''}
       <div class="verdict-score-line only-avanzado">
-        <span class="verdict-score-secondary">Puntuación técnica: <b>${score}</b>/100 <span class="verdict-score-note">(ordena señales; no es una probabilidad)</span></span>
+        <span class="verdict-score-secondary"><b>${score} de 100</b> <span class="verdict-score-note">(ordena señales; no es una probabilidad)</span></span>
         <span class="label" style="color:${labelColor};"><span class="verdict-dot" style="background:${labelColor};"></span>${scoreLabelText}</span>
       </div>
       <div class="verdict-action only-avanzado">
@@ -1246,7 +1246,7 @@ function renderFindings(findings, moduleType){
   const good = findings.filter(f=>f.sev==='ok');
   const warn = findings.filter(f=>f.sev==='low' || f.sev==='med');
   const bad  = findings.filter(f=>f.sev==='high');
-  const bullets = [...good, ...warn, ...bad].map(renderFinding).join('');
+  const bullets = [...bad, ...warn, ...good].map(renderFinding).join('');
   const score = computeHeadlineScore(findings, moduleType);   // v222: titular sin privacidad
   // Segunda depuración UX (Word del experto, sobre v168): nueva jerarquía definitiva del
   // Modo Sencillo (punto 2) — 1. Veredicto y 2. Contenido analizado viven FUERA de esta

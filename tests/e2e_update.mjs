@@ -95,9 +95,94 @@ const acceptUpdate = async p => { await p.click('#update-banner .btn'); await p.
 {
   const s = await session(root); const p = await s.open(); await controlled(p);
   const want = (await import('node:fs')).readFileSync(path.join(root, 'sw.js'), 'utf8').match(/BUILD_ID = '(\w+)'/)[1];
-  const st = await p.evaluate(async () => { const n = (await caches.keys())[0]; return { n, keys: (await (await caches.open(n)).keys()).length }; });
-  chk(`instalación nueva: caché ${CUR} ligada al contenido`, st.n.startsWith(`vigia-shell-${CUR}.` + want + '@'), st);
-  chk('instalación nueva: documento, partes y opcionales guardados (62: 36 + 16 capas Faro + 2 ondas + 8 iconos de accesos de la v238)', st.keys === 62, st);
+  // Inventario independiente de sw.js. Comprobar también las rutas para detectar sustituciones.
+  const expected = [
+    "",
+    "assets/faro/mar-escritorio-sencillo-dia.svg",
+    "assets/faro/mar-escritorio-sencillo-noche.svg",
+    "assets/faro/mar-escritorio-tecnico-dia.svg",
+    "assets/faro/mar-escritorio-tecnico-noche.svg",
+    "assets/faro/mar-movil-sencillo-dia.svg",
+    "assets/faro/mar-movil-sencillo-noche.svg",
+    "assets/faro/mar-movil-tecnico-dia.svg",
+    "assets/faro/mar-movil-tecnico-noche.svg",
+    "assets/faro/ondas-dia.svg",
+    "assets/faro/ondas-noche.svg",
+    "assets/faro/resultado-despejado-dia.svg",
+    "assets/faro/resultado-despejado-noche.svg",
+    "assets/faro/resultado-parcial-dia.svg",
+    "assets/faro/resultado-parcial-noche.svg",
+    "assets/faro/resultado-peligro-dia.svg",
+    "assets/faro/resultado-peligro-noche.svg",
+    "assets/faro/resultado-precaucion-dia.svg",
+    "assets/faro/resultado-precaucion-noche.svg",
+    "assets/faro/resultado-sin-datos-dia.svg",
+    "assets/faro/resultado-sin-datos-noche.svg",
+    "assets/faro/torre-escritorio-sencillo-dia.svg",
+    "assets/faro/torre-escritorio-sencillo-noche.svg",
+    "assets/faro/torre-escritorio-tecnico-dia.svg",
+    "assets/faro/torre-escritorio-tecnico-noche.svg",
+    "assets/faro/torre-movil-sencillo-dia.svg",
+    "assets/faro/torre-movil-sencillo-noche.svg",
+    "assets/faro/torre-movil-tecnico-dia.svg",
+    "assets/faro/torre-movil-tecnico-noche.svg",
+    "css/vigia.css",
+    "fonts/AtkinsonHyperlegibleNext-Bold.woff2",
+    "fonts/AtkinsonHyperlegibleNext-Medium.woff2",
+    "fonts/AtkinsonHyperlegibleNext-Regular.woff2",
+    "fonts/AtkinsonHyperlegibleNext-SemiBold.woff2",
+    "icons/favicon-16.png",
+    "icons/favicon-32.png",
+    "icons/favicon.ico",
+    "icons/favicon.svg",
+    "icons/icon-192.png",
+    "icons/icon-512.png",
+    "icons/shortcut-correo-192.png",
+    "icons/shortcut-correo-96.png",
+    "icons/shortcut-documento-192.png",
+    "icons/shortcut-documento-96.png",
+    "icons/shortcut-enlace-192.png",
+    "icons/shortcut-enlace-96.png",
+    "icons/shortcut-sms-192.png",
+    "icons/shortcut-sms-96.png",
+    "js/analyzers/app.js",
+    "js/analyzers/email.js",
+    "js/analyzers/files.js",
+    "js/analyzers/sms.js",
+    "js/analyzers/url.js",
+    "js/boot/antiframe.js",
+    "js/core/platform.js",
+    "js/core/runs.js",
+    "js/core/utils-scoring.js",
+    "js/modules/export.js",
+    "js/privacy/privacy-center.js",
+    "js/ui/contact.js",
+    "js/ui/guide.js",
+    "js/ui/horizonte.js",
+    "js/ui/incident-response.js",
+    "js/ui/install-guide.js",
+    "js/ui/keyboard.js",
+    "js/ui/navigation.js",
+    "js/ui/pwa.js",
+    "js/ui/pwned-passwords.js",
+    "manifest.json",
+    "vendor/jsQR.js",
+    "vendor/jspdf-4.2.1.umd.min.js",
+    "vendor/jszip.min.js"
+  ];
+  const st = await p.evaluate(async () => {
+    const n = (await caches.keys())[0];
+    const scope = (await navigator.serviceWorker.ready).scope;
+    const urls = (await (await caches.open(n)).keys()).map(req => req.url);
+    return { n, scope, urls };
+  });
+  chk(`instalación nueva: caché ${CUR} ligada al contenido`, st.n.startsWith(`vigia-shell-${CUR}.` + want + '@'), st.n);
+  const wanted = expected.map(rel => new URL(rel, st.scope).href);
+  const missing = wanted.filter(url => !st.urls.includes(url));
+  const unexpected = st.urls.filter(url => !wanted.includes(url));
+  chk('instalación nueva: 62 recursos de v238 y 10 paisajes de v239',
+    st.urls.length === expected.length && !missing.length && !unexpected.length,
+    { keys: st.urls.length, missing, unexpected });
   s.server.state.down = true;
   await p.reload(); await controlled(p); const i = await info(p);
   chk(`offline: recarga coherente ${CUR}`, coherent(i, `${CUR}`), i);

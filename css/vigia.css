@@ -1701,3 +1701,9 @@ body.theme-dark .verdict.hz-parcial{--hz-img:url("../assets/faro/resultado-parci
 .verdict.hz-sin-datos{--hz-img:url("../assets/faro/resultado-sin-datos-dia.svg");--hz-sky:#E6EEEE;}
 body.theme-dark .verdict.hz-sin-datos{--hz-img:url("../assets/faro/resultado-sin-datos-noche.svg");--hz-sky:#1B3038;}
 @media (min-width:768px){.verdict.hz{background-position:right bottom;background-size:auto 100%;min-height:184px;padding-top:16px;padding-right:376px;}}
+.vg-grid{display:grid;gap:16px;margin-top:16px;min-width:0}.vg-grid>*{min-width:0;overflow-wrap:anywhere}
+.vg-fold{border-top:1px solid var(--faro-line);padding:4px 0}.vg-fold>summary{cursor:pointer;min-height:44px;padding-top:10px;font-weight:600}
+.card:has(.vg-fold[open] .factors-list) .vg-top{display:none}
+.card:has(> .vg-grid) > .verdict{margin:0}
+@media (min-width:1024px){.vg-grid{grid-template-columns:minmax(0,1fr) 300px;gap:32px}}
+@media (min-width:768px){.verdict.hz{isolation:isolate}.verdict.hz{background:linear-gradient(transparent calc(100% - 22px),#06303A 0) ,var(--hz-img) right bottom/auto 100% no-repeat,var(--hz-sky);}}

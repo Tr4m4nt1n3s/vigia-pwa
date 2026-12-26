@@ -64,8 +64,12 @@ const results = await p.evaluate(async()=>{
   for(const mode of ['sencillo','avanzado']){
     setResultMode(mode);
     const r=analyzeSingleUrl('https://qz.ly/aB3kd9'), d=document.createElement('div'); d.innerHTML=renderVerdict(0,'','url',r.findings);
-    const ring=d.querySelector('.ring .fg').getAttribute('stroke');
-    chk(mode+': titular no concluyente y anillo ámbar', /destino oculto/.test(d.textContent) && ring==='var(--warn)' && !/No vemos señales/.test(d.textContent), ring);
+    const banner=d.querySelector('.verdict.hz.hz-parcial');
+    const title=banner?.querySelector('.verdict-headline');
+    chk(mode+': destino oculto, titular no concluyente en ámbar y paisaje parcial',
+      title && /no es concluyente.*destino oculto/i.test(title.textContent)
+      && title.style.color.trim()==='var(--warn)' && !d.querySelector('.ring')
+      && !/No vemos señales/i.test(d.textContent), d.textContent);
   }
   chk('historial no lo presenta como tranquilo', historyVerdict({score:0,unresolved:true}).label==='No concluyente' && historyVerdict({score:0,coverage:'complete'}).label!=='No concluyente' && historyVerdict({score:0}).label==='No concluyente' && historyVerdict({score:0}).presentation.coverage==='unknown');   // v233: un registro antiguo sin cobertura registrada ya no se da por completo (antes: label!=='No concluyente')
   chk('historial conserva peligro', historyVerdict({score:80,unresolved:true}).label!=='No concluyente');
