@@ -24,6 +24,7 @@ try {
  await p.fill('#url-input','https://uno.example.com/go?url=https%3A%2F%2Fdestino.example%2Fprueba\nhttps://dos.example.org/segunda');
  await p.click('#url-analyze-btn');
  const root=p.locator('#url-results'),btn=root.locator('.url-intel-btn'),perm=p.getByText('Permitir solo esta consulta',{exact:true});
+ for(const summary of await root.locator('.vg-red > summary').all())await summary.press('Enter');
  await btn.first().waitFor();
  assert.equal(await btn.count(),2);
  assert.match(await root.textContent(),/Análisis de la URL anidada/);

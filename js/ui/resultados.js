@@ -149,6 +149,37 @@
       botones.forEach(b=>b.classList.add('vg-orig')); caja.append(campo('Objeto',obj),campo('Formato',fmt),ir); acts.prepend(caja);
     });
   }
+  // Agrupar los controles originales conserva sus eventos, identificadores y permisos.
+  function opciones(main,card){
+    const agrupar=(titulo,nodos,clase='')=>{
+      if(!nodos.length)return;
+      const d=el('details','vg-fold vg-opciones '+clase);
+      nodos[0].before(d);
+      d.append(el('summary','',titulo),...nodos);
+    };
+    if(card.parentElement.id==='url-results'){
+      const bloques=Array.from(main.querySelectorAll(':scope > .result-block'));
+      const herramientas=bloques.filter(b=>b.querySelector('.resolve-chain-btn,.url-intel-btn,.ct-siblings-btn'));
+      const enlaces=bloques.filter(b=>b.querySelector('.manual-links'));
+      const consultas=bloques.filter(b=>b.hasAttribute('data-ce-uid'));
+      agrupar('Redirecciones, DNS y registro',herramientas,'only-avanzado vg-red');
+      agrupar('Consultar otros servicios',consultas);
+      agrupar('Abrir herramientas externas',enlaces.filter(b=>b.classList.contains('only-avanzado')),'only-avanzado');
+      agrupar('Pedir una segunda opinión',enlaces.filter(b=>b.classList.contains('only-sencillo')),'only-basico');
+      const sujeto=main.querySelector(':scope > .analyzed-subject');
+      if(sujeto)main.prepend(sujeto);
+    }
+  }
+  function ayuda(side,actual,v){
+    const bloque=actual||el('div','verdict-incident');
+    const btn=bloque.querySelector('button')||el('button','btn ghost ir-open-from-result');
+    btn.type='button';
+    const modulo=v.dataset.vgModule;
+    btn.textContent=modulo==='telefono' ? 'Ya respondí o di datos' :
+      ['url','sms','email'].includes(modulo) ? 'Ya hice clic o di datos' : 'Necesito ayuda con un incidente';
+    bloque.append(btn);
+    side.append(bloque);
+  }
   function montar(card){
     const v=card.querySelector(':scope > .verdict.hz'); if(!v||card.dataset.vgRes)return; card.dataset.vgRes='1';
     if(card.parentElement.closest('.card')){v.classList.add('hz-mini');card.querySelector('.result-mode-quick-toggle')?.remove();return;}
@@ -159,7 +190,8 @@
     const list=card.querySelector('.factors-list'), panel=card.querySelector('.assess-panel'), exp=rest.find(n=>n.querySelector&&n.querySelector('.export-pdf-btn')), help=v.querySelector('.verdict-incident');
     if(list){
       const all=[...list.children], h=list.previousElementSibling;
-      if(all.length){const top=el('ul','vg-top only-avanzado');all.slice(0,3).forEach(n=>top.append(el('li','',(n.querySelector('.f-title-text')||n).textContent.trim().slice(0,120))));main.append(top);}
+      const prioritarias=all.filter(n=>!n.classList.contains('sev-ok'));
+      if(prioritarias.length){const top=el('ul','vg-top only-avanzado');prioritarias.slice(0,3).forEach(n=>top.append(el('li','',(n.querySelector('.f-title-text')||n).textContent.trim().slice(0,120))));main.append(top);}
       const extra=all.slice(8); extra.forEach(n=>n.hidden=true);
       const d=fold('Todas las evidencias ('+all.length+')',[list]); if(h&&h.tagName==='H3')h.remove();
       if(extra.length){const b=el('button','btn ghost vg-mas','Mostrar '+extra.length+' más');b.type='button';b.onclick=()=>{extra.forEach(n=>n.hidden=false);b.remove();setTimeout(()=>{const fila=d.querySelector('.vg-tabla tbody')?.rows[8];const x=fila?.checkVisibility()?fila:extra[0].querySelector('summary')||extra[0];if(x===fila||x===extra[0])x.tabIndex=-1;x.focus();});};d.append(b);}
@@ -174,7 +206,7 @@
     const checks=panel?[...panel.querySelectorAll('li')].map(x=>x.textContent.trim().replace(/ \(opcional, /,' (')).filter(t=>!/externa/i.test(t)):[];
     if(checks.length){const box=el('section','vg-scope only-basico'),ul=el('ul');checks.forEach(t=>ul.append(el('li','',t)));box.append(el('h3','','¿Qué se ha comprobado?'),ul);side.append(box);}
     if(panel)side.append(fold('Alcance del análisis',[panel]));
-    if(help)side.append(help);
+    ayuda(side,help,v);
     const accion=card.querySelector('.result-summary-box > :first-child')||rest.map(n=>n.querySelector&&n.querySelector('.result-summary-box > :first-child')).find(Boolean);
     if(accion){accion.classList.add('vg-accion','only-basico');(v.querySelector('.desc')||v.firstElementChild).after(accion);}
     const acts=el('div','vg-acts'), tog=card.querySelector('.result-mode-quick-toggle')||rest.map(n=>n.querySelector&&n.querySelector('.result-mode-quick-toggle')).find(Boolean);
@@ -191,6 +223,7 @@
       vista(lineas.join('\n'),comp);};
     acts.append(comp); if(tog)acts.append(tog);
     rest.forEach(n=>{if(!grid.contains(n)&&!side.contains(n)&&!main.contains(n)&&n!==panel&&!acts.contains(n)&&n!==dims&&n!==list)main.append(n);});
+    opciones(main,card);
     card.prepend(v); card.append(grid,acts);
     const enlaces=[...grid.querySelectorAll('.verdict.hz')], avisos=enlaces.filter(x=>!x.classList.contains('hz-despejado'));
     const nombre=x=>'Enlace '+(enlaces.length>1?(enlaces.indexOf(x)+1)+' de '+enlaces.length:'incluido'), titular=x=>x.querySelector('.verdict-headline').textContent.trim();

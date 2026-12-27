@@ -1974,7 +1974,7 @@ function analyzeEmailSource(source){
   const MIME_ANOMALY_LABEL = { boundary_missing:'multipart sin boundary', boundary_missing_recovered:'boundary ausente: recuperado del cuerpo', boundary_mismatch_recovered:'boundary declarado ≠ usado: recuperado', multipart_not_closed:'multipart sin cierre final', multipart_unparseable:'multipart ilegible', multipart_treated_as_text:'tratado como texto', unknown_charset:'charset desconocido', charset_decode_errors:'bytes no decodificables con el charset', unknown_transfer_encoding:'Content-Transfer-Encoding desconocido', base64_invalid_chars:'base64 con caracteres inesperados', base64_not_base64:'declarado base64 pero no lo es', base64_truncated:'base64 truncado', base64_missing_padding_or_truncated:'base64 sin relleno o truncado', base64_data_after_padding:'datos tras el relleno base64', base64_decode_failed:'base64 no decodificable', quoted_printable_malformed:'quoted-printable malformado', duplicate_header:'cabecera duplicada', duplicate_param:'parámetro duplicado', invalid_content_type:'Content-Type inválido', unterminated_quoted_string:'comillas sin cerrar', orphan_continuation_line:'línea de continuación huérfana', malformed_header_line:'línea de cabecera malformada', part_without_headers:'parte sin cabeceras', headerless_message:'mensaje sin cabeceras', nested_message_without_headers:'mensaje anidado sin cabeceras', rfc2231_missing_segment:'RFC 2231: segmento ausente', rfc2231_bad_syntax:'RFC 2231: sintaxis errónea', bad_percent_encoding:'percent-encoding inválido', path_in_filename:'ruta en el nombre de archivo', control_chars_in_filename:'caracteres de control en el nombre', bidi_or_invisible_chars_in_filename:'caracteres bidi/invisibles en el nombre', depth_limit_reached:'límite de profundidad', node_limit_reached:'límite de partes', part_parse_error:'error al leer una parte', space_before_colon:'espacio antes de ":"', param_without_value:'parámetro sin valor' };
   const mimeAnoms = (mimeTree.allAnomalies || []).filter(a=>a.code !== 'headerless_message');
   const mimeSection = mimeAnoms.length ? `<div class="result-block"><h3>Estructura del mensaje (MIME) <span class="only-avanzado">— ${mimeAnoms.length} irregularidad(es) tolerada(s)</span></h3><p class="hint">Vigía ha podido leer el mensaje pese a estas irregularidades (se recupera lo posible y no se ejecuta nada). Solo informativo.</p><div class="headers-table">${mimeAnoms.slice(0,12).map(a=>`<div class="hdr-row"><span class="hdr-name">parte ${escapeHtml(a.partId)}</span><span class="hdr-val">${escapeHtml(MIME_ANOMALY_LABEL[a.code]||a.code)}${a.detail?' — '+escapeHtml(a.detail):''}</span></div>`).join('')}</div></div>` : '';
-  return { findings, urlSection, subject: subjectHeader || fromAddr || 'correo analizado', receivedSection, headersTable: mimeSection + headersTable, authSection, fromDomain: fromDomainForAuth, returnDomain, replyDomain, authUid, authEvidence, urlEntries, urlOccurrences, mime: { root: mimeTree, flat: mimeFlat, anomalies: mimeTree.allAnomalies || [] } };
+  return { findings, urlSection, subject: subjectHeader || fromAddr || 'correo analizado', receivedSection, mimeSection, headersTable, authSection, fromDomain: fromDomainForAuth, returnDomain, replyDomain, authUid, authEvidence, urlEntries, urlOccurrences, mime: { root: mimeTree, flat: mimeFlat, anomalies: mimeTree.allAnomalies || [] } };
 }
 
 /* =========================================================================
@@ -2233,16 +2233,31 @@ document.getElementById('eml-analyze-btn').addEventListener('click', ()=>{
     <div class="row vg-row-end">${exportButtonHtml(uid)}</div>
     ${renderVerdict(score, null, 'email', res.findings)}
     ${renderAnalyzedSubject('Correo analizado', res.subject || 'sin asunto')}
+    ${declaredAuthAlert(res.authEvidence)}
     ${renderDimensionBars(computeDimensionScores(res.findings, 'email'))}
     <div class="result-block">${renderFindings(res.findings, 'email')}</div>
   </div>${res.urlSection}
-  <div class="card">${res.authSection}</div>
-  ${eiEmailSection(uid, res)}
-  <div class="card">${res.receivedSection}</div>
-  <div class="card">${res.headersTable}</div>
-  <p class="disclaimer"><b>Nota:</b> la autenticidad del remitente <span class="only-avanzado">(SPF/DKIM/DMARC)</span> se verifica bajo petición (mejor esfuerzo, ver botón arriba); no sustituye la validación real de tu propio servidor de correo, ni ejecuta enlaces o adjuntos.</p>`;
+  ${res.mimeSection}
+  <details class="vg-fold vg-opciones vg-correo"><summary>Comprobar quién envió el correo</summary>
+    <div class="card">${res.authSection}</div>
+    ${eiEmailSection(uid, res)}
+      <p class="disclaimer"><b>Nota:</b> la autenticidad del remitente <span class="only-avanzado">(SPF/DKIM/DMARC)</span> se verifica bajo petición (mejor esfuerzo, ver botón arriba); no sustituye la validación real de tu propio servidor de correo, ni ejecuta enlaces o adjuntos.</p>
+  </details>
+  <details class="vg-fold vg-opciones vg-cabeceras"><summary>Ruta y cabeceras del correo</summary>
+    <div class="card">${res.receivedSection}</div>
+    <div class="card">${res.headersTable}</div>
+  </details>`;
   pulseSignal(score);
 });
+/* Rev. 14: la tabla de autenticación va plegada; un fallo DECLARADO no puede quedar oculto. Solo informa: no puntúa. */
+function declaredAuthAlert(A){
+  const bad = ['spf','dkim','dmarc'].map(k=>{
+    const r = [...new Set(((A && A.mechanisms && A.mechanisms[k] && A.mechanisms[k].declaredAll) || []).map(d=>String(d.result||'').toLowerCase()).filter(v=>['fail','softfail','permerror'].includes(v)))];
+    return r.length ? k.toUpperCase() + ': ' + r.join(' / ') : '';
+  }).filter(Boolean);
+  if(!bad.length) return '';
+  return `<div class="result-block vg-auth-alerta"><p><b>Según la cabecera del correo, hubo problemas al comprobar quién lo envió.</b> <span class="only-avanzado">(${escapeHtml(bad.join(' · '))})</span></p><p class="hint">Vigía no lo ha verificado. Puedes ver los detalles en «Comprobar quién envió el correo».</p></div>`;
+}
 document.getElementById('eml-clear-btn').addEventListener('click', ()=>{
   emlReadSeq++;   // v234
   document.getElementById('eml-text').value='';

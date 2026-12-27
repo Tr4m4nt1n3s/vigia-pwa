@@ -2979,7 +2979,7 @@ function renderQrOutcome(decodedText, imgLabel){
     ${renderAnalyzedSubject('Contenido del QR analizado', shownText)}
     ${renderQrActionPreview(buildQrActionPreview(decodedText))}
     ${renderDimensionBars(computeDimensionScores(findings, 'qr'))}
-    <div class="result-block">${renderFindings(findings, 'archivos')}</div>
+    <div class="result-block">${renderFindings(findings, 'archivos', subType === 'Enlace (URL)' ? 'url' : 'qr')}</div>
   </div>${extraHtml}${eiQrSection(uid, decodedText)}`;
 }
 

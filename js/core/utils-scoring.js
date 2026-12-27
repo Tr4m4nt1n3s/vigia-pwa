@@ -362,7 +362,7 @@ const COVERAGE_CATALOG = Object.freeze({
   ],
   email: [
     { id:'email.local', label:'Cabeceras, remitente y texto del correo', scope:'local', mode:'baseline', ids:/^(?:email\.(?!(?:spf|dkim|dmarc))|unicode\.|ocr\.|correlation\.)/ },
-    { id:'email.links', label:'Enlaces y adjuntos', scope:'local', mode:'baseline', ids:/^(?:url|file|script|ooxml)\./, appliesRe:/^(?:url|file|script|ooxml)\./ },
+    { id:'email.links', label:'Enlaces y adjuntos', scope:'local', mode:'baseline', ids:/^(?:email\.links_found$|(?:url|file|script|ooxml)\.)/, appliesRe:/^(?:url|file|script|ooxml)\./ },
     { id:'email.auth', label:'SPF / DKIM / DMARC (consulta DNS)', scope:'external', mode:'optin', ids:/^email\.(?:spf|dkim|dmarc)/ },
     { id:'email.reputation', label:'Reputación de terceros', scope:'external', mode:'optin', ids:/^(?:reputation|external|dns)\./ }
   ],
@@ -477,7 +477,8 @@ const PRIVACY_ACTIONS = [
 function renderAssessmentPanel(findings, moduleType){
   const list = Array.isArray(findings) ? findings.filter(Boolean) : [];
   if(!list.length) return '';
-  const a = assessFindings(list, moduleType);
+  // filter() pierde el registro no enumerable checkRuns de la matriz original.
+  const a = assessFindings(findings, moduleType);
   const rows = ['threat','authenticity','privacy'].filter(k => a.verdicts[k].applies)
     .map(k => ({threat:'Amenaza', authenticity:'Autenticidad', privacy:'Privacidad'}[k]) + ' <b>' + a.dims[k + 'Score'] + '</b>/100 · ' + escapeHtml(a.verdicts[k].label));
   const n = a.coverage.limitations.length;
@@ -787,7 +788,7 @@ const FINDING_ACTION_OVERRIDES = {
   'sms.sender_brand_lookalike':      f => brandSmsActions(brandName(f.evidence.brand)),
   'sms.sender_confusable_skeleton':  f => brandSmsActions(brandName(f.evidence.brand)),
 };
-function renderActionChecklist(score, moduleType, findings){
+function renderActionChecklist(score, moduleType, findings, actionType=moduleType){
   const rank = {high:0, med:1, low:2};
   const concerning = (findings||[]).filter(f=>f.sev!=='ok' && !isLimitationFinding(f)).slice().sort((a,b)=>(rank[a.sev]??3)-(rank[b.sev]??3));
   const overrideHit = concerning.find(f=>FINDING_ACTION_OVERRIDES[f.id]);
@@ -815,7 +816,10 @@ function renderActionChecklist(score, moduleType, findings){
     // entre icono y mensaje (punto 4 del documento).
     items = FINDING_ACTION_OVERRIDES[overrideHit.id](overrideHit, moduleType);
   } else {
-    const list = (ACTION_CHECKLISTS[moduleType] || ACTION_CHECKLISTS.url)[scoreTier(score)];
+    const list = actionType === 'qr' ?
+      [score >= 35 ? 'No aceptes lo que propone este QR hasta confirmarlo por otra vía. Si tienes dudas, cancela y consulta a quien te lo facilitó.' :
+        'Revisa qué propone el QR antes de aceptar. Si tienes dudas, cancela y consulta a quien te lo facilitó.'] :
+      (ACTION_CHECKLISTS[actionType] || ACTION_CHECKLISTS.url)[scoreTier(score)];
     // Iconos con significado real (punto 5 del rediseño UX, cuarta depuración): ❌ en una
     // prohibición secundaria ("No..."/"Evita..."), 👉 en una acción recomendada positiva
     // (antes ✅ — cambiado en v183 a petición del usuario: un check da a entender que "todo
@@ -836,7 +840,7 @@ function renderActionChecklist(score, moduleType, findings){
   }
   return `<div class="action-checklist only-basico">
     <h3 style="font-family:var(--sans);font-size:calc(12.5px * var(--fs-scale));color:var(--text-dim);text-transform:uppercase;letter-spacing:.06em;margin:0 0 8px;">${heading}</h3>
-    <ul class="action-list">${items.map(it=>`<li>${it.icon} ${escapeHtml(it.text)}</li>`).join('')}</ul>
+    <ul class="action-list">${items.map(it=>`<li><svg aria-hidden="true" class="vg-icon"><use href="#icon-${['🔴','❌'].includes(it.icon)?'alert-circle':'arrow-right'}"></use></svg><span>${escapeHtml(it.text)}</span></li>`).join('')}</ul>
   </div>`;
 }
 // Lista de señales en lenguaje llano (Modo Sencillo): usa el texto "basic" que cada
@@ -1082,7 +1086,7 @@ function renderVerdict(scoreIn, extraDesc, moduleType, findings){
   // avisos". Aplicado el mismo tinte de color-mix también en 0 puntos, usando simple.fill
   // (ya devuelve --safe-fill para este caso desde v175) en vez de condicionar solo a score>0.
   return `
-  <div class="verdict hz hz-${hz}">
+  <div class="verdict hz hz-${hz}" data-vg-module="${escapeHtml(moduleType || '')}">
     <div>
       <div class="verdict-headline" style="color:${simple.color};">
         <span class="verdict-headline-emoji" aria-hidden="true"><svg aria-hidden="true"><use href="#${simple.icon}"></use></svg></span>${headlineText}
@@ -1243,7 +1247,7 @@ function renderFinding(f){
    ✗ crítico) y añade debajo la explicación didáctica del más relevante.
    Al vivir aquí, todos los módulos de Vigía heredan este formato enriquecido
    sin tener que tocar cada motor de análisis por separado. */
-function renderFindings(findings, moduleType){
+function renderFindings(findings, moduleType, actionType=moduleType){
   const good = findings.filter(f=>f.sev==='ok');
   const warn = findings.filter(f=>f.sev==='low' || f.sev==='med');
   const bad  = findings.filter(f=>f.sev==='high');
@@ -1257,7 +1261,7 @@ function renderFindings(findings, moduleType){
   // sección, ver renderWhySection), 5. Explícamelo (ya integrado dentro de "¿Por qué?"),
   // 6. Detalles técnicos.
   return `<div class="result-summary-box only-basico">
-      ${renderActionChecklist(score, moduleType, findings)}
+      ${renderActionChecklist(score, moduleType, findings, actionType)}
       ${renderWhySection(findings, moduleType)}
     </div>`
     + `<h3 class="only-avanzado">Hallazgos (${findings.length})</h3>`

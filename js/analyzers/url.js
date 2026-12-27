@@ -3186,7 +3186,7 @@ function analyzeSingleUrl(raw, depth=0){
     brandMismatchFound = true;
   }
   if(!brandMismatchFound){
-    findings.push({sev:'ok', dim:'threat', id:'url.no_brand_impersonation', confidence:1, evidence:{host}, title:'No imita ninguna marca conocida', desc:'El dominio no coincide, ni por similitud tipográfica ni por contener su nombre, con ninguna marca de nuestra lista de referencia (bancos, grandes tecnológicas, mensajería, paquetería…).'});
+    findings.push({sev:'ok', dim:'threat', id:'url.no_brand_impersonation', confidence:1, evidence:{host}, title:'Vigía no detectó una imitación en las comprobaciones realizadas', desc:'Las comprobaciones del nombre del dominio contra nuestra lista de marcas de referencia (bancos, grandes tecnológicas, mensajería, paquetería…) no dieron coincidencias. Esto no confirma la identidad ni descarta una imitación: algunas variaciones, por ejemplo en subdominios, pueden no detectarse.'});
   }
 
   // 10b. Palabras asociadas a banca (señal de contexto, no de riesgo por sí sola)
@@ -3368,7 +3368,7 @@ function renderUrlResult(res){
     // en el HTML/atributos de la página — el botón del trazado la recupera por uid, no leyéndola del DOM.
   });
   return `<div class="card">
-    ${renderVerdict(score, `Basado en el patrón del texto de la URL, no en si el dominio está activo ahora mismo ni en a qué dirección resuelve. Para confirmarlo, ${getResultMode()==='avanzado' ? 'usa "Consultar DNS, ASN, WHOIS y si existe" más abajo' : 'activa "Ver detalles técnicos" más abajo'}.`, 'url', res.findings)}
+    ${renderVerdict(score, `Este análisis local revisa el texto del enlace. La consulta del dominio es opcional y requiere tu permiso.`, 'url', res.findings)}
     ${renderAnalyzedSubject('Enlace analizado', maskSensitiveInUrlString(res.raw))}
     ${renderDimensionBars(computeDimensionScores(res.findings, 'url'))}
     <div class="result-block">

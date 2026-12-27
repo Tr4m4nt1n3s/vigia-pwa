@@ -1,7 +1,0 @@
-
-> vigia-pwa@0.0.0 audit:vendor
-> node tools/sbom.mjs . --npm && node tools/audit-vendor.mjs
-
-OK: 9 archivos de terceros inventariados, verificados contra npm
-found 0 vulnerabilities
-

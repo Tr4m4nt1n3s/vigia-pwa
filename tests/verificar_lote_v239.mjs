@@ -87,6 +87,8 @@ for(const tipo of ['lote','url','email','archivos','doc','archive']){
      console.log('PASS nombres internos del ZIP enmascarados en PDF y JSON y presentes en JSON completo');
    }
    if(tipo==='email'){
+     assert.equal(info.assessment.coverage.checks.find(c=>c.id==='email.links')?.state,'completed');
+     console.log('PASS correo con enlace, cobertura completada en informe');
      const url=JSON.parse(await descargar(1,2,'enlace-correo','json'));
      assert.equal(url.report.kind,'url');assert.equal(new URL(url.report.subject).hostname,'uno.example');
    }

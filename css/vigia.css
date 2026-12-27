@@ -1736,3 +1736,49 @@ body.theme-dark .verdict.hz-sin-datos{--hz-mar:url("../assets/faro/mar-sin-datos
 .vg-resumen-titular,.vg-resumen-alcance{font-weight:700}
 .vg-resumen-alcance{border-top:1px solid var(--faro-line);padding-top:.75em}
 .vg-orig{display:none!important}.vg-informe{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;max-width:100%}.vg-informe label{display:flex;flex-direction:column;gap:4px;min-width:0;max-width:100%}.vg-informe select{min-height:44px;max-width:100%;background:var(--panel);color:inherit;border:1px solid var(--faro-line);border-radius:10px;padding:6px}body:not(.mode-avanzado) .vg-consulta.vg-vacia{display:none}
+
+/* v239 · revisión 14. Separar las decisiones de los controles opcionales. */
+.vg-grid{margin-top:24px;row-gap:16px}
+.vg-grid .vg-main>.analyzed-subject{margin:0 0 16px;padding:14px 16px;background:var(--faro-panel);border:1px solid var(--faro-line);border-radius:14px}
+.vg-grid .analyzed-subject-label{color:var(--faro-accent);font-weight:700}
+.vg-main .result-summary-box{background:var(--faro-soft);border-radius:14px;padding:16px;margin:0 0 16px}
+.vg-side{align-self:start;display:flex;flex-direction:column;gap:12px}
+body:not(.mode-avanzado) .vg-side{padding:16px;background:var(--faro-panel);border:1px solid var(--faro-line);border-radius:16px}
+.vg-side .vg-scope{padding:0;background:none;border:0}
+.vg-side h3{margin:0 0 8px;color:var(--faro-ink)}
+.vg-side .vg-scope ul{padding-left:1.15em;margin:8px 0}
+.vg-side .vg-scope p{margin:8px 0 0}
+.vg-side .verdict-incident{margin:0}
+.vg-side .ir-open-from-result{white-space:normal;width:100%;min-height:48px;color:var(--faro-accent);border:1px solid var(--faro-line);background:var(--faro-soft);border-radius:12px}
+.vg-side .ir-open-from-result:hover{border-color:currentColor}
+.vg-side .vg-consultas:not(:has(.vg-consulta:not(.vg-vacia))){margin:0}
+body:not(.mode-avanzado) .vg-side .vg-consultas:not(:has(.vg-consulta:not(.vg-vacia))){display:none}
+.vg-opciones>summary{display:flex;gap:12px;align-items:center;justify-content:space-between;color:var(--faro-accent);padding:10px 0;list-style:none}
+.vg-opciones>summary::-webkit-details-marker{display:none}
+.vg-opciones>summary:after{content:"";flex:none;width:8px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin:0 6px 4px 0}
+.vg-opciones[open]>summary:after{transform:rotate(225deg);margin-top:8px}
+.vg-opciones[open]{padding-bottom:18px}
+.vg-opciones[open]>.result-block{margin-top:12px}
+.vg-opciones :is(.hint,.disclaimer){overflow-wrap:anywhere}
+.vg-accion .action-list li{display:flex;align-items:flex-start;gap:10px}
+.vg-accion .action-list svg{flex:none;width:1.15em;height:1.15em;margin-top:.14em;color:currentColor}
+.vg-acts:has(.vg-compartir){margin-top:24px;gap:12px;padding-top:16px;border-top:1px solid var(--faro-line)}
+@media(max-width:600px){
+ .vg-acts .vg-compartir,.vg-acts .result-mode-quick-toggle{width:100%;justify-content:center;min-height:46px;white-space:normal}
+ .vg-acts .vg-informe,.vg-acts .vg-informe label,.vg-acts .vg-informe select{width:100%;min-width:0}
+ .vg-acts .vg-informe button{width:100%}
+}
+.vg-auth-alerta{border-left:4px solid var(--warn);padding:10px 14px;margin:0 0 16px}.vg-auth-alerta p{margin:0 0 4px}
+
+/* v239 · revisión 14.1. El estado de peligro se conserva al interactuar. */
+.btn.ghost.vg-aviso.es-peligro:is(:hover,:focus-visible,:active){
+  color:var(--danger);border-color:var(--danger);background:var(--faro-panel);
+  box-shadow:0 0 0 2px var(--danger);
+}
+.vg-correo .headers-table{container-type:inline-size}
+.vg-correo .hdr-val{min-width:0;word-break:normal;overflow-wrap:anywhere}
+@container (max-width: 34rem){
+  .vg-correo .hdr-row{flex-direction:column;gap:4px;padding:12px}
+  .vg-correo .hdr-name{flex:0 0 auto;color:var(--faro-ink);font-weight:700}
+  .vg-correo .hdr-val{flex:none}
+}
