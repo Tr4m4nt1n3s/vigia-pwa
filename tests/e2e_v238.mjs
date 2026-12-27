@@ -2,7 +2,7 @@
 import fs from 'node:fs'; import path from 'node:path'; import assert from 'node:assert';
 import { startServer } from './static-server.mjs'; import { chromium } from 'playwright';
 const root = path.resolve(process.argv[2] || '.'), shots = process.env.SHOTS; if(shots) fs.mkdirSync(shots, { recursive:true });
-const srv = await startServer(root), url = `http://127.0.0.1:${srv.address().port}/`, br = await chromium.launch();
+const srv = await startServer(root), url = `http://127.0.0.1:${srv.address().port}/`, br = await chromium.launch(process.env.CHROME?{executablePath:process.env.CHROME}:{});
 let fail = 0, total = 0; const errors = [], external = [];
 /* Sincronización determinista: se espera al estado de la interfaz, no a un tiempo fijo. */
 const frames = p => p.evaluate(async () => { await document.fonts.ready; await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); });
@@ -407,7 +407,7 @@ await t('accesos directos: mandan sobre la pantalla de inicio preferida, la últ
   }
 });
 for(const [name, fields, check] of [
-  ['varias direcciones', { text:'https://uno.example/a\nhttps://dos.example/b' }, async p => { await p.waitForSelector('#share-choice'); assert.equal((await p.textContent('#url-results')).trim(), ''); await p.click('#share-choice button'); await p.waitForSelector('#url-results > *'); assert.match(await p.inputValue('#url-input'), /uno\.example[\s\S]*dos\.example/); }],
+  ['varias direcciones', { text:'https://uno.example/a\nhttps://dos.example/b' }, async p => { await p.waitForSelector('#share-choice'); assert.equal((await p.textContent('#url-results')).trim(), ''); await p.click('#share-choice button'); await p.locator('#url-results > .card:visible .verdict:visible').nth(1).waitFor(); assert.equal(await p.locator('#url-results > .card:visible .verdict:visible').count(),2); assert.match(await p.inputValue('#url-input'), /uno\.example[\s\S]*dos\.example/); }],
   ['mensaje con enlace', { text:'Mira esto', url:'https://tienda.example/x' }, async p => { await p.waitForSelector('#sms-results .verdict'); assert.equal(await p.inputValue('#sms-text'), 'Mira esto https://tienda.example/x'); }],
   ['contenido muy largo', { text:'aviso ficticio '.repeat(2000) }, async p => { await p.waitForSelector('#sms-results [data-share-notice]'); assert.equal((await p.inputValue('#sms-text')).length <= 20000, true); assert.match(await p.textContent('#sms-results [data-share-notice]'), /Cobertura parcial/); }],
   ['cuerpo por encima del máximo', { text:'a'.repeat(300000) }, async p => { await p.waitForFunction(() => /demasiado grande/.test(document.getElementById('share-status').textContent)); }],

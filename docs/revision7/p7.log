@@ -1,0 +1,6 @@
+
+> vigia-pwa@0.0.0 package
+> node tools/build.mjs --check . && node tools/package-release.mjs .
+
+OK (--check): 21 scripts (1 módulo ES), 1 css, build v239
+OK: dist/ generado (151 archivos; vendor: 9/9 de la lista explícita)

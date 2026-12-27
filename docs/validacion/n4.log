@@ -1,0 +1,14 @@
+
+== e2e_v238.mjs (cabecera: superposiciones)
+PASS cabecera sin superposiciones a 320 px (modos, temas, tamaños, indicadores)
+PASS cabecera sin superposiciones a 360 px (modos, temas, tamaños, indicadores)
+PASS cabecera sin superposiciones a 375 px (modos, temas, tamaños, indicadores)
+PASS cabecera sin superposiciones a 390 px (modos, temas, tamaños, indicadores)
+PASS cabecera sin superposiciones a 430 px (modos, temas, tamaños, indicadores)
+PASS cabecera sin superposiciones a 768 px (modos, temas, tamaños, indicadores)
+PASS sin errores de página
+PASS sin peticiones externas
+8 casos, 0 fallos
+Duración de e2e_v238.mjs (cabecera: superposiciones): 111.0 s (límite 720 s)
+
+Batería completa: OK

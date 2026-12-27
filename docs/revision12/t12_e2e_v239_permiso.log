@@ -1,0 +1,4 @@
+PASS 390 cancelar 0 peticiones interceptadas Enlace incluido: sin consultas externas realizadas.
+PASS 390 un permiso 13 peticiones interceptadas Enlace incluido: 1 de 3 consultas externas respondieron. Falta: RDAP / WHOIS, Organización de la IP.
+PASS 1440 cancelar 0 peticiones interceptadas Enlace incluido: sin consultas externas realizadas.
+PASS 1440 un permiso 13 peticiones interceptadas Enlace incluido: 1 de 3 consultas externas respondieron. Falta: RDAP / WHOIS, Organización de la IP.

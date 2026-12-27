@@ -1,0 +1,15 @@
+"ejemplo.com" -> No vemos señales preocupantes
+"https://ejemplo.com/ruta con espacios?q=a b" -> No vemos señales preocupantes
+"https://ejemplo.com/?q=hola mundo" -> No vemos señales preocupantes
+"https://usuario:clave@ejemplo.com/" -> Hay señales de peligro
+"http://192.168.1.1:8080/x" -> Hay señales de peligro
+"https://[2001:db8::1]/" -> Hay señales de peligro
+"https://españa.es/niño" -> Conviene revisarlo
+"  https://ejemplo.com  " -> No vemos señales preocupantes
+"https://ejemplo.com#a b" -> No vemos señales preocupantes
+"javascript:alert(1)" -> javascript:alert(1) Qué hacer ahora 🔴 Evita abrir el enlace hasta con
+"mailto:a@b.es" -> mailto:a@b.es Qué hacer ahora • Puedes abrir el enlace, pero confirma 
+"esto no es una direccion" -> Dirección 1 · No se pudo analizarRevisa que el dominio esté completo y
+"https://mal dominio.com/" -> Dirección 1 · No se pudo analizarRevisa que el dominio esté completo y
+HIST {"nan":false,"frase":false,"guardadas":[["vigia_history",false]]}
+ERRORES 0 []

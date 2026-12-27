@@ -1,0 +1,8 @@
+PASS denegar una vez sin peticiones
+PASS reintento y cancelación tras DNS mientras RDAP sigue pendiente
+[
+  'Dirección analizada: 1 de 3 consultas externas respondieron. Falta: RDAP / WHOIS, Organización de la IP.',
+  'Dirección analizada: 1 de 2 consultas externas respondieron. Falta: RDAP / WHOIS. Organización de la IP: no aplicable.'
+]
+PASS lote con URL anidada y coberturas distintas json
+PASS lote con URL anidada y coberturas distintas pdf

@@ -1,0 +1,4 @@
+PASS solo-local 0 Enlace incluido: sin consultas externas realizadas.
+PASS bloqueo 0 Enlace incluido: sin consultas externas realizadas.
+PASS cancelar 11 Enlace incluido: sin consultas externas realizadas.
+PASS sin-red 12 Enlace incluido: 0 de 3 consultas externas respondieron. Falta: Resolución DNS, RDAP / WHOIS, Organización de la IP.

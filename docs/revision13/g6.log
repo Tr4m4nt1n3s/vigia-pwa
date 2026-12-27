@@ -1,0 +1,109 @@
+
+== e2e_v238.mjs (resto)
+PASS orden de Comprobar (por familias) y de Inicio Técnico
+PASS destino sms/text, atrás y retorno del foco
+PASS destino email, atrás y retorno del foco
+PASS destino url, atrás y retorno del foco
+PASS destino archivos/qr, atrás y retorno del foco
+PASS destino archivos/image, atrás y retorno del foco
+PASS destino apps, atrás y retorno del foco
+PASS ayuda «¿Mensaje o enlace?»: cerrada al entrar, teclado, foco estable
+PASS selector de método: cambia bloque, ayuda y ruta; conserva lo escrito
+PASS SMS: campo vacío con error asociado; datos ficticios llegan a resultados
+PASS pegar: solo al pulsar, teléfono con + y espacios
+PASS pegar denegado en sms-text: conserva el contenido, sin marcarlo inválido
+PASS pegar vacío en sms-text: conserva el contenido, sin marcarlo inválido
+PASS pegar denegado en phone-input: conserva el contenido, sin marcarlo inválido
+PASS pegar vacío en phone-input: conserva el contenido, sin marcarlo inválido
+PASS pegar denegado en url-input: conserva el contenido, sin marcarlo inválido
+PASS pegar vacío en url-input: conserva el contenido, sin marcarlo inválido
+PASS sin lecturas automáticas: carga, cambio de método, foco, escritura, teclado y análisis
+PASS pegar en sms-text: respeta cursor y selección parcial
+PASS pegar en url-input: respeta cursor y selección parcial
+PASS pegar en teléfono: no concatena números
+PASS pegar no analiza, no guarda ni registra el contenido
+PASS pegado manual con el teclado: sigue disponible y no usa la API del portapapeles
+PASS errores: limpiar no borra un aria-describedby previo
+PASS archivo: el nombre aparece en la tarjeta y Limpiar lo quita
+PASS cámara: NotAllowedError
+PASS cámara: NotFoundError
+PASS sin desplazamiento horizontal y controles ≥44 px · 320×640
+PASS sin desplazamiento horizontal y controles ≥44 px · 320×640 · Muy grande
+PASS sin desplazamiento horizontal y controles ≥44 px · 390×844
+PASS sin desplazamiento horizontal y controles ≥44 px · 390×844 · Muy grande
+PASS sin desplazamiento horizontal y controles ≥44 px · 430×932
+PASS sin desplazamiento horizontal y controles ≥44 px · 430×932 · Muy grande
+PASS sin desplazamiento horizontal y controles ≥44 px · 768×1024
+PASS sin desplazamiento horizontal y controles ≥44 px · 768×1024 · Muy grande
+PASS sin desplazamiento horizontal y controles ≥44 px · 844×390
+PASS sin desplazamiento horizontal y controles ≥44 px · 844×390 · Muy grande
+PASS sin desplazamiento horizontal y controles ≥44 px · 1024×768
+PASS sin desplazamiento horizontal y controles ≥44 px · 1024×768 · Muy grande
+PASS sin desplazamiento horizontal y controles ≥44 px · 1280×850
+PASS sin desplazamiento horizontal y controles ≥44 px · 1280×850 · Muy grande
+PASS sin desplazamiento horizontal y controles ≥44 px · 1912×1000
+PASS sin desplazamiento horizontal y controles ≥44 px · 1912×1000 · Muy grande
+PASS contraste AA del texto en ambos temas y modos
+PASS sin conexión: recarga con Service Worker y recursos v238 en caché
+PASS menú móvil con teclado: cerrado, abrir, flechas, Escape, Intro (claro)
+PASS menú móvil con teclado: cerrado, abrir, flechas, Escape, Intro (oscuro)
+PASS menú: cambio de orientación y de móvil a escritorio
+PASS menú abierto con texto Muy grande a 320×568: todas las opciones enteras
+PASS menú abierto con texto Muy grande a 390×844: todas las opciones enteras
+PASS menú abierto con texto Muy grande a 680×400: todas las opciones enteras
+PASS menú: movimiento reducido sin transiciones
+PASS Atrás y Adelante, resultados e incidente conservan cabecera y sección activa
+PASS acceso directo ./#url: módulo, cabecera y sección activa
+PASS acceso directo ./#sms: módulo, cabecera y sección activa
+PASS acceso directo ./#email: módulo, cabecera y sección activa
+PASS acceso directo ./#archivos: módulo, cabecera y sección activa
+PASS Compartir un mensaje: llega a SMS y se analiza
+PASS Compartir un enlace: llega a Enlace y se analiza
+PASS Compartir un número: pregunta antes de analizar, con cuadro visible y manejable con teclado
+PASS Compartir sin contenido: aviso claro y sin análisis
+PASS selector de método manejable con teclado
+PASS teclado Windows/Linux en multilínea (basico)
+PASS teclado Windows/Linux en multilínea (avanzado)
+PASS teclado macOS en multilínea (basico)
+PASS teclado macOS en multilínea (avanzado)
+PASS teclado en campos de una línea: Intro, Ctrl+Intro y ⌘+Intro
+PASS teclado: repetición, composición, evento cancelado, deshabilitado, diálogo, panel oculto y pulsación doble
+PASS teclado: Solo local y Sin historial se respetan, sin consultas externas
+PASS indicaciones de atajo: ocultas en móvil, sin desbordar en escritorio en ambos temas
+PASS accesos directos: iconos declarados, existentes y con el tamaño indicado
+PASS accesos directos: mandan sobre la pantalla de inicio preferida, la última sección y el modo
+PASS Compartir varias direcciones
+PASS Compartir mensaje con enlace
+PASS Compartir contenido muy largo
+PASS Compartir cuerpo por encima del máximo
+PASS Compartir con Solo local y Sin historial: sin consultas externas ni contenido guardado
+PASS flechas: sin caracteres tipográficos como icono, ocultas al árbol de accesibilidad
+PASS flechas y título de Inicio a 320 px (modos, temas, tamaños, indicadores)
+PASS flechas y título de Inicio a 360 px (modos, temas, tamaños, indicadores)
+PASS flechas y título de Inicio a 375 px (modos, temas, tamaños, indicadores)
+PASS flechas y título de Inicio a 390 px (modos, temas, tamaños, indicadores)
+PASS flechas y título de Inicio a 412 px (modos, temas, tamaños, indicadores)
+PASS flechas y título de Inicio a 430 px (modos, temas, tamaños, indicadores)
+PASS flechas y título de Inicio a 480 px (modos, temas, tamaños, indicadores)
+PASS flechas y título de Inicio a 768 px (modos, temas, tamaños, indicadores)
+PASS flechas y título de Inicio a 1024 px (modos, temas, tamaños, indicadores)
+PASS flechas y título de Inicio a 1280 px (modos, temas, tamaños, indicadores)
+PASS flechas y título de Inicio a 1920 px (modos, temas, tamaños, indicadores)
+PASS título de Inicio a 320 px: balance solo desde 761, sin saltos fijos ni letra menor
+PASS título de Inicio a 390 px: balance solo desde 761, sin saltos fijos ni letra menor
+PASS título de Inicio a 412 px: balance solo desde 761, sin saltos fijos ni letra menor
+PASS título de Inicio a 760 px: balance solo desde 761, sin saltos fijos ni letra menor
+PASS título de Inicio a 761 px: balance solo desde 761, sin saltos fijos ni letra menor
+PASS título de Inicio a 768 px: balance solo desde 761, sin saltos fijos ni letra menor
+PASS «Compartir desde el móvil» en #sms/text (claro): desplegable en escritorio, una sola capa en móvil
+PASS «Compartir desde el móvil» en #sms/text (oscuro): desplegable en escritorio, una sola capa en móvil
+PASS «Compartir desde el móvil» en #url (claro): desplegable en escritorio, una sola capa en móvil
+PASS «Compartir desde el móvil» en #url (oscuro): desplegable en escritorio, una sola capa en móvil
+PASS SMS recibido en la misma ventana: el analizador no hereda el remitente anterior (directo y tras elegir)
+PASS teclado: la firma recordada se libera a los 800 ms y al limpiar, sin que un temporizador antiguo borre la nueva
+PASS sin errores de página
+PASS sin peticiones externas
+103 casos, 0 fallos
+Duración de e2e_v238.mjs (resto): 203.1 s (límite 720 s)
+
+Batería completa: OK

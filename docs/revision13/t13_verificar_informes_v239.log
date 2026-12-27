@@ -1,0 +1,38 @@
+parcial Enlace incluido: 1 de 3 consultas externas respondieron. Falta: RDAP / WHOIS, Organización de la IP.
+[
+  [ 'url.local', 'completed' ],
+  [ 'url.dns', 'completed' ],
+  [ 'url.tls', 'not_requested' ],
+  [ 'url.rdap', 'failed' ],
+  [ 'url.ipgeo', 'failed' ],
+  [ 'url.redirects', 'not_requested' ],
+  [ 'url.reputation', 'not_requested' ]
+]
+ESTADO {"m":"vg-fade-ready mode-avanzado","n":1,"v":[true,true]}
+PASS parcial json normal
+ESTADO {"m":"vg-fade-ready mode-avanzado","n":1,"v":[true,true]}
+PASS parcial json enmascarado
+ESTADO {"m":"vg-fade-ready mode-avanzado","n":1,"v":[true,true]}
+PASS parcial pdf normal
+ESTADO {"m":"vg-fade-ready mode-avanzado","n":1,"v":[true,true]}
+PASS parcial pdf enmascarado
+sinip Enlace incluido: 1 de 2 consultas externas respondieron. Falta: RDAP / WHOIS. Organización de la IP: no aplicable.
+[
+  [ 'url.local', 'completed' ],
+  [ 'url.dns', 'completed' ],
+  [ 'url.tls', 'not_requested' ],
+  [ 'url.rdap', 'failed' ],
+  [ 'url.ipgeo', 'not_applicable' ],
+  [ 'url.redirects', 'not_requested' ],
+  [ 'url.reputation', 'not_requested' ]
+]
+ESTADO {"m":"vg-fade-ready mode-avanzado","n":1,"v":[true,true]}
+PASS sinip json normal
+ESTADO {"m":"vg-fade-ready mode-avanzado","n":1,"v":[true,true]}
+PASS sinip json enmascarado
+ESTADO {"m":"vg-fade-ready mode-avanzado","n":1,"v":[true,true]}
+PASS sinip pdf normal
+ESTADO {"m":"vg-fade-ready mode-avanzado","n":1,"v":[true,true]}
+PASS sinip pdf enmascarado
+bloqueo Enlace incluido: sin consultas externas realizadas.
+PASS bloqueo tras recargar

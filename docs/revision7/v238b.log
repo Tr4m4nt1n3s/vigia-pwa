@@ -1,0 +1,124 @@
+
+== e2e_v238.mjs (cabecera: igual que Inicio)
+PASS cabecera global idéntica a Inicio a 320 px (modos, temas, tamaños, indicadores)
+PASS cabecera global idéntica a Inicio a 360 px (modos, temas, tamaños, indicadores)
+PASS cabecera global idéntica a Inicio a 375 px (modos, temas, tamaños, indicadores)
+PASS cabecera global idéntica a Inicio a 390 px (modos, temas, tamaños, indicadores)
+PASS cabecera global idéntica a Inicio a 430 px (modos, temas, tamaños, indicadores)
+PASS cabecera global idéntica a Inicio a 680 px (modos, temas, tamaños, indicadores)
+PASS cabecera global idéntica a Inicio a 681 px (modos, temas, tamaños, indicadores)
+PASS cabecera global idéntica a Inicio a 768 px (modos, temas, tamaños, indicadores)
+PASS cabecera global idéntica a Inicio a 1024 px (modos, temas, tamaños, indicadores)
+PASS cabecera global idéntica a Inicio a 1280 px (modos, temas, tamaños, indicadores)
+PASS cabecera global idéntica a Inicio a 1440 px (modos, temas, tamaños, indicadores)
+PASS cabecera global idéntica a Inicio a 1920 px (modos, temas, tamaños, indicadores)
+PASS sin errores de página
+PASS sin peticiones externas
+14 casos, 0 fallos
+Duración de e2e_v238.mjs (cabecera: igual que Inicio): 265.1 s (límite 720 s)
+
+== e2e_v238.mjs (resto)
+PASS orden de Comprobar (por familias) y de Inicio Técnico
+PASS destino sms/text, atrás y retorno del foco
+PASS destino email, atrás y retorno del foco
+PASS destino url, atrás y retorno del foco
+PASS destino archivos/qr, atrás y retorno del foco
+PASS destino archivos/image, atrás y retorno del foco
+PASS destino apps, atrás y retorno del foco
+PASS ayuda «¿Mensaje o enlace?»: cerrada al entrar, teclado, foco estable
+FAIL selector de método: cambia bloque, ayuda y ruta; conserva lo escrito: page.selectOption: Target page, context or browser has been closed
+FAIL SMS: campo vacío con error asociado; datos ficticios llegan a resultados: browser.newContext: Target page, context or browser has been closed Browser logs: 
+FAIL pegar: solo al pulsar, teléfono con + y espacios: browser.newContext: Target page, context or browser has been closed
+FAIL pegar denegado en sms-text: conserva el contenido, sin marcarlo inválido: browser.newContext: Target page, context or browser has been closed
+FAIL pegar vacío en sms-text: conserva el contenido, sin marcarlo inválido: browser.newContext: Target page, context or browser has been closed
+FAIL pegar denegado en phone-input: conserva el contenido, sin marcarlo inválido: browser.newContext: Target page, context or browser has been closed
+FAIL pegar vacío en phone-input: conserva el contenido, sin marcarlo inválido: browser.newContext: Target page, context or browser has been closed
+FAIL pegar denegado en url-input: conserva el contenido, sin marcarlo inválido: browser.newContext: Target page, context or browser has been closed
+FAIL pegar vacío en url-input: conserva el contenido, sin marcarlo inválido: browser.newContext: Target page, context or browser has been closed
+FAIL sin lecturas automáticas: carga, cambio de método, foco, escritura, teclado y análisis: browser.newContext: Target page, context or browser has been closed
+FAIL pegar en sms-text: respeta cursor y selección parcial: browser.newContext: Target page, context or browser has been closed
+FAIL pegar en url-input: respeta cursor y selección parcial: browser.newContext: Target page, context or browser has been closed
+FAIL pegar en teléfono: no concatena números: browser.newContext: Target page, context or browser has been closed
+FAIL pegar no analiza, no guarda ni registra el contenido: browser.newContext: Target page, context or browser has been closed
+FAIL pegado manual con el teclado: sigue disponible y no usa la API del portapapeles: browser.newContext: Target page, context or browser has been closed
+FAIL errores: limpiar no borra un aria-describedby previo: browser.newContext: Target page, context or browser has been closed
+FAIL archivo: el nombre aparece en la tarjeta y Limpiar lo quita: browser.newContext: Target page, context or browser has been closed
+FAIL cámara: NotAllowedError: browser.newContext: Target page, context or browser has been closed
+FAIL cámara: NotFoundError: browser.newContext: Target page, context or browser has been closed
+FAIL sin desplazamiento horizontal y controles ≥44 px · 320×640: browser.newContext: Target page, context or browser has been closed
+FAIL sin desplazamiento horizontal y controles ≥44 px · 320×640 · Muy grande: browser.newContext: Target page, context or browser has been closed
+FAIL sin desplazamiento horizontal y controles ≥44 px · 390×844: browser.newContext: Target page, context or browser has been closed
+FAIL sin desplazamiento horizontal y controles ≥44 px · 390×844 · Muy grande: browser.newContext: Target page, context or browser has been closed
+FAIL sin desplazamiento horizontal y controles ≥44 px · 430×932: browser.newContext: Target page, context or browser has been closed
+FAIL sin desplazamiento horizontal y controles ≥44 px · 430×932 · Muy grande: browser.newContext: Target page, context or browser has been closed
+FAIL sin desplazamiento horizontal y controles ≥44 px · 768×1024: browser.newContext: Target page, context or browser has been closed
+FAIL sin desplazamiento horizontal y controles ≥44 px · 768×1024 · Muy grande: browser.newContext: Target page, context or browser has been closed
+FAIL sin desplazamiento horizontal y controles ≥44 px · 844×390: browser.newContext: Target page, context or browser has been closed
+FAIL sin desplazamiento horizontal y controles ≥44 px · 844×390 · Muy grande: browser.newContext: Target page, context or browser has been closed
+FAIL sin desplazamiento horizontal y controles ≥44 px · 1024×768: browser.newContext: Target page, context or browser has been closed
+FAIL sin desplazamiento horizontal y controles ≥44 px · 1024×768 · Muy grande: browser.newContext: Target page, context or browser has been closed
+FAIL sin desplazamiento horizontal y controles ≥44 px · 1280×850: browser.newContext: Target page, context or browser has been closed
+FAIL sin desplazamiento horizontal y controles ≥44 px · 1280×850 · Muy grande: browser.newContext: Target page, context or browser has been closed
+FAIL sin desplazamiento horizontal y controles ≥44 px · 1912×1000: browser.newContext: Target page, context or browser has been closed
+FAIL sin desplazamiento horizontal y controles ≥44 px · 1912×1000 · Muy grande: browser.newContext: Target page, context or browser has been closed
+FAIL contraste AA del texto en ambos temas y modos: browser.newContext: Target page, context or browser has been closed
+FAIL sin conexión: recarga con Service Worker y recursos v238 en caché: browser.newContext: Target page, context or browser has been closed
+FAIL menú móvil con teclado: cerrado, abrir, flechas, Escape, Intro (claro): browser.newContext: Target page, context or browser has been closed
+FAIL menú móvil con teclado: cerrado, abrir, flechas, Escape, Intro (oscuro): browser.newContext: Target page, context or browser has been closed
+FAIL menú: cambio de orientación y de móvil a escritorio: browser.newContext: Target page, context or browser has been closed
+FAIL menú abierto con texto Muy grande a 320×568: todas las opciones enteras: browser.newContext: Target page, context or browser has been closed
+FAIL menú abierto con texto Muy grande a 390×844: todas las opciones enteras: browser.newContext: Target page, context or browser has been closed
+FAIL menú abierto con texto Muy grande a 680×400: todas las opciones enteras: browser.newContext: Target page, context or browser has been closed
+FAIL menú: movimiento reducido sin transiciones: browser.newContext: Target page, context or browser has been closed
+FAIL Atrás y Adelante, resultados e incidente conservan cabecera y sección activa: browser.newContext: Target page, context or browser has been closed
+FAIL acceso directo ./#url: módulo, cabecera y sección activa: browser.newContext: Target page, context or browser has been closed
+FAIL acceso directo ./#sms: módulo, cabecera y sección activa: browser.newContext: Target page, context or browser has been closed
+FAIL acceso directo ./#email: módulo, cabecera y sección activa: browser.newContext: Target page, context or browser has been closed
+FAIL acceso directo ./#archivos: módulo, cabecera y sección activa: browser.newContext: Target page, context or browser has been closed
+FAIL Compartir un mensaje: llega a SMS y se analiza: browser.newContext: Target page, context or browser has been closed
+FAIL Compartir un enlace: llega a Enlace y se analiza: browser.newContext: Target page, context or browser has been closed
+FAIL Compartir un número: pregunta antes de analizar, con cuadro visible y manejable con teclado: browser.newContext: Target page, context or browser has been closed
+FAIL Compartir sin contenido: aviso claro y sin análisis: browser.newContext: Target page, context or browser has been closed
+FAIL selector de método manejable con teclado: browser.newContext: Target page, context or browser has been closed
+FAIL teclado Windows/Linux en multilínea (basico): browser.newContext: Target page, context or browser has been closed
+FAIL teclado Windows/Linux en multilínea (avanzado): browser.newContext: Target page, context or browser has been closed
+FAIL teclado macOS en multilínea (basico): browser.newContext: Target page, context or browser has been closed
+FAIL teclado macOS en multilínea (avanzado): browser.newContext: Target page, context or browser has been closed
+FAIL teclado en campos de una línea: Intro, Ctrl+Intro y ⌘+Intro: browser.newContext: Target page, context or browser has been closed
+FAIL teclado: repetición, composición, evento cancelado, deshabilitado, diálogo, panel oculto y pulsación doble: browser.newContext: Target page, context or browser has been closed
+FAIL teclado: Solo local y Sin historial se respetan, sin consultas externas: browser.newContext: Target page, context or browser has been closed
+FAIL indicaciones de atajo: ocultas en móvil, sin desbordar en escritorio en ambos temas: browser.newContext: Target page, context or browser has been closed
+PASS accesos directos: iconos declarados, existentes y con el tamaño indicado
+FAIL accesos directos: mandan sobre la pantalla de inicio preferida, la última sección y el modo: browser.newContext: Target page, context or browser has been closed
+FAIL Compartir varias direcciones: browser.newContext: Target page, context or browser has been closed
+FAIL Compartir mensaje con enlace: browser.newContext: Target page, context or browser has been closed
+FAIL Compartir contenido muy largo: browser.newContext: Target page, context or browser has been closed
+FAIL Compartir cuerpo por encima del máximo: browser.newContext: Target page, context or browser has been closed
+FAIL Compartir con Solo local y Sin historial: sin consultas externas ni contenido guardado: browser.newContext: Target page, context or browser has been closed
+FAIL flechas: sin caracteres tipográficos como icono, ocultas al árbol de accesibilidad: browser.newContext: Target page, context or browser has been closed
+FAIL flechas y título de Inicio a 320 px (modos, temas, tamaños, indicadores): browser.newContext: Target page, context or browser has been closed
+FAIL flechas y título de Inicio a 360 px (modos, temas, tamaños, indicadores): browser.newContext: Target page, context or browser has been closed
+FAIL flechas y título de Inicio a 375 px (modos, temas, tamaños, indicadores): browser.newContext: Target page, context or browser has been closed
+FAIL flechas y título de Inicio a 390 px (modos, temas, tamaños, indicadores): browser.newContext: Target page, context or browser has been closed
+FAIL flechas y título de Inicio a 412 px (modos, temas, tamaños, indicadores): browser.newContext: Target page, context or browser has been closed
+FAIL flechas y título de Inicio a 430 px (modos, temas, tamaños, indicadores): browser.newContext: Target page, context or browser has been closed
+FAIL flechas y título de Inicio a 480 px (modos, temas, tamaños, indicadores): browser.newContext: Target page, context or browser has been closed
+FAIL flechas y título de Inicio a 768 px (modos, temas, tamaños, indicadores): browser.newContext: Target page, context or browser has been closed
+FAIL flechas y título de Inicio a 1024 px (modos, temas, tamaños, indicadores): browser.newContext: Target page, context or browser has been closed
+FAIL flechas y título de Inicio a 1280 px (modos, temas, tamaños, indicadores): browser.newContext: Target page, context or browser has been closed
+FAIL flechas y título de Inicio a 1920 px (modos, temas, tamaños, indicadores): browser.newContext: Target page, context or browser has been closed
+FAIL título de Inicio a 320 px: balance solo desde 761, sin saltos fijos ni letra menor: browser.newContext: Target page, context or browser has been closed
+FAIL título de Inicio a 390 px: balance solo desde 761, sin saltos fijos ni letra menor: browser.newContext: Target page, context or browser has been closed
+FAIL título de Inicio a 412 px: balance solo desde 761, sin saltos fijos ni letra menor: browser.newContext: Target page, context or browser has been closed
+FAIL título de Inicio a 760 px: balance solo desde 761, sin saltos fijos ni letra menor: browser.newContext: Target page, context or browser has been closed
+FAIL título de Inicio a 761 px: balance solo desde 761, sin saltos fijos ni letra menor: browser.newContext: Target page, context or browser has been closed
+FAIL título de Inicio a 768 px: balance solo desde 761, sin saltos fijos ni letra menor: browser.newContext: Target page, context or browser has been closed
+FAIL «Compartir desde el móvil» en #sms/text (claro): desplegable en escritorio, una sola capa en móvil: browser.newContext: Target page, context or browser has been closed
+FAIL «Compartir desde el móvil» en #sms/text (oscuro): desplegable en escritorio, una sola capa en móvil: browser.newContext: Target page, context or browser has been closed
+FAIL «Compartir desde el móvil» en #url (claro): desplegable en escritorio, una sola capa en móvil: browser.newContext: Target page, context or browser has been closed
+FAIL «Compartir desde el móvil» en #url (oscuro): desplegable en escritorio, una sola capa en móvil: browser.newContext: Target page, context or browser has been closed
+FAIL SMS recibido en la misma ventana: el analizador no hereda el remitente anterior (directo y tras elegir): browser.newContext: Target page, context or browser has been closed
+FAIL teclado: la firma recordada se libera a los 800 ms y al limpiar, sin que un temporizador antiguo borre la nueva: browser.newContext: Target page, context or browser has been closed
+PASS sin errores de página
+PASS sin peticiones externas
+103 casos, 92 fallos

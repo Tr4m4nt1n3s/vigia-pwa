@@ -1,0 +1,31 @@
+lote [
+  'Lote completo · 3 informes',
+  'Dirección 1 · uno.example',
+  'Dirección 2 · dos.example',
+  'Dirección 3 · uno.example'
+]
+PASS lote pdf enmascarado 3
+PASS lote pdf normal 3
+PASS lote json enmascarado 3
+PASS lote json normal 3
+PASS segundo objeto y cambio de modo
+url [ 'Dirección' ]
+PASS PDF url enmascarado
+PASS PDF url normal
+PASS url url Informe de análisis de URL
+email [ 'Correo', 'Enlace 1 de 1' ]
+PASS PDF email enmascarado
+PASS PDF email normal
+PASS email email Informe de análisis de correo electrónico
+archivos [ 'Archivo' ]
+PASS PDF archivos enmascarado
+PASS PDF archivos normal
+PASS archivos imagen Informe de análisis de imagen
+doc [ 'Archivo' ]
+PASS PDF doc enmascarado
+PASS PDF doc normal
+PASS doc documento Informe de análisis de documento
+archive [ 'Archivo' ]
+PASS PDF archive enmascarado
+PASS PDF archive normal
+PASS archive comprimido Informe de análisis de archivo comprimido

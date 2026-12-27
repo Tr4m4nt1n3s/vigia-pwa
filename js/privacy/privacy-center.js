@@ -900,6 +900,7 @@ function privAnonymizeText(input, ctx){
 const PRIV_FILE_EXTS = Object.freeze(['pdf','doc','docx','docm','xls','xlsx','xlsm','ppt','pptx','rtf','odt','ods','apk','ipa','exe','dll','msi','zip','rar','7z','gz','tar','eml','msg','png','jpg','jpeg','gif','bmp','webp','svg','txt','js','vbs','ps1','bat','cmd','sh','jar','dmg','iso','lnk','hta']);
 const PRIV_ANON_NOTE = 'Informe con datos enmascarados mediante reglas automáticas (no es una anonimización): se han ocultado correos (se conserva el dominio), teléfonos, IP, rutas y parámetros de direcciones, tarjetas, IBAN, documentos de identidad, códigos y tokens detectados. Se conservan los dominios analizados. Puede quedar información personal sin detectar (nombres, direcciones postales, nombres de archivo…): revísalo antes de compartirlo.';
 function privAnonymizeReport(r){
+  if(r.invalidAddress)return {kind:r.kind,ts:r.ts,anonymized:true,invalidAddress:true,subject:r.subject,title:r.title,reason:r.reason,score:null,findings:[]};
   const ctx = { maps: { email: new Map(), phone: new Map(), ip: new Map(), mac: new Map() } };
   const A = t => privAnonymizeText(t, ctx);
   let assessment = null;
@@ -910,13 +911,25 @@ function privAnonymizeReport(r){
       limitations: x.coverage.limitations.map(l => Object.assign({}, l, { title: A(l.title) })) } };
   }catch(_){ assessment = null; }
   let subject = r.subject ? String(r.subject) : r.subject;
+  // Los informes locales incluyen tamaño y formato tras el nombre. No copiar texto del nombre.
+  if(subject && ['imagen','documento','ejecutable','comprimido'].includes(r.kind)){
+    const ext = /\.([a-z0-9]{1,5})(?: \([^()]* KB\))?$/i.exec(subject)?.[1]?.toLowerCase();
+    subject = '[archivo]' + (ext && PRIV_FILE_EXTS.includes(ext) ? '.' + ext : '');
+  }
   const fm = subject && !/^[a-z]+:\/\//i.test(subject) ? /^[^\/\\]{1,200}\.([A-Za-z0-9]{1,5})$/.exec(subject) : null;
   if(fm && PRIV_FILE_EXTS.indexOf(fm[1].toLowerCase()) >= 0) subject = '[archivo].' + fm[1];
+  // En comprimidos los nombres internos aparecen en texto libre: la copia enmascarada conserva títulos de señales y omite los detalles.
+  const comprimido = r.kind === 'comprimido';
+  const T = t => A(comprimido ? String(t || '').replace(/\s*\[dentro de:[\s\S]*$/, '') : t);
+  if(comprimido && assessment){
+    assessment.coverage.checks.forEach(c => { if(c.note) c.note = '[detalle omitido]'; });
+    assessment.coverage.limitations.forEach(l => { l.title = T(l.title); });
+  }
   return {
     anonymized: true, assessment, kind: r.kind, ts: r.ts, score: r.score,
     title: A(r.title), subject: subject ? A(subject) : subject,
-    findings: (r.findings || []).map(f => ({ sev: f.sev, title: A(f.title), desc: A(f.desc) })),
-    extraTitle: r.extraTitle ? A(r.extraTitle) : r.extraTitle, extraText: r.extraText ? A(r.extraText) : r.extraText,
+    findings: (r.findings || []).map(f => ({ sev: f.sev, title: T(f.title), desc: comprimido ? '[detalle omitido en la copia enmascarada]' : A(f.desc) })),
+    extraTitle: comprimido ? undefined : r.extraTitle ? A(r.extraTitle) : r.extraTitle, extraText: comprimido ? undefined : r.extraText ? A(r.extraText) : r.extraText,
     disclaimer: r.disclaimer ? A(r.disclaimer) : r.disclaimer
   };
 }

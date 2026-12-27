@@ -1,0 +1,16 @@
+[
+  'Lote completo · 3 informes',
+  'Dirección 1 · uno.example',
+  'Dirección 2',
+  'Dirección 3 · dos.example'
+]
+OBJ Dirección 1 · uno.example ["PDF con datos enmascarados (recomendado)","PDF completo","JSON con datos enmascarados","JSON completo"]
+OK PDF con datos enmascarados (recomendado) | Objeto analizado: https://uno.example SIN SEÑALES RELEVANTES (0/100) La puntuación ordena señales; no es una probabilidad. Cobertura y comprobaciones Completada · local · Estructura, dominio y marca de la URL No solicitada · externa · Resolución DNS No solicitada · externa · Certificado TLS y transparencia (CT) No sol
+OK PDF completo | Objeto analizado: https://uno.example/ SIN SEÑALES RELEVANTES (0/100) La puntuación ordena señales; no es una probabilidad. Cobertura y comprobaciones Completada · local · Estructura, dominio y marca de la URL No solicitada · externa · Resolución DNS No solicitada · externa · Certificado TLS y transparencia (CT) No so
+OK JSON con datos enmascarados | "subject":"https://uno.example","analyzed_at":"2026-12-26T23:20:55.237Z","score":{"value":0,"note":"Puntuación heurística local; no es una probabilidad."}},"assessment":{"rules_version":"2026.12.19-v231","headline":0,"verdicts":{"threat":{"score":0,"level":"none"},"authenticity":null,"privacy":null},"status":"no_signals","destin
+OK JSON completo | "subject":"https://uno.example/","analyzed_at":"2026-12-26T23:20:55.237Z","score":{"value":0,"note":"Puntuación heurística local; no es una probabilidad."}},"assessment":{"rules_version":"2026.12.19-v231","headline":0,"verdicts":{"threat":{"score":0,"level":"none"},"authenticity":null,"privacy":null},"status":"no_signals","desti
+OBJ Dirección 2 ["PDF con datos enmascarados (recomendado)","PDF completo","JSON con datos enmascarados","JSON completo"]
+OK PDF con datos enmascarados (recomendado) | Objeto analizado: esto no es una direccion RIESGO MEDIO (16/100) La puntuación ordena señales; no es una probabilidad. Cobertura y comprobaciones Completada · local · Estructura, dominio y marca de la URL No solicitada · externa · Resolución DNS No solicitada · externa · Certificado TLS y transparencia (CT) No solicit
+OK PDF completo | Objeto analizado: esto no es una direccion RIESGO MEDIO (16/100) La puntuación ordena señales; no es una probabilidad. Cobertura y comprobaciones Completada · local · Estructura, dominio y marca de la URL No solicitada · externa · Resolución DNS No solicitada · externa · Certificado TLS y transparencia (CT) No solicit
+OK JSON con datos enmascarados | "subject":"esto no es una direccion","analyzed_at":"2026-12-26T23:20:55.241Z","score":{"value":16,"note":"Puntuación heurística local; no es una probabilidad."}},"assessment":{"rules_version":"2026.12.19-v231","headline":16,"verdicts":{"threat":{"score":16,"level":"medium"},"authenticity":null,"privacy":null},"status":"signals",
+OK JSON completo | "subject":"esto no es una direccion","analyzed_at":"2026-12-26T23:20:55.241Z","score":{"value":16,"note":"Puntuación heurística local; no es una probabilidad."}},"assessment":{"rules_version":"2026.12.19-v231","headline":16,"verdicts":{"threat":{"score":16,"level":"medium"},"authenticity":null,"privacy":null},"status":"signals",

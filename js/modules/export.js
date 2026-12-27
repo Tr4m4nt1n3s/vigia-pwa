@@ -136,6 +136,12 @@ function vigiaBuildReportJson(report, opts){
     iocs,
     limitations: VIGIA_JSON_LIMITATIONS.slice().concat((Array.isArray(src.externalEvidence) && src.externalEvidence.length) ? [CE_EXPORT_NOTE] : [])
   };
+  if(src.invalidAddress){
+    out.assessment={status:'not_analyzed',headline:null,verdicts:{},coverage:{state:'not_analyzed',checks:[],limitations:[{title:src.reason}]}};
+    out.report.score={value:null,note:src.reason};
+    out.iocs=[];
+    return out;
+  }
   if(Array.isArray(src.externalEvidence) && src.externalEvidence.length) out.external_evidence = src.externalEvidence.slice(0, 10);   // v217: solo si la persona la eligió; no entra en la puntuación
   return out;
 }

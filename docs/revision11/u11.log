@@ -1,0 +1,51 @@
+PASS instalación nueva: caché v239 ligada al contenido
+PASS instalación nueva: 62 recursos de v238, 10 paisajes y 20 capas y módulo de resultados de v239
+PASS offline: recarga coherente v239
+PASS offline: el motor analiza
+PASS offline: librerías locales y manifest disponibles
+PASS offline: index.html con consulta usa el documento guardado
+PASS sin errores de página (instalación/offline)
+PASS punto de partida v238
+TRAZA v238→v239: intentos=1 waiting=true installing=false errores=0 eventos=inicio@0 | update() llamado@0 | update() resuelto@18 | updatefound@18 | statechange:installed@422 | fin@422
+PASS v238→v239: la versión nueva queda en espera
+PASS v238→v239: antes de aceptar sigue v238 sin mezcla
+PASS v238→v239: tras aceptar, todo v239
+PASS v238→v239: solo queda la caché v239
+PASS v238→v239: se conserva localStorage
+PASS v238→v239: offline después de actualizar
+PASS sin errores de página (v238→v239)
+TRAZA negativo: parte 404: intentos=1 waiting=false installing=false errores=0 eventos=inicio@0 | update() llamado@0 | update() resuelto@26 | updatefound@27 | statechange:redundant@113 | fin@1117
+PASS rollout interrumpido (parte 404): sigue v239, sin candidata
+PASS rollout interrumpido (parte 404): al salir no queda candidata
+TRAZA negativo: parte aún antigua (hash): intentos=1 waiting=false installing=false errores=0 eventos=inicio@0 | update() llamado@0 | update() resuelto@16 | updatefound@16 | statechange:redundant@103 | fin@1106
+PASS rollout interrumpido (parte aún antigua (hash)): sigue v239, sin candidata
+PASS rollout interrumpido (parte aún antigua (hash)): al salir no queda candidata
+TRAZA negativo: HTML aún antiguo: intentos=1 waiting=false installing=false errores=0 eventos=inicio@0 | update() llamado@0 | update() resuelto@18 | updatefound@18 | statechange:redundant@113 | fin@1117
+PASS rollout interrumpido (HTML aún antiguo): sigue v239, sin candidata
+PASS rollout interrumpido (HTML aún antiguo): al salir no queda candidata
+TRAZA negativo: MIME incorrecto: intentos=1 waiting=false installing=false errores=0 eventos=inicio@0 | update() llamado@0 | update() resuelto@19 | updatefound@19 | statechange:redundant@116 | fin@1119
+PASS rollout interrumpido (MIME incorrecto): sigue v239, sin candidata
+PASS rollout interrumpido (MIME incorrecto): al salir no queda candidata
+TRAZA negativo: error 503: intentos=1 waiting=false installing=false errores=0 eventos=inicio@0 | update() llamado@0 | update() resuelto@22 | updatefound@22 | statechange:redundant@133 | fin@1136
+PASS rollout interrumpido (error 503): sigue v239, sin candidata
+PASS rollout interrumpido (error 503): al salir no queda candidata
+TRAZA negativo: vendor de otra compilación: intentos=1 waiting=false installing=false errores=0 eventos=inicio@0 | update() llamado@0 | update() resuelto@20 | updatefound@20 | statechange:redundant@241 | fin@1243
+PASS rollout interrumpido (vendor de otra compilación): sigue v239, sin candidata
+PASS rollout interrumpido (vendor de otra compilación): al salir no queda candidata
+TRAZA recuperación v239→v240: intentos=1 waiting=true installing=false errores=0 eventos=inicio@0 | update() llamado@0 | update() resuelto@21 | updatefound@21 | statechange:installed@409 | fin@409
+PASS rollout completado: ahora sí queda en espera
+RECUPERACIÓN: a la primera
+PASS offline con actualización en espera: v239 coherente
+PASS sin errores de página (rollout)
+PASS A01: HTML nuevo en la red no sustituye ni pisa el de la versión activa
+PASS entrada desalojada: un archivo de otra compilación se rechaza
+TRAZA dos ventanas: intentos=1 waiting=true installing=false errores=0 eventos=inicio@0 | update() llamado@0 | update() resuelto@22 | updatefound@22 | statechange:installed@441 | fin@441
+PASS dos ventanas: versión en espera
+PASS dos ventanas: se rechaza actualizar mientras la otra analiza
+PASS dos ventanas: ambas siguen en v239
+PASS dos ventanas: la que actualiza queda en v240
+PASS dos ventanas: la otra avisa y no se recarga sola
+PASS dos ventanas: al recargar, v240 coherente
+PASS sin errores de página (dos ventanas)
+PASS primera instalación a medias: no se activa ni deja caché
+TODO OK

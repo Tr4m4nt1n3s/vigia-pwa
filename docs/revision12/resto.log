@@ -1,0 +1,813 @@
+
+== unit_export.mjs
+PASS validadores IPv4/IPv6/dominio
+PASS defang de URL y host
+PASS IOC sin duplicados y con procedencia
+PASS modo anonimizado omite IP y URL
+PASS claves con aspecto de credencial se ocultan
+Duración de unit_export.mjs: 0.0 s (límite 240 s)
+
+== unit_v229.mjs
+PASS registro: 4 destinos nuevos con host propio
+PASS solo SSL Labs y Security Headers son escaneo activo
+PASS PhishTank no envía datos y los demás sí
+PASS el diálogo muestra el aviso de escaneo activo
+PASS PhishTank se enlaza sin dominio (se pega a mano)
+PASS escaneos activos: solo bloque técnico, con hide y sin IP/acortador/interno
+PASS ni fetch ni claves a estos servicios
+Duración de unit_v229.mjs: 0.0 s (límite 240 s)
+
+== unit_v231.mjs
+PASS B03: sin vigiaZipLimits global ni vigiaWithZipLimits en el código
+PASS B03: APK, IPA y OOXML crean un contexto por operación
+PASS B09: .gitignore excluye node_modules, dist y parches y conserva package-lock
+PASS B09: sin scripts de desarrollo dentro de vendor/ (las pruebas siguen en el repositorio)
+PASS B09: el paquete publicable usa lista explícita y excluye lo no publicable
+PASS CI: acciones en versiones estables con runtime Node 24 y Node 24 en el job
+PASS CI: ejecuta check, pruebas, auditoría de vendor y empaquetado
+PASS B02: versión de reglas ligada a v231
+PASS build coherente en VIGIA_BUILD, Service Worker y SBOM
+Duración de unit_v231.mjs: 0.3 s (límite 240 s)
+
+== e2e_shorteners.mjs
+PASS sn opaco, con marca, sin verde
+PASS sp opaco, con marca, sin verde
+PASS bare opaco, con marca, sin verde
+PASS acortador conocido
+PASS desconocido: limitación
+PASS ok sin falso acortador
+PASS sub sin falso acortador
+PASS fake sin falso acortador
+PASS SMS con señuelo
+PASS SMS neutro
+PASS sin errores de página
+{"sn":26,"bit":16,"errs":[]}
+Duración de e2e_shorteners.mjs: 1.8 s (límite 240 s)
+
+== e2e_v226.mjs
+PASS oficial sin acusación: bbva.es
+PASS oficial sin acusación: www.bbva.es/personas.html
+PASS oficial sin acusación: caixabank.es
+PASS oficial sin acusación: correos.es
+PASS oficial sin acusación: correos.com
+PASS oficial sin acusación: amazon.es
+PASS oficial sin acusación: google.es
+PASS oficial sin acusación: www.bancosantander.es/particulares
+PASS oficial sin acusación: sede.agenciatributaria.gob.es
+PASS oficial sin acusación: paypal.com
+PASS falso sigue detectado: bbva.xyz
+PASS falso sigue detectado: correos.top
+PASS falso sigue detectado: amazon.click
+PASS falso sigue detectado: bbva.es.acceso-seguro.tk
+PASS falso sigue detectado: correos-paquete.com
+PASS falso sigue detectado: paypal-login.s3.amazonaws.com
+PASS falso sigue detectado: agenciatributaria-pago.com
+PASS falso sigue detectado: correos.es.tramites.top
+PASS infraestructura compartida no es identidad
+PASS sin marca.com implícito
+PASS marca documentada lleva fuente
+PASS sin protocolo con ruta
+PASS www sin esquema
+PASS mixtas sin duplicar
+PASS no es enlace: escribe a soporte@correos.es
+PASS no es enlace: juan.perez@empresa.com
+PASS no es enlace: paquete com.whatsapp.app
+PASS no es enlace: adjunto informe.pdf y datos.zip
+PASS no es enlace: versión 2.0.1 y 10.5 €
+PASS no es enlace: Fin de frase.Otra frase
+PASS no es enlace: marca.es es el diario
+PASS no es enlace: PRODID:-//ejemplo//ES
+PASS SMS conserva dominio sin ruta
+PASS correo texto: enlace sin esquema
+PASS correo HTML: texto visible sin esquema
+PASS correo HTML: el texto de un enlace no crea otro destino
+PASS QR vCard sin esquema: destino oculto
+PASS QR MECARD sin esquema: destino oculto
+PASS QR evento sin esquema: destino oculto
+PASS QR vCard normal: sin opacidad
+PASS urldefense inválido: destino desconocido
+PASS safelinks raíz inválido: destino desconocido
+PASS sin parámetro: destino desconocido
+PASS esquema no web: destino desconocido
+PASS safelinks: destino legible
+PASS urldefense v3: destino legible
+PASS proofpoint v2: destino legible
+PASS redirector hacia acortador
+PASS redirector hacia falso: amenaza
+PASS gana la evidencia fuerte, no la primera
+PASS mención neutra no puntúa: https://example.com/apple-pie
+PASS mención neutra no puntúa: https://example.com/ups
+PASS mención neutra no puntúa: https://example.com/x
+PASS marca en ruta con contexto sí puntúa
+PASS SMS con enlace neutro: 0 puntos
+PASS SMS neutro acortado: no concluyente sin sumar amenaza
+PASS SMS señuelo: peligro y destino desconocido
+PASS SMS presión con enlace: se conserva el peso
+PASS sencillo: destino oculto, titular no concluyente en ámbar y paisaje parcial
+PASS avanzado: destino oculto, titular no concluyente en ámbar y paisaje parcial
+PASS historial no lo presenta como tranquilo
+PASS historial conserva peligro
+PASS formulario de correo: enlace sin esquema, no concluyente
+PASS formulario de SMS: acortado neutro, no concluyente
+PASS historial guarda el destino sin comprobar
+65 casos, 0 fallos
+Duración de e2e_v226.mjs: 2.5 s (límite 240 s)
+
+== e2e_v227.mjs
+PASS URL normal completa
+PASS consultas externas no solicitadas
+PASS sin CheckRun = no ejecutada y parcial
+PASS URL >8192: parcial con examinados/total
+PASS alerta de longitud separada de la limitación
+PASS correo: acortador en 9.º lugar detectado y parcial
+PASS correo: 105 enlaces declara 5 sin analizar
+PASS QR: enlace posterior al 8.º llega a los hallazgos
+PASS documento: hipervínculo oculto llega al veredicto
+PASS firma no verificada: parcial, no concluyente, sin puntuar
+PASS parsers y consultas fallidas = fallida
+PASS consulta posterior completada/fallida registrada
+PASS IOC usa el alcance del analizador
+PASS CGNAT/documentación/multicast/mapeada no son públicas
+PASS SMS normal completo
+PASS teléfono español normal completo
+PASS veredicto declara parte sin comprobar
+PASS historial guarda cobertura sin contenido
+PASS historial parcial y puntuación baja = No concluyente
+PASS JSON v2 con registro y limitaciones (normal y enmascarado)
+PASS PDF completo incluye cobertura
+PASS PDF enmascarado incluye cobertura
+PASS sin errores de página
+PASS sin peticiones externas
+24 casos, 0 fallos
+Duración de e2e_v227.mjs: 4.1 s (límite 240 s)
+
+== e2e_v230_pwned.mjs
+PASS SHA-1 de «password»
+PASS SHA-1 UTF-8 (ñ)
+PASS parse: coincidencia
+PASS parse: minúsculas
+PASS parse: relleno con contador 0 no es coincidencia
+PASS parse: vacío = inválido
+PASS parse: línea mal formada invalida todo
+PASS parse: sufijo inválido
+PASS escribir no consulta
+PASS diálogo sin permiso de 30 min
+PASS diálogo sin prefijo ni contraseña
+PASS cancelar: ninguna petición
+PASS v232: cancelar vacía y oculta el campo
+PASS una sola petición con prefijo de 5 y Add-Padding
+PASS la URL no contiene sufijo ni contraseña
+PASS sin Referer
+PASS muestra el número de veces
+PASS campo vaciado tras resultado
+PASS nada en localStorage/sessionStorage
+PASS historial intacto
+PASS registro de consultas sin prefijo ni contraseña
+PASS DOM sin prefijo/sufijo/contraseña
+PASS el permiso era solo de esa consulta
+PASS segunda comprobación vuelve a preguntar
+PASS «no aparece» no se presenta como seguro
+PASS relleno con contador 0 no cuenta
+PASS fallo «empty» = no disponible
+PASS v232: fallo «empty» vacía el campo
+PASS fallo «malformed» = no disponible
+PASS v232: fallo «malformed» vacía el campo
+PASS fallo «429» = no disponible
+PASS v232: fallo «429» vacía el campo
+PASS modo local: no sale nada
+PASS Borrar vacía campo y resultado
+PASS contraseña vacía
+PASS contraseña demasiado larga
+PASS proveedor registrado con permiso por consulta
+PASS sin salidas a otros destinos
+PASS sin errores de página
+39 casos, 0 fallos
+Duración de e2e_v230_pwned.mjs: 6.5 s (límite 240 s)
+
+== e2e_v230_manual.mjs
+PASS dominio: MXToolbox solo con el dominio
+PASS dominio: ViewDNS historial de IP
+PASS dominio: CyberChef sin datos
+PASS enlace informativo con noopener/noreferrer y pestaña nueva; los de datos son botones
+PASS MXToolbox/ViewDNS avisan antes de abrir (data)
+PASS bloque técnico: solo en modo avanzado
+PASS IP: MXToolbox lista de bloqueo
+PASS IP: ViewDNS IP inversa
+PASS IP privada: sin enlaces a terceros
+PASS destino/host no permitido se rechaza
+PASS sin integración de DNSDumpster/MetaDefender (API)
+PASS sin enlaces ni peticiones a Jotti
+PASS sin claves de API incrustadas
+PASS Pwned Passwords es el único destino nuevo de connect-src estricto
+PASS sin salidas de red durante el render
+PASS sin errores de página
+16 casos, 0 fallos
+Duración de e2e_v230_manual.mjs: 2.2 s (límite 240 s)
+
+== e2e_v231.mjs
+PASS B01 oficial: sin penalizar palabras bancarias · https://www.bbva.es/personas/login/verificar-cuenta
+PASS B01 oficial: sin penalizar palabras bancarias · https://www.bancosantander.es/particulares/tarjetas
+PASS B01 oficial: sin penalizar palabras bancarias · https://www.caixabank.es/particular/banca-online/acceso-cliente/verificar-tarjeta.html
+PASS B01 ajeno: la señal se conserva · https://banco-seguro.com/cuenta
+PASS B01 ajeno: la señal se conserva · https://bbva-verificar-cuenta.com/login/banca-online
+PASS B01 ajeno: la señal se conserva · https://paypal-pago.s3.amazonaws.com/cuenta
+PASS B01 ajeno: la señal se conserva · https://www.bbva.es.verificar-cuenta.xyz/login
+PASS B01 oficial pero con http: se conserva (hay otra señal)
+PASS B01 oficial con muchos parámetros: se conserva (hay otra señal)
+PASS B01 infraestructura compartida no cuenta como oficial
+PASS B02 URL truncada: un solo url.excessive_length
+PASS B02 URL truncada: se conserva la limitación de cobertura
+PASS B02 la URL truncada puntúa igual que una larga sin truncar
+PASS B02 sin ids duplicados entre URLs de muestra
+PASS B02 evidencias independientes NO se ocultan (marca + TLD falso + TLD de riesgo + credenciales)
+PASS B02 versión de reglas actualizada
+PASS B03 concurrencia: el contexto A (límite bajo) falla en sus 2 lecturas
+PASS B03 concurrencia: el contexto B no hereda nada de A
+PASS B03 límite acumulativo entre ZIP de una operación
+PASS B03 bytes reales: se corta aunque el ZIP declare 10 bytes
+PASS B03 tiempo acumulado
+PASS B03 profundidad de anidamiento
+PASS B03 demasiadas entradas
+PASS B03 ruta demasiado profunda: se omite y el resto se lee
+PASS B03 cancelación: lo leído se conserva y lo siguiente se corta
+PASS B03 AbortSignal cancela el contexto
+PASS B03 ya no existe el estado global de límites
+PASS B04 APK sintético: se analiza y no hay limitación
+PASS B04 APK con límite: cobertura PARCIAL (resultado + limitación con motivo)
+PASS B04 APK con límite por entrada: parcial
+PASS B04 APK cancelado: error controlado «cancelado»
+PASS B04 tras cancelar, el siguiente análisis es normal
+PASS B04/B03 concurrencia APK: 4 con límite parciales y 4 sin límite limpias
+PASS B04/B03 concurrencia IPA: el IPA sin límite no hereda el aviso del otro
+PASS B04/B03 concurrencia IPA: con límite no pierde su aviso
+PASS B04 IPA sintético: se analiza sin limitación
+PASS B04 IPA con límite: parcial o error controlado de límite
+PASS B04 Office sintético: se analiza, enlace externo recogido
+PASS B04 Office con límite: error controlado de límite (sin colgarse)
+PASS B04 Office dañado (bytes vacíos): error de formato, no cuelgue
+PASS B04 PDF sintético sin riesgos
+PASS B04 PDF con marcadores sintéticos: se detectan JavaScript y OpenAction
+PASS B04 PDF truncado: resultado con cobertura reducida, sin excepción
+PASS B04 ZIP genérico sin riesgos
+PASS B04 ZIP truncado: file.archive_corrupt, sin excepción
+PASS B04 dañado · APK sin directorio central: error o resultado controlado
+PASS B04 dañado · APK vacío: error o resultado controlado
+PASS B04 dañado · IPA vacío: error o resultado controlado
+PASS B04 dañado · OOXML truncado: error o resultado controlado
+PASS B04 tras los archivos dañados, un análisis normal sigue limpio
+PASS B04 imagen sintética (PNG): sin hallazgos de riesgo
+PASS B04 QR: se decodifica el destino sintético
+PASS B04 QR: el contenido se clasifica como enlace y se analiza
+PASS B04 PNG truncado: se señala sin excepción
+PASS B04 límites de procesamiento: dimensiones declaradas excesivas se bloquean
+PASS B04 QR de imagen enorme: no se decodifica (límite de seguridad)
+PASS B04 QR vacío: sin excepción
+57 casos, 0 fallos
+Duración de e2e_v231.mjs: 3.1 s (límite 240 s)
+
+== e2e_v232.mjs
+PASS parse: coincidencia con respuesta creíble
+PASS parse: sin coincidencia con respuesta creíble
+PASS parse: salto de línea final tolerado
+PASS parse inválido: vacía
+PASS parse inválido: solo espacios
+PASS parse inválido: no es texto
+PASS parse inválido: HTML con estado 200
+PASS parse inválido: JSON
+PASS parse inválido: último renglón cortado
+PASS parse inválido: renglón en blanco intermedio
+PASS parse inválido: BOM al inicio
+PASS parse inválido: contador no numérico
+PASS parse inválido: sufijo repetido
+PASS parse inválido: solo relleno (contador 0)
+PASS parse inválido: pocos renglones
+PASS parse inválido: pocas entradas reales y mucho relleno
+PASS parse inválido: desproporcionada
+PASS parse inválido: coincidencia en respuesta mínima
+PASS parse: sufijo mal formado
+PASS parse: relleno con el mismo sufijo y contador 0 no cuenta
+PASS respuesta «onlypad» = no disponible (nunca «no aparece»)
+PASS respuesta «short» = no disponible (nunca «no aparece»)
+PASS respuesta «empty» = no disponible (nunca «no aparece»)
+PASS respuesta «html» = no disponible (nunca «no aparece»)
+PASS respuesta «cut» = no disponible (nunca «no aparece»)
+PASS respuesta «dup» = no disponible (nunca «no aparece»)
+PASS respuesta «blankmid» = no disponible (nunca «no aparece»)
+PASS respuesta creíble sin coincidencia = «No aparece»
+PASS petición: prefijo de 5, Add-Padding, sin Referer
+PASS petición: cache no-store, sin credenciales, sin redirecciones
+PASS ninguna URL contiene el sufijo ni la contraseña
+PASS sin salidas a otros destinos ni errores
+PASS escribir con «Mostrar» marcado deja el campo visible
+PASS mientras se pide permiso el campo ya está vacío y oculto
+PASS el diálogo no contiene la contraseña ni el prefijo
+PASS cancelar: ninguna petición, campo vacío y botón activo
+PASS resultado visible; campo vacío al finalizar
+PASS Borrar retira campo, «mostrar» y resultado
+PASS abandonar el módulo (pestaña) vacía y oculta el campo
+PASS contraer la sección vacía el campo
+PASS ocultar la página vacía el campo
+PASS pagehide vacía el campo
+PASS un fallo también termina con el campo vacío y oculto
+PASS sin errores de página
+PASS a los 60 s el campo sigue (dentro del plazo)
+PASS la actividad reinicia el plazo
+PASS tras la inactividad máxima el campo se vacía y se oculta
+PASS consulta en vuelo (petición recibida, respuesta retenida)
+PASS Borrar durante la consulta: no se pinta el resultado tardío y todo queda limpio
+PASS borrar la sesión cancela la consulta, limpia pwn-input/pwn-show/pwn-result y descarta lo tardío
+PASS borrar la sesión retira un resultado ya visible y un campo con texto
+PASS tras borrar la sesión, una consulta nueva vuelve a funcionar
+PASS dos consultas a la vez: la primera queda cancelada y no interfiere
+PASS sin errores de página
+PASS modo local: no sale ninguna petición y el campo queda vacío
+PASS contraseña, sufijo y huella ausentes de almacenamiento, registro, informes, historial y DOM
+PASS el prefijo de 5 no se guarda ni se muestra
+PASS historial intacto
+PASS sin exportación: ninguna función de exportación menciona la contraseña
+PASS sin salidas ni errores
+PASS hay botones para los destinos con datos
+PASS ningún enlace <a href> a destinos que reciben datos del análisis
+PASS los botones no llevan dirección ni dato en sus atributos y son botones accesibles con texto
+PASS el enlace informativo sin datos sigue siendo <a> con noopener/noreferrer
+PASS el diálogo muestra proveedor, dato y qué viaja, y NO la dirección
+PASS cancelar: no se abre ninguna pestaña
+PASS abrir: una sola pestaña, con noopener/noreferrer y la dirección esperada
+PASS IP: destino y dato correctos
+PASS escaneo activo: el diálogo lo advierte
+PASS modo local: no hay botón «Abrir»
+PASS modo local: no se abre nada
+PASS modo local activado con el diálogo abierto: no se abre
+PASS revalida: solo pasa destino del registro, https, sin credenciales y con el dato autorizado
+PASS botón con ficha inexistente: no abre ni muestra nada
+PASS borrar la sesión vacía las fichas de enlaces
+PASS registro: destinos cancelados no se anotan como enviados
+PASS sin salidas de red ni errores
+PASS Permissions-Policy: cámara solo propia y funciones no usadas cerradas
+PASS la app no usa las funciones que se cierran (cámara y portapapeles de escritura sí)
+PASS CSP: sin unsafe-inline en scripts/estilos de elemento, frame-ancestors none en cabecera, connect-src estricto solo con destinos del registro
+PASS perfil estricto: RDAP documentado como no disponible
+PASS el HTML no afirma que las cabeceras estén activas
+82 casos, 0 fallos
+Duración de e2e_v232.mjs: 18.9 s (límite 240 s)
+
+== e2e_v233.mjs
+PASS semilla: tres destinos ocultos a cero, uno medio y uno sin señales
+PASS se guardan 5 entradas
+PASS solo metadatos mínimos (sin hallazgos ni contenido)
+PASS estado, nivel, cobertura y destino se guardan por separado
+PASS destino oculto: estado indeterminado y destino desconocido, nivel aparte
+PASS riesgo medio: estado señales, nivel medio, sin destino desconocido
+PASS sin señales: estado sin señales con cobertura completa
+PASS filtro «Sin señales relevantes» devuelve 1
+PASS filtro «No concluyente» devuelve 3
+PASS filtro «Riesgo medio» devuelve 1
+PASS filtros alto/crítico/bajo devuelven 0
+PASS los seis filtros de nivel son excluyentes y suman 5
+PASS etiqueta de las filas «No concluyente» = filtro
+PASS etiqueta de la fila «Sin señales relevantes» = filtro
+PASS resumen de historial con recuentos excluyentes que suman 5
+PASS cada fila lleva marca de texto además del color
+PASS filtro de cobertura existe, con etiqueta accesible
+PASS cobertura completa devuelve las entradas completas (independiente del nivel)
+PASS nivel + cobertura se combinan (Y)
+PASS Sencillo: sin porcentaje de riesgo medio
+PASS Sencillo: recuentos excluyentes que suman el total de hoy (5)
+PASS Sencillo: la media técnica no se muestra
+PASS las categorías excluyentes suman 5
+PASS Técnico: la media se muestra con su denominador (2 de 5, 3 excluidos)
+PASS Técnico: media = (puntuación media + 0) / 2
+PASS amenazas de hoy: 0 (el riesgo medio no cuenta)
+PASS distribución global usa la misma clasificación (suma 5)
+PASS exportación = historial = análisis en directo (enlace oculto)
+PASS exportación = historial = análisis en directo (sin señales)
+PASS riesgo alto parcial: estado señales, nivel alto, cobertura parcial
+PASS riesgo alto parcial: la etiqueta es de riesgo, no «No concluyente»
+PASS filtro de nivel devuelve el riesgo alto parcial
+PASS «No concluyente» NO incluye el riesgo alto parcial
+PASS filtro de cobertura parcial lo devuelve (independiente del nivel)
+PASS «amenazas de hoy» lo cuenta aunque la cobertura sea parcial
+PASS exportación: riesgo alto con cobertura parcial
+PASS antiguo sin cobertura y puntuación 0 = No concluyente (no se da por completo)
+PASS antiguo con cobertura completa registrada y 0 = Sin señales
+PASS antiguo con puntuación y sin cobertura: nivel por puntos, cobertura «no registrada»
+PASS antiguo parcial con puntuación baja conserva el criterio de v227 (No concluyente)
+PASS antiguo alto parcial sigue siendo riesgo alto
+PASS antiguo con destino sin comprobar = No concluyente
+PASS filtro «Revisión completa» NO incluye los registros sin cobertura
+PASS filtro «Cobertura no registrada» devuelve los antiguos sin dato
+PASS recuentos de registros antiguos suman el total
+PASS registros nulos o con puntuación no numérica no rompen la vista
+PASS el asunto se escapa (sin HTML inyectado)
+PASS historial desactivado: no guarda y devuelve null
+PASS historial desactivado: aviso INFORMATIVO (no es un fallo)
+PASS el aviso tiene botón de cierre operable con teclado
+PASS cerrar el aviso con teclado
+PASS el aviso de historial desactivado no se repite en cada análisis
+PASS el panel de historial explica que está desactivado
+PASS el estado lo marca la pastilla y la última operación lo distingue
+PASS almacenamiento lleno: devuelve null y no modifica lo guardado
+PASS almacenamiento lleno: AVISO (rol alert) que explica qué hacer
+PASS el resultado del análisis no se pierde: el motor sigue devolviendo hallazgos
+PASS motivo registrado = quota
+PASS almacenamiento bloqueado: mensaje distinto del de «lleno»
+PASS al recuperar el almacenamiento se guarda y el aviso de fallo desaparece
+PASS historial dañado: se avisa y NO se sobrescribe
+PASS el máximo configurable sigue aplicándose (50)
+PASS los cuatro filtros son <select> con nombre accesible
+PASS el recuento de resultados es una región viva
+PASS hay explicación de «No concluyente» frente a «sin señales»
+PASS sin errores de página
+PASS sin peticiones externas
+67 casos, 0 fallos
+Duración de e2e_v233.mjs: 4.3 s (límite 240 s)
+
+== e2e_v234.mjs
+PASS [A éxito] en curso: botón marcado (aria-disabled) y Cancelar disponible
+PASS [A éxito] limpiar libera botón y Cancelar
+PASS [A éxito] el contenedor sigue vacío tras resolverse A
+PASS [A éxito] sin progreso ni estado residual
+PASS [A éxito] sin historial ni informe nuevos
+PASS [A éxito] ninguna ejecución sigue viva
+PASS [A error] en curso: botón marcado (aria-disabled) y Cancelar disponible
+PASS [A error] limpiar libera botón y Cancelar
+PASS [A error] el contenedor sigue vacío tras resolverse A
+PASS [A error] sin progreso ni estado residual
+PASS [A error] sin historial ni informe nuevos
+PASS [A error] ninguna ejecución sigue viva
+PASS [A bloqueo por tamaño] en curso: botón marcado (aria-disabled) y Cancelar disponible
+PASS [A bloqueo por tamaño] limpiar libera botón y Cancelar
+PASS [A bloqueo por tamaño] el contenedor sigue vacío tras resolverse A
+PASS [A bloqueo por tamaño] sin progreso ni estado residual
+PASS [A bloqueo por tamaño] sin historial ni informe nuevos
+PASS [A bloqueo por tamaño] ninguna ejecución sigue viva
+PASS [A→B] sustituir el archivo cancela A y libera el botón
+PASS [A→B] B termina primero y pinta su resultado
+PASS [A→B] B guardó una sola entrada de historial y un informe
+PASS [A→B] al terminar A tarde, la vista NO cambia
+PASS [A→B] A no añade historial ni informe
+PASS [A→B] el estado sigue siendo el de B (sin texto de A)
+PASS [doble clic] solo una llamada al motor
+PASS [doble clic] el foco sigue en el botón principal (no se usa disabled)
+PASS [doble clic] la región viva avisa de que ya hay un análisis en curso
+PASS [doble clic] Cancelar visible, habilitado y con nombre accesible
+PASS [doble clic] la ejecución cuenta como análisis en curso para las actualizaciones
+PASS [cancelar] el estado comunica la cancelación
+PASS [cancelar] el panel (región viva) lleva una nota de cancelación y ningún resultado
+PASS [cancelar] el foco vuelve al botón principal
+PASS [cancelar] la respuesta tardía no pinta nada
+PASS [nueva ejecución] tras cancelar, volver a analizar funciona y pinta el resultado
+PASS [nueva ejecución] el botón queda libre al terminar y no sobra ningún Cancelar
+PASS [nueva ejecución] el estado final es «listo»
+PASS [submodo] cambiar de submodo cancela la ejecución de imágenes
+PASS [submodo] el resultado tardío no aparece en el panel del otro submodo
+PASS [A imagen → B documento] termina B antes: solo B cambia la vista
+PASS [A imagen → B documento] A tardío no cambia la vista ni el historial
+PASS [salir] cambiar de pestaña abandona la ejecución
+PASS [salir] nada se guardó ni se pintó
+PASS [sesión] «Borrar datos» invalida la ejecución en curso
+PASS [sesión] y su respuesta tardía no se guarda
+PASS [cámara] arrancando: botón marcado y Cancelar disponible
+PASS [cámara] cancelar durante el permiso: la cámara tardía se libera (pistas paradas)
+PASS [cámara] sin flujo vivo ni vídeo visible
+PASS [cámara] el estado comunica «Cámara detenida»
+PASS [cámara] activa: hay un flujo y una ejecución viva
+PASS [cámara] doble clic en «cámara»: sigue habiendo un único flujo
+PASS [cámara] cambiar de submodo cierra la cámara y libera las pistas
+PASS [cámara] nueva ejecución tras cancelar: arranca, se cancela y libera de nuevo
+PASS [cámara] «Detener cámara» (botón existente) termina también la ejecución
+PASS [OCR] en curso: Cancelar visible y botón principal marcado
+PASS [OCR] limpiar termina el worker
+PASS [OCR] la respuesta tardía de la primera no pinta nada
+PASS [OCR] el finally de la primera NO deshace la segunda (Cancelar visible, botón marcado, worker propio)
+PASS [OCR] la segunda termina y pinta su resultado
+PASS [OCR] al terminar se libera todo
+PASS [OCR] Cancelar: mensaje accesible, worker terminado y botón libre
+PASS [tarjeta] el análisis de IP ofrece la consulta de geolocalización
+PASS [tarjeta] doble clic: una sola consulta y botón marcado
+PASS [tarjeta] hay un Cancelar propio de la consulta
+PASS [tarjeta] limpiar los resultados descarta la respuesta tardía (sin errores de página)
+PASS [tarjeta] Cancelar: nota accesible en la tarjeta y botón libre
+PASS [tarjeta] la respuesta de la consulta cancelada no se muestra
+PASS [progreso] el texto anunciado solo cambia cada 25 %
+PASS [progreso] barra nativa <progress> con nombre accesible y valor
+PASS [progreso] el estado es una región viva (role=status)
+PASS [error] el error se anuncia con role=alert y libera todo
+PASS [error] una ejecución terminada ya no escribe (render/stage/commit devuelven false)
+PASS [recursos] un cierre registrado después de cancelar se ejecuta igualmente
+PASS [lote] un lote de URL sigue analizándose completo y de golpe
+PASS [ámbitos] una ejecución de archivos no cancela la de correo ni la de apps
+PASS [.eml] la lectura de un archivo ya descartado no rellena el campo
+PASS sin errores de página
+PASS sin peticiones externas
+77 casos, 0 fallos
+Duración de e2e_v234.mjs: 19.6 s (límite 240 s)
+
+== e2e_v235.mjs
+PASS ninguna var(--x) sin fallback queda sin definir (hoja, HTML y plantillas JS)
+PASS la capa semántica define al menos 60 variables --vg-*
+PASS la capa semántica se declara en <body> (no en :root), para seguir al tema activo
+PASS se conservan las variables heredadas como alias (--ink, --panel, --text, --signal, --safe-fill, --cta-bg)
+PASS index.html: ningún estilo en línea que no sea display:none se repite más de 3 veces
+PASS index.html: ya no hay color cian fijo ni los iconos/títulos de aviso con estilo en línea migrados
+PASS index.html conserva los display:none que alterna JavaScript
+PASS plantillas JS: ningún <b style="color:var(--text)"> ni icono estándar de 14/15 px con estilo en línea
+PASS muestra local presente (muestra.html/.css/.js) y enlazada a css/vigia.css
+PASS la muestra queda fuera del paquete: docs/ no está en PUBLISH_ROOT y está en FORBIDDEN
+PASS todo aviso «favorable» lleva icono y título en texto (nunca solo color)
+PASS [claro] todas las variables --vg-* resuelven a un valor (69)
+PASS [claro] --vg-surface-page sigue al tema (igual que --ink) y body.theme-dark = false
+PASS [claro] contraste texto sobre la página: 7.77:1 (mín. 4.5:1)
+PASS [claro] contraste texto principal sobre tarjeta (ambos extremos del degradado): 6.5:1 (mín. 4.5:1)
+PASS [claro] contraste texto atenuado sobre tarjeta: 6.5:1 (mín. 4.5:1)
+PASS [claro] contraste texto de ayuda de campo: 6.5:1 (mín. 4.5:1)
+PASS [claro] contraste texto del campo: 17.71:1 (mín. 4.5:1)
+PASS [claro] contraste botón principal (texto sobre relleno): 7.97:1 (mín. 4.5:1)
+PASS [claro] contraste botón secundario (texto sobre fondo): 7.77:1 (mín. 4.5:1)
+PASS [claro] contraste botón destructivo (texto sobre fondo): 6.71:1 (mín. 4.5:1)
+PASS [claro] contraste enlace de marca sobre la página: 7.77:1 (mín. 4.5:1)
+PASS [claro] contraste error de campo (texto): 5.62:1 (mín. 4.5:1)
+PASS [claro] contraste aviso info: título: 14.6:1 (mín. 4.5:1)
+PASS [claro] contraste aviso info: texto: 14.6:1 (mín. 4.5:1)
+PASS [claro] contraste aviso info: icono (gráfico ≥3:1): 6.35:1 (mín. 3:1)
+PASS [claro] contraste aviso ok: título: 14.75:1 (mín. 4.5:1)
+PASS [claro] contraste aviso ok: texto: 14.75:1 (mín. 4.5:1)
+PASS [claro] contraste aviso ok: icono (gráfico ≥3:1): 5.46:1 (mín. 3:1)
+PASS [claro] contraste aviso warn: título: 14.66:1 (mín. 4.5:1)
+PASS [claro] contraste aviso warn: texto: 14.66:1 (mín. 4.5:1)
+PASS [claro] contraste aviso warn: icono (gráfico ≥3:1): 4.9:1 (mín. 3:1)
+PASS [claro] contraste aviso high: título: 14.49:1 (mín. 4.5:1)
+PASS [claro] contraste aviso high: texto: 14.49:1 (mín. 4.5:1)
+PASS [claro] contraste aviso high: icono (gráfico ≥3:1): 4.93:1 (mín. 3:1)
+PASS [claro] contraste aviso danger: título: 14.48:1 (mín. 4.5:1)
+PASS [claro] contraste aviso danger: texto: 14.48:1 (mín. 4.5:1)
+PASS [claro] contraste aviso danger: icono (gráfico ≥3:1): 5.88:1 (mín. 3:1)
+PASS [claro] contraste estado vacío: título: 13.82:1 (mín. 4.5:1)
+PASS [claro] contraste estado vacío: icono (≥3:1): 6.5:1 (mín. 3:1)
+PASS [claro] contraste borde de campo sobre la página: 4.92:1 (mín. 3:1)
+PASS [claro] contraste anillo de foco sobre la página: 7.43:1 (mín. 3:1)
+PASS [claro] contraste anillo de foco sobre tarjeta: 6.22:1 (mín. 3:1)
+PASS [oscuro] todas las variables --vg-* resuelven a un valor (69)
+PASS [oscuro] --vg-surface-page sigue al tema (igual que --ink) y body.theme-dark = true
+PASS [oscuro] contraste texto sobre la página: 6.38:1 (mín. 4.5:1)
+PASS [oscuro] contraste texto principal sobre tarjeta (ambos extremos del degradado): 6.1:1 (mín. 4.5:1)
+PASS [oscuro] contraste texto atenuado sobre tarjeta: 6.1:1 (mín. 4.5:1)
+PASS [oscuro] contraste texto de ayuda de campo: 6.1:1 (mín. 4.5:1)
+PASS [oscuro] contraste texto del campo: 15.68:1 (mín. 4.5:1)
+PASS [oscuro] contraste botón principal (texto sobre relleno): 10.27:1 (mín. 4.5:1)
+PASS [oscuro] contraste botón secundario (texto sobre fondo): 6.38:1 (mín. 4.5:1)
+PASS [oscuro] contraste botón destructivo (texto sobre fondo): 5.05:1 (mín. 4.5:1)
+PASS [oscuro] contraste enlace de marca sobre la página: 6.38:1 (mín. 4.5:1)
+PASS [oscuro] contraste error de campo (texto): 4.83:1 (mín. 4.5:1)
+PASS [oscuro] contraste aviso info: título: 12.8:1 (mín. 4.5:1)
+PASS [oscuro] contraste aviso info: texto: 12.8:1 (mín. 4.5:1)
+PASS [oscuro] contraste aviso info: icono (gráfico ≥3:1): 4.65:1 (mín. 3:1)
+PASS [oscuro] contraste aviso ok: título: 11.87:1 (mín. 4.5:1)
+PASS [oscuro] contraste aviso ok: texto: 11.87:1 (mín. 4.5:1)
+PASS [oscuro] contraste aviso ok: icono (gráfico ≥3:1): 7.88:1 (mín. 3:1)
+PASS [oscuro] contraste aviso warn: título: 11.96:1 (mín. 4.5:1)
+PASS [oscuro] contraste aviso warn: texto: 11.96:1 (mín. 4.5:1)
+PASS [oscuro] contraste aviso warn: icono (gráfico ≥3:1): 7.03:1 (mín. 3:1)
+PASS [oscuro] contraste aviso high: título: 12.54:1 (mín. 4.5:1)
+PASS [oscuro] contraste aviso high: texto: 12.54:1 (mín. 4.5:1)
+PASS [oscuro] contraste aviso high: icono (gráfico ≥3:1): 5.31:1 (mín. 3:1)
+PASS [oscuro] contraste aviso danger: título: 13.17:1 (mín. 4.5:1)
+PASS [oscuro] contraste aviso danger: texto: 13.17:1 (mín. 4.5:1)
+PASS [oscuro] contraste aviso danger: icono (gráfico ≥3:1): 4.67:1 (mín. 3:1)
+PASS [oscuro] contraste estado vacío: título: 13.63:1 (mín. 4.5:1)
+PASS [oscuro] contraste estado vacío: icono (≥3:1): 6.1:1 (mín. 3:1)
+PASS [oscuro] contraste borde de campo sobre la página: 4.22:1 (mín. 3:1)
+PASS [oscuro] contraste anillo de foco sobre la página: 11.62:1 (mín. 3:1)
+PASS [oscuro] contraste anillo de foco sobre tarjeta: 9.7:1 (mín. 3:1)
+PASS [claro] botón principal: el hover cambia el relleno y añade halo
+PASS [claro] botón principal: foco visible con anillo de 3 px y separación de 2 px
+PASS [claro] botón secundario: el hover mantiene el fondo transparente y cambia color y borde
+PASS [claro] botón desactivado: opacidad 0,5, cursor «not-allowed» y sin reacción al hover
+PASS [claro] botón secundario desactivado: sin hover de color ni de relleno
+PASS [claro] botón en espera (aria-disabled): borde discontinuo, cursor «progress» y sin hover
+PASS [claro] botón destructivo: halo propio de peligro (no el verde de la acción principal)
+PASS [claro] campo: el foco muestra anillo (ya no se anula con outline:none)
+PASS [claro] campo con error: borde reforzado + texto visible con prefijo «Error:» (no solo color)
+PASS [claro] campo desactivado: opacidad, cursor y borde discontinuo
+PASS [oscuro] botón principal: el hover cambia el relleno y añade halo
+PASS [oscuro] botón principal: foco visible con anillo de 3 px y separación de 2 px
+PASS [oscuro] botón secundario: el hover mantiene el fondo transparente y cambia color y borde
+PASS [oscuro] botón desactivado: opacidad 0,5, cursor «not-allowed» y sin reacción al hover
+PASS [oscuro] botón secundario desactivado: sin hover de color ni de relleno
+PASS [oscuro] botón en espera (aria-disabled): borde discontinuo, cursor «progress» y sin hover
+PASS [oscuro] botón destructivo: halo propio de peligro (no el verde de la acción principal)
+PASS [oscuro] campo: el foco muestra anillo (ya no se anula con outline:none)
+PASS [oscuro] campo con error: borde reforzado + texto visible con prefijo «Error:» (no solo color)
+PASS [oscuro] campo desactivado: opacidad, cursor y borde discontinuo
+PASS movimiento reducido: --vg-dur-base pasa a .01ms y la transición del botón se anula; sin reducción vale .15s
+PASS los tamaños --vg-fs-* siguen la escala de «Tamaño del texto» (texto grande > normal)
+PASS [claro/basico] la app aplica tema y modo guardados y los tokens siguen al tema
+PASS [claro/basico] la pestaña Comprobar se activa con el mismo evento de clic
+PASS [claro/basico] los 2 avisos informativos migrados (v238: el de Comprobar pasa a una línea de privacidad) tienen icono y contrastes ≥4,5:1 (texto) y ≥3:1 (icono)
+PASS [claro/basico] estado vacío: se oculta/muestra con style.display como antes, centrado y con contraste
+PASS [claro/basico] el punto del modo Sencillo usa la marca y no el token de «favorable»
+PASS [claro/avanzado] la app aplica tema y modo guardados y los tokens siguen al tema
+PASS [claro/avanzado] la pestaña Comprobar se activa con el mismo evento de clic
+PASS [claro/avanzado] los 2 avisos informativos migrados (v238: el de Comprobar pasa a una línea de privacidad) tienen icono y contrastes ≥4,5:1 (texto) y ≥3:1 (icono)
+PASS [claro/avanzado] estado vacío: se oculta/muestra con style.display como antes, centrado y con contraste
+PASS [claro/avanzado] el punto del modo Sencillo usa la marca y no el token de «favorable»
+PASS [oscuro/basico] la app aplica tema y modo guardados y los tokens siguen al tema
+PASS [oscuro/basico] la pestaña Comprobar se activa con el mismo evento de clic
+PASS [oscuro/basico] los 2 avisos informativos migrados (v238: el de Comprobar pasa a una línea de privacidad) tienen icono y contrastes ≥4,5:1 (texto) y ≥3:1 (icono)
+PASS [oscuro/basico] estado vacío: se oculta/muestra con style.display como antes, centrado y con contraste
+PASS [oscuro/basico] el punto del modo Sencillo usa la marca y no el token de «favorable»
+PASS [oscuro/avanzado] la app aplica tema y modo guardados y los tokens siguen al tema
+PASS [oscuro/avanzado] la pestaña Comprobar se activa con el mismo evento de clic
+PASS [oscuro/avanzado] los 2 avisos informativos migrados (v238: el de Comprobar pasa a una línea de privacidad) tienen icono y contrastes ≥4,5:1 (texto) y ≥3:1 (icono)
+PASS [oscuro/avanzado] estado vacío: se oculta/muestra con style.display como antes, centrado y con contraste
+PASS [oscuro/avanzado] el punto del modo Sencillo usa la marca y no el token de «favorable»
+PASS [claro] diálogo: rol accesible, foco dentro, fondo velado por token y contrastes ≥4,5:1
+PASS [claro] diálogo: el foco no escapa con Tab
+PASS [claro] diálogo: Escape cierra, resuelve el mismo valor que antes y devuelve el foco
+PASS [oscuro] diálogo: rol accesible, foco dentro, fondo velado por token y contrastes ≥4,5:1
+PASS [oscuro] diálogo: el foco no escapa con Tab
+PASS [oscuro] diálogo: Escape cierra, resuelve el mismo valor que antes y devuelve el foco
+PASS sin errores de página
+PASS sin peticiones externas
+125 casos, 0 fallos
+Duración de e2e_v235.mjs: 12.1 s (límite 240 s)
+
+== e2e_v236.mjs
+PASS [320x568] paso 1: foco en título y scroll 0
+PASS [320x568] paso 1: el foco no sale
+PASS [320x568] paso 2: foco en título y scroll 0
+PASS [320x568] paso 2: el foco no sale
+PASS [320x568] paso 3: foco en título y scroll 0
+PASS [320x568] paso 3: el foco no sale
+PASS [320x568] Escape cierra y libera el fondo
+PASS [320x568] invitación: en Inicio, 7 días exactos y descarte (false,true,false,true,false)
+PASS [320x568] sin desplazamiento horizontal
+PASS [390x844] paso 1: foco en título y scroll 0
+PASS [390x844] paso 1: el foco no sale
+PASS [390x844] paso 2: foco en título y scroll 0
+PASS [390x844] paso 2: el foco no sale
+PASS [390x844] paso 3: foco en título y scroll 0
+PASS [390x844] paso 3: el foco no sale
+PASS [390x844] Escape cierra y libera el fondo
+PASS [390x844] invitación: en Inicio, 7 días exactos y descarte (false,true,false,true,false)
+PASS [390x844] sin desplazamiento horizontal
+PASS [844x390] paso 1: foco en título y scroll 0
+PASS [844x390] paso 1: el foco no sale
+PASS [844x390] paso 2: foco en título y scroll 0
+PASS [844x390] paso 2: el foco no sale
+PASS [844x390] paso 3: foco en título y scroll 0
+PASS [844x390] paso 3: el foco no sale
+PASS [844x390] Escape cierra y libera el fondo
+PASS [844x390] invitación: en Inicio, 7 días exactos y descarte (false,true,false,true,false)
+PASS [844x390] sin desplazamiento horizontal
+PASS [1280x800] paso 1: foco en título y scroll 0
+PASS [1280x800] paso 1: el foco no sale
+PASS [1280x800] paso 2: foco en título y scroll 0
+PASS [1280x800] paso 2: el foco no sale
+PASS [1280x800] paso 3: foco en título y scroll 0
+PASS [1280x800] paso 3: el foco no sale
+PASS [1280x800] Escape cierra y libera el fondo
+PASS [1280x800] invitación: en Inicio, 7 días exactos y descarte (false,true,false,true,false)
+PASS [1280x800] sin desplazamiento horizontal
+PASS bienvenida: no interrumpe otro diálogo y queda para la próxima visita
+Duración de e2e_v236.mjs: 13.2 s (límite 240 s)
+
+== e2e_v237.mjs
+PASS vista 390 basico claro
+PASS vista 390 basico oscuro
+PASS vista 390 avanzado claro
+PASS vista 390 avanzado oscuro
+PASS vista 1280 basico claro
+PASS vista 1280 basico oscuro
+PASS vista 1280 avanzado claro
+PASS vista 1280 avanzado oscuro
+PASS geometría 320 basico
+PASS geometría 320 avanzado
+PASS geometría 340 basico
+PASS geometría 340 avanzado
+PASS geometría 341 basico
+PASS geometría 341 avanzado
+PASS geometría 360 basico
+PASS geometría 360 avanzado
+PASS geometría 389 basico
+PASS geometría 389 avanzado
+PASS geometría 390 basico
+PASS geometría 390 avanzado
+PASS geometría 391 basico
+PASS geometría 391 avanzado
+PASS geometría 400 basico
+PASS geometría 400 avanzado
+PASS geometría 401 basico
+PASS geometría 401 avanzado
+PASS geometría 430 basico
+PASS geometría 430 avanzado
+PASS geometría 479 basico
+PASS geometría 479 avanzado
+PASS geometría 480 basico
+PASS geometría 480 avanzado
+PASS geometría 481 basico
+PASS geometría 481 avanzado
+PASS geometría 600 basico
+PASS geometría 600 avanzado
+PASS geometría 680 basico
+PASS geometría 680 avanzado
+PASS geometría 681 basico
+PASS geometría 681 avanzado
+PASS geometría 768 basico
+PASS geometría 768 avanzado
+PASS geometría 844 basico
+PASS geometría 844 avanzado
+PASS geometría 1024 basico
+PASS geometría 1024 avanzado
+PASS geometría 1280 basico
+PASS geometría 1280 avanzado
+PASS geometría 1440 basico
+PASS geometría 1440 avanzado
+PASS geometría 1920 basico
+PASS geometría 1920 avanzado
+PASS geometría 2560 basico
+PASS geometría 2560 avanzado
+PASS fundido día/noche de 200 ms sin mover la geometría
+PASS separación 320x568 basico claro
+PASS separación 320x568 basico claro indicadores
+PASS separación 320x568 basico oscuro
+PASS separación 320x568 basico oscuro indicadores
+PASS separación 320x568 avanzado claro
+PASS separación 320x568 avanzado claro indicadores
+PASS separación 320x568 avanzado oscuro
+PASS separación 320x568 avanzado oscuro indicadores
+PASS separación 390x844 basico claro
+PASS separación 390x844 basico oscuro
+PASS separación 390x844 avanzado claro
+PASS separación 390x844 avanzado oscuro
+PASS separación 430x932 basico claro
+PASS separación 430x932 basico oscuro
+PASS separación 430x932 avanzado claro
+PASS separación 430x932 avanzado oscuro
+PASS separación 680x900 basico claro
+PASS separación 680x900 basico oscuro
+PASS separación 680x900 avanzado claro
+PASS separación 680x900 avanzado oscuro
+PASS separación 681x900 basico claro
+PASS separación 681x900 basico oscuro
+PASS separación 681x900 avanzado claro
+PASS separación 681x900 avanzado oscuro
+PASS separación 760x900 basico claro
+PASS separación 760x900 basico oscuro
+PASS separación 760x900 avanzado claro
+PASS separación 760x900 avanzado oscuro
+PASS separación 761x900 basico claro
+PASS separación 761x900 basico oscuro
+PASS separación 761x900 avanzado claro
+PASS separación 761x900 avanzado oscuro
+PASS separación 768x1024 basico claro
+PASS separación 768x1024 basico oscuro
+PASS separación 768x1024 avanzado claro
+PASS separación 768x1024 avanzado oscuro
+PASS separación 844x390 basico claro
+PASS separación 844x390 basico oscuro
+PASS separación 844x390 avanzado claro
+PASS separación 844x390 avanzado oscuro
+PASS separación 1024x768 basico claro
+PASS separación 1024x768 basico oscuro
+PASS separación 1024x768 avanzado claro
+PASS separación 1024x768 avanzado oscuro
+PASS separación 1280x800 basico claro
+PASS separación 1280x800 basico oscuro
+PASS separación 1280x800 avanzado claro
+PASS separación 1280x800 avanzado oscuro
+PASS separación 1912x997 basico claro
+PASS separación 1912x997 basico claro indicadores
+PASS separación 1912x997 basico oscuro
+PASS separación 1912x997 basico oscuro indicadores
+PASS separación 1912x997 avanzado claro
+PASS separación 1912x997 avanzado claro indicadores
+PASS separación 1912x997 avanzado oscuro
+PASS separación 1912x997 avanzado oscuro indicadores
+PASS separación 1920x1080 basico claro
+PASS separación 1920x1080 basico claro indicadores
+PASS separación 1920x1080 basico oscuro
+PASS separación 1920x1080 basico oscuro indicadores
+PASS separación 1920x1080 avanzado claro
+PASS separación 1920x1080 avanzado claro indicadores
+PASS separación 1920x1080 avanzado oscuro
+PASS separación 1920x1080 avanzado oscuro indicadores
+PASS separación 2560x1440 basico claro
+PASS separación 2560x1440 basico claro indicadores
+PASS separación 2560x1440 basico oscuro
+PASS separación 2560x1440 basico oscuro indicadores
+PASS separación 2560x1440 avanzado claro
+PASS separación 2560x1440 avanzado claro indicadores
+PASS separación 2560x1440 avanzado oscuro
+PASS separación 2560x1440 avanzado oscuro indicadores
+PASS separación estable al volver, cambiar modo, tema y tamaño, y durante la entrada
+PASS cabecera: dos filas en 768 y Tab igual al orden visual
+PASS 320×568, letra muy grande y dos indicadores
+PASS incidente en una pulsación
+PASS seis destinos, Enter/Espacio, Atrás con foco
+PASS recarga en QR y hashes antiguos o desconocidos
+PASS movimiento reducido sin transición y sin conexión
+PASS sin conexión: las 16 capas y el cambio de modo y tema
+Duración de e2e_v237.mjs: 191.3 s (límite 240 s)
+
+Batería completa: OK

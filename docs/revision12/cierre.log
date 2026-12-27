@@ -1,0 +1,10 @@
+PASS enlaces repetidos
+limite 200 opciones 201 [
+  'Lote completo · 200 informes',
+  'Dirección 1 · uno.example',
+  'Dirección 2',
+  'Dirección 3 · dos.example'
+]
+PASS lote recortado sin entradas omitidas
+PASS selector estable al cambiar de modo
+PASS texto muy grande a 390 px

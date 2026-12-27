@@ -1,0 +1,13 @@
+PASS 4 entradas rechazadas y 3 direcciones válidas en Sencillo
+PASS sola0-0.pdf
+PASS sola0-1.pdf
+PASS sola0-2.json
+PASS sola0-3.json
+PASS lote2-0.pdf
+PASS lote2-1.pdf
+PASS lote2-2.json
+PASS lote2-3.json
+PASS lote0-0.pdf
+PASS lote0-1.pdf
+PASS lote0-2.json
+PASS lote0-3.json

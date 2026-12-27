@@ -1,0 +1,12 @@
+{
+  registrado: [ 'url.local', 'url.dns', 'url.rdap', 'url.ipgeo' ],
+  cobertura: [
+    'url.local',
+    'url.dns',
+    'url.tls',
+    'url.rdap',
+    'url.redirects',
+    'url.reputation'
+  ]
+}
+PASS 1440 un permiso 13 peticiones interceptadas Enlace incluido: 1 de 3 consultas externas respondieron. Falta: RDAP / WHOIS, Organización de la IP.

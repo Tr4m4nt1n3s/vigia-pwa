@@ -1,0 +1,53 @@
+
+== e2e_v239.mjs
+378 comprobaciones, 0 fallos; capturas en /tmp/vigia-v239
+Duración de e2e_v239.mjs: 93.4 s (límite 720 s)
+
+== e2e_v239_listas.mjs
+PASS 390 3 enlaces, aviso y marca en el segundo, original y exportaciones
+PASS 390 lista sintética 0
+PASS 390 lista sintética 3
+PASS 390 lista sintética 8
+PASS 390 lista sintética 9
+PASS 390 lista sintética 24
+PASS 1440 3 enlaces, aviso y marca en el segundo, original y exportaciones
+PASS 1440 lista sintética 0
+PASS 1440 lista sintética 3
+PASS 1440 lista sintética 8
+PASS 1440 lista sintética 9
+PASS 1440 lista sintética 24
+Duración de e2e_v239_listas.mjs: 11.6 s (límite 240 s)
+
+== e2e_v239_cierre.mjs
+PASS enlaces repetidos
+limite 200 opciones 201 [
+  'Lote completo · 200 informes',
+  'Dirección 1 · uno.example',
+  'Dirección 2 · Sin analizar',
+  'Dirección 3 · dos.example'
+]
+PASS línea 2 conserva posición sin puntuación ni consultas
+PASS lote recortado sin entradas omitidas
+PASS selector estable al cambiar de modo
+PASS texto muy grande a 390 px
+Duración de e2e_v239_cierre.mjs: 5.1 s (límite 240 s)
+
+== e2e_v239_permiso.mjs
+PASS 390 cancelar 0 peticiones interceptadas Enlace incluido: sin consultas externas realizadas.
+PASS 390 un permiso 13 peticiones interceptadas Enlace incluido: 1 de 3 consultas externas respondieron. Falta: RDAP / WHOIS, Organización de la IP.
+PASS 1440 cancelar 0 peticiones interceptadas Enlace incluido: sin consultas externas realizadas.
+PASS 1440 un permiso 13 peticiones interceptadas Enlace incluido: 1 de 3 consultas externas respondieron. Falta: RDAP / WHOIS, Organización de la IP.
+Duración de e2e_v239_permiso.mjs: 7.8 s (límite 240 s)
+
+== e2e_v239_limites.mjs
+PASS solo-local 0 Enlace incluido: sin consultas externas realizadas.
+PASS bloqueo 0 Enlace incluido: sin consultas externas realizadas.
+PASS cancelar 11 Enlace incluido: Consulta cancelada tras iniciar las peticiones. Es posible que algún servicio ya recibiera datos.
+PASS sin-red 12 Enlace incluido: 0 de 2 consultas externas respondieron. Falta: Resolución DNS, RDAP / WHOIS. Organización de la IP: no aplicable.
+Duración de e2e_v239_limites.mjs: 8.3 s (límite 240 s)
+
+== e2e_v239_consultas.mjs
+8 comprobaciones, 0 fallos
+Duración de e2e_v239_consultas.mjs: 5.4 s (límite 240 s)
+
+Batería completa: OK

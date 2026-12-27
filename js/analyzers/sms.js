@@ -355,6 +355,7 @@ function analyzeSmsText(sender, text){
   }
 
   const urls = extractSmsLinks(text);
+  const veces = (text.match(/\bhttps?:\/\/[^\s"'<>()]+/gi) || []).length;
   let urlSection = '';
   // Hoisted fuera del if (antes locales a él) para que R1/detectSmsActionChains pueda
   // reutilizar el mismo análisis de URL ya hecho, sin volver a llamar a analyzeSingleUrl().
@@ -366,7 +367,7 @@ function analyzeSmsText(sender, text){
     findings.push(...correlateLinkContext(analyzedUrls, text));
     // v226 (A08): detectar un enlace no puntúa por sí solo; cuenta si el enlace tiene señales o el texto presiona.
     const linkWeighs = linkPressureCues(text).length || analyzedUrls.some(r=>r.findings.some(f=>f.sev==='med' && f.id!=='url.known_shortener'));
-    findings.push({ dim:'threat',sev: anyUrlHigh?'high':(linkWeighs?'med':'ok'), evidenceGroup:'sms_url_evidence', title:`${urls.length} enlace(s) detectado(s) en el mensaje`, basic: anyUrlHigh ? 'El mensaje incluye enlaces y al menos uno de ellos dio señales serias de riesgo (los tienes analizados por separado más abajo).' : 'El mensaje incluye enlaces; están analizados por separado más abajo.', eli5:'Casi todos los SMS fraudulentos llevan un enlace, muchas veces acortado para no dejar ver a dónde lleva de verdad. Se ha revisado con el mismo detector que usa Vigía para direcciones web.', desc:'Los SMS fraudulentos casi siempre incluyen un enlace, a menudo acortado. Se analiza abajo con el mismo motor del módulo de URLs, incluyendo la opción de ver a dónde redirige realmente.'});
+    findings.push({ dim:'threat',sev: anyUrlHigh?'high':(linkWeighs?'med':'ok'), evidenceGroup:'sms_url_evidence', title: veces > urls.length ? (urls.length === 1 ? `1 enlace repetido ${veces} veces en el mensaje` : `${urls.length} enlaces distintos en ${veces} apariciones`) : urls.length === 1 ? '1 enlace detectado en el mensaje' : `${urls.length} enlaces detectados en el mensaje`, basic: anyUrlHigh ? 'El mensaje incluye enlaces y al menos uno de ellos dio señales serias de riesgo (los tienes analizados por separado más abajo).' : 'El mensaje incluye enlaces; están analizados por separado más abajo.', eli5:'Casi todos los SMS fraudulentos llevan un enlace, muchas veces acortado para no dejar ver a dónde lleva de verdad. Se ha revisado con el mismo detector que usa Vigía para direcciones web.', desc:'Los SMS fraudulentos casi siempre incluyen un enlace, a menudo acortado. Se analiza abajo con el mismo motor del módulo de URLs, incluyendo la opción de ver a dónde redirige realmente.'});
     const linkWord = analyzedUrls.length>1 ? 'enlaces encontrados' : 'enlace encontrado';
     urlSection = `<div class="result-block"><details class="eli5-details"><summary class="eli5-summary">Ver análisis del ${linkWord} en el SMS</summary><p class="hint" style="margin:8px 0 10px;">El resultado de arriba ya tiene en cuenta ${analyzedUrls.length>1?'estos enlaces':'este enlace'}. Esto es el análisis completo por separado, con el mismo motor que el módulo de Enlaces.</p>${analyzedUrls.map(renderUrlResult).join('')}</details></div>`;
   }

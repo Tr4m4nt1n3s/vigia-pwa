@@ -854,6 +854,7 @@ async function fetchExternalText(url, opts){
   if(opts.signal){ if(opts.signal.aborted) ctl.abort(); else opts.signal.addEventListener('abort', () => ctl.abort(), { once:true }); }
   if(op){ if(op.ctl.signal.aborted) ctl.abort(); else op.ctl.signal.addEventListener('abort', () => ctl.abort(), { once:true }); }
   try{
+    if(op && !ctl.signal.aborted) op.fetchStarted = true;
     const res = await fetch(u.href, { method: opts.method || 'GET', headers: opts.headers, body: opts.body, signal: ctl.signal, credentials:'omit', referrerPolicy:'no-referrer', redirect: followRedirects ? 'follow' : 'error', cache: opts.cache });   // v232: opts.cache (p. ej. 'no-store' en Pwned Passwords); sin valor = comportamiento anterior
     if(entry.revoked) throw dropped();
     if(res.url){
@@ -918,7 +919,7 @@ function validateDohResponse(j){
   return out;
 }
 async function lookupDnsRecordType(domain, type, op){
-  return validateDohResponse(await fetchExternalJson(`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(domain)}&type=${type}`, { headers:{ op, accept:'application/dns-json' } }));
+  return validateDohResponse(await fetchExternalJson(`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(domain)}&type=${type}`, { op, headers:{ accept:'application/dns-json' } }));
 }
 async function lookupRdap(domain, op){
   return fetchExternalJson(`https://rdap.org/domain/${encodeURIComponent(domain)}`, { op, statusHints:{ 404:' (dominio no encontrado en RDAP)' } });
@@ -2424,6 +2425,12 @@ document.addEventListener('click', async (e)=>{
   const run = VigiaRuns.child(btn, { box, busyHtml:'<span class="spinner" aria-hidden="true"></span> consultando DNS y RDAP…', label:'DNS y RDAP' });   // v234
   if(!run) return;
   const _op = run.privOp('DNS y RDAP · ' + domain);
+  run.onCancel(()=>{
+    if(run.reason==='user' && btn.isConnected && _op?.fetchStarted){
+      btn.dataset.vgCancelada='1';
+      btn.dispatchEvent(new CustomEvent('vigia-consulta-cambio',{bubbles:true}));
+    }
+  });
   const findings = [];
   let nxdomain = false, notRegistered = false, privacyStop = false, relatedIps = [];
   try{
@@ -2450,6 +2457,7 @@ document.addEventListener('click', async (e)=>{
     // había registros A o no, lo cual no distinguía "no existe" de "existe pero sin IPv4" o de
     // un simple fallo de red — con Status sí queda claro cuál de los tres es.
     nxdomain = (aRes && aRes.Status === 3) || (nsRes && nsRes.Status === 3);
+    if(!run.alive()){ run.end(); return; }
     const aAnswers = aRes ? (aRes.Answer||[]).filter(a=>a.type===1).map(a=>a.data) : [];
     relatedIps = aAnswers.filter(ip => isValidIPv4(ip)).slice(0, 3);   // v219: IP relacionadas; cada una se comprueba por separado y con su propio permiso
     const nsAnswers = nsRes ? (nsRes.Answer||[]).filter(a=>a.type===2).map(a=>a.data) : [];
@@ -2467,7 +2475,9 @@ document.addEventListener('click', async (e)=>{
     } else if(aAnswers.length){
       findings.push({sev:'ok', dim:'authenticity', id:'dns.a_records', confidence:1, evidence:{domain, records:aAnswers}, title:`Registros A: ${aAnswers.join(', ')}`, desc:'Direcciones IPv4 a las que resuelve el dominio en este momento.'});
       try{
+        findings.ipgeo = 'failed';
         const geo = await lookupIpGeoInfo(aAnswers[0], _op);
+        findings.ipgeo = 'completed';
         const netType = classifyNetworkType(geo.asn, geo.org);
         findings.push({sev:'ok', dim:'authenticity', id:'dns.asn_org', confidence:1, evidence:{asn:geo.asn||null, org:geo.org||null, city:geo.city||null, country:geo.country_name||null, networkType:netType.type, networkProvider:netType.provider}, title:`ASN / organización: ${geo.asn||'desconocido'}${netType.type!=='unknown'?` (${netType.label})`:''}`, basic: netType.type!=='unknown' ? `Esta web está alojada en infraestructura de tipo "${netType.label}"${netType.provider?` (${netType.provider})`:''}. No es lo mismo, por defecto, que una IP de un proveedor de hosting pequeño y desconocido — aunque tampoco es una garantía de nada por sí sola, ambos tipos pueden alojar tanto servicios legítimos como maliciosos.` : undefined, desc:`${geo.org||'Organización desconocida'}${(geo.city||geo.country_name) ? `, ${[geo.city,geo.country_name].filter(Boolean).join(', ')}` : ''}.${netType.type!=='unknown'?` Clasificación heurística del tipo de red a partir del ASN/organización conocidos (no un dato oficial de ipapi.co): ${netType.label}.`:''}`});
       }catch(err){}
@@ -2542,6 +2552,7 @@ document.addEventListener('click', async (e)=>{
     if(isPrivacyBlockError(err)) privacyStop = true; // v209: sin permiso / bloqueado / modo local → tampoco se intenta RDAP
     findings.push({sev:'low', dim:'authenticity', id:'dns.query_unavailable', confidence:1, evidence:{errorMessage:err.message||null}, title:'Consulta externa no disponible: registros DNS', desc:isPrivacyBlockError(err) ? (privBlockLead(err) + err.message + '). Esto no es una señal sobre el dominio.') : `No es una señal sobre el dominio: es que el servicio DNS público consultado no ha respondido aquí (${err.message||'error de red'}). El análisis de patrones de la URL, más arriba, no depende de esto y sigue siendo válido.`});
   }
+  if(!run.alive()){ run.end(); return; }
   if(!privacyStop) try{
     const data = await lookupRdap(domain, _op);
     const rdap = parseRdapResponse(data);
@@ -2572,8 +2583,23 @@ document.addEventListener('click', async (e)=>{
   { const ruid = btn.dataset.reportUid;
     if(!privacyStop){
       const has = id => findings.some(f => f.id === id);
-      recordExternalCheck(ruid, 'url.dns', has('dns.query_unavailable') ? 'failed' : (has('dns.resolution_unavailable') ? 'partial' : 'completed'));
-      recordExternalCheck(ruid, 'url.rdap', has('dns.rdap_unavailable') ? 'failed' : 'completed');
+      delete btn.dataset.vgCancelada;
+      // Resumen sin direcciones ni nombres del proveedor para la tabla y los informes.
+      const dato=id=>findings.find(f=>f.id===id)?.evidence;
+      const dnsEstado=has('dns.query_unavailable')?'failed':has('dns.resolution_unavailable')?'partial':'completed';
+      const tipos=[has('dns.a_records')?'IPv4':'',has('dns.aaaa_records')?'IPv6':''].filter(Boolean);
+      const dnsTexto=has('dns.nxdomain')?'El dominio no existe según DNS.':
+        tipos.length?'Direcciones obtenidas: '+tipos.join(' e ')+'.':
+        dnsEstado==='completed'?'Sin direcciones en la respuesta.':'No se pudo confirmar la dirección.';
+      const registro=has('dns.rdap_not_registered')?'El registro no encontró el dominio.':
+        has('dns.rdap_unavailable')?'No se pudo consultar el registro.':
+        has('dns.domain_age')?'Fecha de registro disponible.':'Sin fecha de registro confirmada.';
+      const org=dato('dns.asn_org');
+      const ipEstado=findings.ipgeo==='completed'&&!org?.org?'partial':findings.ipgeo;
+      const ipTexto=org?.org?'Organización identificada.':ipEstado?'Organización sin confirmar.':'Sin IPv4 disponible para esta consulta.';
+      recordExternalCheck(ruid, 'url.dns', dnsEstado,dnsTexto);
+      recordExternalCheck(ruid, 'url.rdap', has('dns.rdap_unavailable') ? 'failed' : 'completed',registro);
+      if(findings.ipgeo || !has('dns.query_unavailable')) recordExternalCheck(ruid, 'url.ipgeo', ipEstado || 'not_applicable',ipTexto);
     }
     box.innerHTML = renderFindings(findings, 'url') + (ruid && relatedIps.length ? '<p class="hint mt"><b>IP a las que resuelve este dominio.</b> Cada IP es un dato distinto: se comprueba por separado y pide su propio permiso.</p>' + relatedIps.map(ip => renderNetworkChecks(ip, ruid)).join('') : ''); }
   run.end();
@@ -2961,9 +2987,16 @@ function analyzeSingleUrl(raw, depth=0){
   const nc = normalizeCandidate(raw);
   const normalized = nc ? nc.normalized : null;
   let u;
-  try{ u = new URL(normalized); }
+  // Chromium puede codificar espacios del host. Conservar espacios de rutas y parámetros.
+  try{
+    const autoridad = normalized.replace(/^[a-z][a-z0-9+.-]*:[/\\]+/i,'').split(/[/?#\\]/,1)[0];
+    const destino = autoridad.slice(autoridad.lastIndexOf('@')+1);
+    if(/\s|%(?:20|09|0a|0d)/i.test(destino)) throw new TypeError('Dominio con espacios');
+    u = new URL(normalized);
+    if(/%(?:20|09|0a|0d)/i.test(u.hostname)) throw new TypeError('Dominio con espacios');
+  }
   catch(e){
-    return { raw, error: true, findings:[{ dim:'threat',sev:'med', title:'No se pudo interpretar como URL', desc:'Revisa que el texto sea una URL o dominio válido (sin espacios sueltos ni caracteres incompletos).'}] };
+    return { raw, error: true, invalidAddress:true, findings:[{ dim:'threat',sev:'med', title:'No se pudo interpretar como URL', desc:'Revisa que el texto sea una URL o dominio válido (sin espacios sueltos ni caracteres incompletos).'}] };
   }
   const host = u.hostname.toLowerCase();
   // v196 (mejora 1): TODA la estructura del host (sufijo público, subdominios, TLD) sale de
@@ -3293,6 +3326,14 @@ function vgDomainActiveScanBlock(host, isShortener){
 }
 
 function renderUrlResult(res){
+  if(res.invalidAddress && res.inputNumber){
+    const uid = 'u'+Math.random().toString(36).slice(2,10);
+    const subject = 'Dirección '+res.inputNumber;
+    const reason = 'Revisa que el dominio esté completo y sin espacios. Pega una sola dirección por línea.';
+    // El texto pegado por error no se registra ni se exporta.
+    registerReport(uid,{kind:'url',title:'No se pudo analizar',subject,score:null,findings:[],invalidAddress:true,reason,inputNumber:res.inputNumber});
+    return '<div class="card vg-invalid" role="status"><h3>'+subject+' · No se pudo analizar</h3><p>'+reason+'</p><div class="vg-acts only-avanzado">'+exportButtonHtml(uid)+'</div></div>';
+  }
   if(res.error){
     return `<div class="card"><div class="hint" style="font-family:var(--mono);margin-bottom:8px;">${escapeHtml(res.raw)}</div>${renderFindings(res.findings, 'url')}</div>`;
   }
@@ -3318,6 +3359,7 @@ function renderUrlResult(res){
   registerReport(uid, {
     kind: 'url',
     title: 'Informe de análisis de URL',
+    inputNumber:res.inputNumber,
     subject: maskSensitiveInUrlString(res.raw), // v196: los exports no guardan secretos completos detectados en la URL
     score,
     findings: res.findings,
@@ -3390,13 +3432,14 @@ document.getElementById('url-analyze-btn').addEventListener('click', ()=>{
   const batchNotes = [];
   if(raw.length < rawFull.length) batchNotes.push(`El texto pegado tiene ${rawFull.length} caracteres; solo se han leído los primeros ${INPUT_LIMITS.urlChars}.`);
   if(lines.length > INPUT_LIMITS.urlLines){ batchNotes.push(`Hay ${lines.length} líneas; solo se analizan las primeras ${INPUT_LIMITS.urlLines}. Pega el resto en otra tanda: lo que queda fuera NO se ha examinado.`); lines = lines.slice(0, INPUT_LIMITS.urlLines); }
-  const results = lines.map(l=>analyzeSingleUrl(l));
+  const results = lines.map((l,i)=>Object.assign(analyzeSingleUrl(l),{inputNumber:i+1}));
+  const errores = results.filter(r=>r.error).length;
   if(batchNotes.length && results.length) results[results.length-1].findings.push({ sev:'low', role:'limitation', dim:'threat', id:'url.batch_truncated', confidence:1, evidence:{ state:'partial' }, title:'Lote recortado: parte del texto pegado no se ha analizado', desc:batchNotes.join(' ') });
   out.innerHTML = (batchNotes.length ? `<p class="hint" role="status">⚠ ${batchNotes.map(escapeHtml).join(' ')}</p>` : '') + results.map(renderUrlResult).join('');
-  document.getElementById('url-count-hint').textContent = `${lines.length} URL(s) analizada(s)`;
+  document.getElementById('url-count-hint').textContent = errores ? 'Analizadas: '+(lines.length-errores)+' de '+lines.length+' · Sin analizar: '+errores : (lines.length===1?'1 dirección analizada':lines.length+' direcciones analizadas');
   const uids = [...new Set([...out.querySelectorAll('.export-pdf-btn[data-uid]')].map(b=>b.dataset.uid))]; // v209: hay dos botones por informe
   if(uids.length > 1){
-    out.insertAdjacentHTML('afterbegin', `<div class="row mt" style="margin-bottom:14px;">
+    out.insertAdjacentHTML('afterbegin', `<div class="row mt" data-entradas="${lines.length}" style="margin-bottom:14px;">
       <button class="btn ghost export-pdf-all-btn" data-kind="url" data-uids="${uids.join(',')}"><svg aria-hidden="true" class="vg-icon"><use href="#icon-download"></use></svg>Exportar las ${uids.length} URLs en un solo PDF</button>
       <button class="btn ghost export-pdf-all-btn" data-anon="1" data-kind="url" data-uids="${uids.join(',')}" title="Oculta correos, teléfonos, IP, rutas y parámetros de direcciones, tarjetas, IBAN, documentos y tokens detectados; no garantiza el anonimato">PDF con datos enmascarados (todas)</button>
       <button class="btn ghost export-json-all-btn" data-anon="1" data-kind="url" data-uids="${uids.join(',')}" title="JSON del lote con dominios y huellas, sin evidencias ni datos personales detectados">JSON con datos enmascarados (todas)</button>

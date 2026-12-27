@@ -165,6 +165,28 @@ const acceptUpdate = async p => { await p.click('#update-banner .btn'); await p.
     "js/ui/navigation.js",
     "js/ui/pwa.js",
     "js/ui/pwned-passwords.js",
+    "js/ui/resultados.js",
+"assets/faro/mar-despejado-dia.svg",
+"assets/faro/torre-despejado-dia.svg",
+"assets/faro/mar-despejado-noche.svg",
+"assets/faro/torre-despejado-noche.svg",
+"assets/faro/mar-precaucion-dia.svg",
+"assets/faro/torre-precaucion-dia.svg",
+"assets/faro/mar-precaucion-noche.svg",
+"assets/faro/torre-precaucion-noche.svg",
+"assets/faro/mar-peligro-dia.svg",
+"assets/faro/torre-peligro-dia.svg",
+"assets/faro/mar-peligro-noche.svg",
+"assets/faro/torre-peligro-noche.svg",
+"assets/faro/mar-parcial-dia.svg",
+"assets/faro/torre-parcial-dia.svg",
+"assets/faro/mar-parcial-noche.svg",
+"assets/faro/torre-parcial-noche.svg",
+"assets/faro/mar-sin-datos-dia.svg",
+"assets/faro/torre-sin-datos-dia.svg",
+"assets/faro/mar-sin-datos-noche.svg",
+"assets/faro/torre-sin-datos-noche.svg",
+
     "manifest.json",
     "vendor/jsQR.js",
     "vendor/jspdf-4.2.1.umd.min.js",
@@ -180,7 +202,7 @@ const acceptUpdate = async p => { await p.click('#update-banner .btn'); await p.
   const wanted = expected.map(rel => new URL(rel, st.scope).href);
   const missing = wanted.filter(url => !st.urls.includes(url));
   const unexpected = st.urls.filter(url => !wanted.includes(url));
-  chk('instalación nueva: 62 recursos de v238 y 10 paisajes de v239',
+  chk('instalación nueva: 62 recursos de v238, 10 paisajes y 20 capas y módulo de resultados de v239',
     st.urls.length === expected.length && !missing.length && !unexpected.length,
     { keys: st.urls.length, missing, unexpected });
   s.server.state.down = true;
@@ -229,6 +251,13 @@ const acceptUpdate = async p => { await p.click('#update-banner .btn'); await p.
     s.server.state.override = override;
     const u = await observeUpdate(p, `negativo: ${name}`); await p.reload(); await controlled(p); const i = await info(p);
     chk(`rollout interrumpido (${name}): sigue ${CUR}, sin candidata`, !u.waiting && !u.installing && !u.errors.length && coherent(i, `${CUR}`) && !i.marker && i.caches.length === 1, { u, i });
+    // Deja terminar, con el defecto aún servido, la búsqueda que lanza la recarga (js/ui/pwa.js).
+    const s2 = await p.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); const fin = Date.now() + 30000; let error = null;
+      await Promise.race([r.update(), new Promise((_, no) => setTimeout(() => no(new Error('plazo de update()')), 30000))]).catch(e => { error = String(e); });
+      while(r.installing && Date.now() < fin) await new Promise(ok => setTimeout(ok, 100));
+      return { error, installing: !!r.installing, waiting: !!r.waiting }; });
+    if(s2.error) console.log(`update() rechazado al cerrar (${name}): ${s2.error}`);
+    chk(`rollout interrumpido (${name}): al salir no queda candidata`, !s2.error && !s2.installing && !s2.waiting, s2);
   }
   s.server.state.override = null;
   const u = await observeUpdate(p, `recuperación ${CUR}→${NEXT}`, { retry:true }); chk('rollout completado: ahora sí queda en espera', u.waiting && !u.errors.length, u);

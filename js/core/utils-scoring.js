@@ -350,6 +350,7 @@ const COVERAGE_CATALOG = Object.freeze({
     { id:'url.dns', label:'Resolución DNS', scope:'external', mode:'optin', ids:/^dns\.(?!tls_)/ },
     { id:'url.tls', label:'Certificado TLS y transparencia (CT)', scope:'external', mode:'optin', ids:/^(?:dns\.tls_|ct\.)/ },
     { id:'url.rdap', label:'RDAP / WHOIS', scope:'external', mode:'optin', ids:/^ip\.rdap_/ },
+    { id:'url.ipgeo', label:'Organización de la IP', scope:'external', mode:'optin', ids:/^dns\.asn_/ },
     { id:'url.redirects', label:'Cadena de redirecciones', scope:'external', mode:'optin', ids:/^redirect\./ },
     { id:'url.reputation', label:'Reputación de terceros', scope:'external', mode:'optin', ids:/^(?:reputation|external)\./ }
   ],
@@ -1229,7 +1230,7 @@ function renderFinding(f){
   const term = findGlossaryTerm(f.title);
   const g = term && typeof GLOSARIO !== 'undefined' ? GLOSARIO.find(x=>x.t===term) : null;
   const glossaryHint = g ? `<div class="f-glossary-hint"><span class="f-glossary-hint-label">${g.i} ¿Qué significa "${escapeHtml(term.replace(/\s*[/(].*$/,'').trim())}"?</span>${escapeHtml(g.d)}</div>` : '';
-  return `<details class="finding-bullet sev-${f.sev}">
+  return `<details class="finding-bullet sev-${f.sev}" data-basis="${escapeHtml(EVIDENCE_BASIS_LABEL[findingBasis(f)] || '')}">
     <summary><span class="f-icon">${icon}</span><span class="f-title-text">${escapeHtml(f.title)}</span>${isLimitationFinding(f) ? '<span class="f-basis f-limit" title="Limitación de cobertura: no suma a la puntuación de riesgo">Limitación</span>' : ''}<span class="f-basis" title="Origen de la evidencia">${EVIDENCE_BASIS_LABEL[findingBasis(f)]}</span></summary>
     <div class="f-desc">${escapeHtml(f.desc)}</div>
     ${glossaryHint}
@@ -2150,6 +2151,11 @@ function writeReportSection(doc, ctx, report, marginX, contentW, pageH){
     doc.text(subjLines, marginX, ctx.y); ctx.y += subjLines.length*5 + 5;
   } else { ctx.y += 2; }
 
+  if(report.invalidAddress){
+    const lines=doc.splitTextToSize(pdfSafeText(report.subject+' · Sin puntuación. '+report.reason),contentW);
+    doc.setTextColor(36,47,51);doc.text(lines,marginX,ctx.y);ctx.y+=lines.length*5+5;
+    return;
+  }
   let sm = pdfScoreMeta(report.score);
   let smText = `${sm.label} (${report.score}/100)`;
   let asmPdf = report.assessment || null; if(!asmPdf){ try{ asmPdf = assessFindings(report.findings, report.kind); }catch(_){ asmPdf = null; } }

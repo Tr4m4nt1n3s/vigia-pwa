@@ -1,0 +1,3 @@
+# v239 · diagnóstico de actualización
+La traza de update_final.log muestra una instalación ya en curso al empezar el caso «HTML aún antiguo», que termina en espera; los tres casos siguientes heredan esa candidata. Origen probable: update() automático tras la recarga (pwa.js), que acaba de descargar con el defecto ya cambiado. No se registraron las peticiones por worker. Arreglo solo en la prueba; aserciones y Service Worker intactos.
+Pendiente: npm test completo, audit:vendor, package final, 1024/1920 con desplegables, separación medida, texto grande, teclado, ratón, listas 0-24, lotes, otros módulos, offline e historial.

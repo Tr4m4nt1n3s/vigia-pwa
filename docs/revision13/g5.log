@@ -1,0 +1,20 @@
+
+== e2e_v238.mjs (cabecera: igual que Inicio)
+PASS cabecera global idéntica a Inicio a 320 px (modos, temas, tamaños, indicadores)
+PASS cabecera global idéntica a Inicio a 360 px (modos, temas, tamaños, indicadores)
+PASS cabecera global idéntica a Inicio a 375 px (modos, temas, tamaños, indicadores)
+PASS cabecera global idéntica a Inicio a 390 px (modos, temas, tamaños, indicadores)
+PASS cabecera global idéntica a Inicio a 430 px (modos, temas, tamaños, indicadores)
+PASS cabecera global idéntica a Inicio a 680 px (modos, temas, tamaños, indicadores)
+PASS cabecera global idéntica a Inicio a 681 px (modos, temas, tamaños, indicadores)
+PASS cabecera global idéntica a Inicio a 768 px (modos, temas, tamaños, indicadores)
+PASS cabecera global idéntica a Inicio a 1024 px (modos, temas, tamaños, indicadores)
+PASS cabecera global idéntica a Inicio a 1280 px (modos, temas, tamaños, indicadores)
+PASS cabecera global idéntica a Inicio a 1440 px (modos, temas, tamaños, indicadores)
+PASS cabecera global idéntica a Inicio a 1920 px (modos, temas, tamaños, indicadores)
+PASS sin errores de página
+PASS sin peticiones externas
+14 casos, 0 fallos
+Duración de e2e_v238.mjs (cabecera: igual que Inicio): 249.4 s (límite 720 s)
+
+Batería completa: OK

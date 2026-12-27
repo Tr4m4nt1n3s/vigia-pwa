@@ -1,0 +1,28 @@
+
+> vigia-pwa@0.0.0 check
+> node tools/build.mjs --check . && node tools/gen-headers.mjs . --check && node tools/sbom.mjs . && node tests/unit_export.mjs . && node tests/unit_v229.mjs . && node tests/unit_v231.mjs .
+
+OK (--check): 21 scripts (1 módulo ES), 1 css, build v239
+OK: hosting/ coincide con index.html
+OK: 9 archivos de terceros inventariados
+PASS validadores IPv4/IPv6/dominio
+PASS defang de URL y host
+PASS IOC sin duplicados y con procedencia
+PASS modo anonimizado omite IP y URL
+PASS claves con aspecto de credencial se ocultan
+PASS registro: 4 destinos nuevos con host propio
+PASS solo SSL Labs y Security Headers son escaneo activo
+PASS PhishTank no envía datos y los demás sí
+PASS el diálogo muestra el aviso de escaneo activo
+PASS PhishTank se enlaza sin dominio (se pega a mano)
+PASS escaneos activos: solo bloque técnico, con hide y sin IP/acortador/interno
+PASS ni fetch ni claves a estos servicios
+PASS B03: sin vigiaZipLimits global ni vigiaWithZipLimits en el código
+PASS B03: APK, IPA y OOXML crean un contexto por operación
+PASS B09: .gitignore excluye node_modules, dist y parches y conserva package-lock
+PASS B09: sin scripts de desarrollo dentro de vendor/ (las pruebas siguen en el repositorio)
+PASS B09: el paquete publicable usa lista explícita y excluye lo no publicable
+PASS CI: acciones en versiones estables con runtime Node 24 y Node 24 en el job
+PASS CI: ejecuta check, pruebas, auditoría de vendor y empaquetado
+PASS B02: versión de reglas ligada a v231
+PASS build coherente en VIGIA_BUILD, Service Worker y SBOM
