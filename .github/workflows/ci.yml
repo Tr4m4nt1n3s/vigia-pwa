@@ -16,6 +16,11 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      - name: Preparar la lectura de PDF para las pruebas
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends poppler-utils
+          pdftotext -v
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run check
