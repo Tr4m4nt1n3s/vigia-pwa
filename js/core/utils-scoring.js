@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('core/utils-scoring@v239');
+(self.__vigiaParts = self.__vigiaParts || []).push('core/utils-scoring@v240');
 /* =========================================================================
    VIGÍA — utilidades compartidas
    ========================================================================= */
@@ -100,6 +100,8 @@ const LIMITATION_IDS = new Set(['apk.signature_verification_scope','manifest.cov
 const FAILED_IDS = new Set(['qr.analysis_failed','dns.query_unavailable','dns.rdap_unavailable','dns.resolution_unavailable',
   'ct.siblings_query_unavailable','reputation.dnsbl_error','file.archive_corrupt','file.zip_corrupt_entries','file.zip_decompression_errors']);
 const PARTIAL_COVERAGE_IDS = Object.freeze({
+  // v240.1: la comprobación se ejecuta, pero falta el dato. Deja la cobertura parcial sin cambiar la puntuación.
+  'email.from_header_unrecognized':'No se ha podido identificar al remitente',
   'file.pe_signature_verified':'Firma comprobada sin validar cadena de confianza ni revocación',
   'file.pe_has_signature':'Firma presente, no verificada', 'file.macho_code_signature':'Firma de código presente, no verificada',
   'ipa.macho_code_signature_present':'Firma de código presente, no verificada', 'apk.sig_block_detected':'Bloque de firma presente, no verificado',
@@ -396,7 +398,7 @@ function buildCoverageRegistry(list, moduleKey, runs){
     if(lims.length){
       const sts = lims.map(f => f.evidence && f.evidence.state);
       state = (sts.indexOf('error') >= 0 || lims.some(f => FAILED_IDS.has(f.id))) ? 'failed' : (sts.every(x => x === 'unsupported') ? 'unsupported' : 'partial');
-      basis = 'limitación declarada'; note = limitationTitle(lims[0]) || null;
+      basis = lims.every(f => f.id === 'email.from_header_unrecognized') ? 'ejecutada; falta el remitente' : 'limitación declarada'; note = limitationTitle(lims[0]) || null;
     }
     else if(c.appliesRe && !run && !matched.length){ state = 'not_applicable'; basis = 'sin elementos de este tipo'; }
     else if(matched.length){ state = 'completed'; basis = 'con resultados'; }
@@ -810,6 +812,9 @@ function renderActionChecklist(score, moduleType, findings, actionType=moduleTyp
     items = INDETERMINATE_ACTIONS.map(t => ({icon:'👉', text:t}));
   } else if(_asm && _asm.privacyConcern){
     items = PRIVACY_ACTIONS.map((t, i) => ({icon: i === 0 ? '•' : '👉', text:t}));   // v222: solo privacidad
+  } else if(moduleType === 'email' && (findings||[]).some(f=>f.id === 'email.from_header_unrecognized') && ['bajo','ninguno'].includes(scoreTier(score))){
+    // v240: sin remitente legible no se dice que el correo pueda abrirse con normalidad.
+    items = [{icon:'👉', text:EMAIL_NO_SENDER_ACTION}];
   } else if(overrideHit){
     // Acción concreta generada a partir de un hallazgo real (ver comentario arriba): el icono
     // va explícito en los datos, no inferido por regex — así no puede haber contradicción
@@ -890,6 +895,13 @@ function renderWhySection(findings, moduleType){
   const limitations = findings.filter(isLimitationFinding);
   const limNote = limitations.length
     ? `<p class="hint why-limits">No se pudo comprobar: ${limitations.slice(0,3).map(f=>escapeHtml(f.title)).join('; ')}${limitations.length>3?` y ${limitations.length-3} más`:''}.</p>` : '';
+  // v240.1: si el único motivo es que falta el remitente, no se repite el aviso del dictamen: se explica qué implica.
+  if(concerning.length === 1 && concerning[0].id === 'email.from_header_unrecognized'){
+    return `<div class="why-box only-basico sev-low">
+      <h3 class="why-heading">¿Por qué?</h3>
+      <p>Faltan los datos de quién lo envía, por ejemplo porque solo se ha pegado el texto. Eso no demuestra que sea un fraude, pero deja el análisis incompleto.</p>
+    </div>`;
+  }
   if(concerning.length === 0 && limitations.length){
     return `<div class="why-box only-basico sev-low">
       <h3 class="why-heading">¿Por qué?</h3>
@@ -950,6 +962,7 @@ function scoreLabel(score){
    veredicto era la única excepción con "Amenaza"), un rango de puntos en vez del score exacto
    (el score exacto se sigue viendo dentro del propio anillo), una frase humana de una línea, y
    un bloque "Qué hacer ahora" con la acción recomendada. */
+const EMAIL_NO_SENDER_ACTION = 'Antes de responder o abrir enlaces, confirma quién te escribe por un canal oficial.';
 const VERDICT_COPY = {
   'Riesgo crítico':        { range:'60-100 puntos', sentence:'Hemos encontrado señales muy fuertes de que esto es un intento de estafa, fraude o infección.', action:'No continúes. No hagas clic, no lo abras, no respondas ni introduzcas ningún dato. Si ya lo hiciste, cambia esa contraseña ya mismo y avisa a tu banco si llegaste a dar datos de una tarjeta.' },
   'Riesgo alto':           { range:'35-59 puntos',  sentence:'Hemos encontrado señales que hacen recomendable no continuar hasta verificarlo.', action:'No continúes todavía. Verifica por otro medio de confianza (llama al número oficial, o escribe tú mismo la dirección web) antes de hacer nada más.' },
@@ -992,6 +1005,11 @@ const MODULE_VERDICT_OVERRIDES = {
       sentence: 'No hemos encontrado indicios preocupantes en este número.',
       note: 'Esto no confirma que el número sea seguro ni quién lo utiliza.',
     },
+    // v240: en teléfono la acción no habla de enlaces ni de direcciones web. Solo texto.
+    'Riesgo crítico': { action:'No respondas ni devuelvas la llamada. No des códigos, contraseñas ni datos bancarios. Si ya los diste, cambia la contraseña y avisa a tu banco.' },
+    'Riesgo alto': { action:'No respondas ni devuelvas la llamada todavía. Si dicen ser tu banco u otra entidad, llama tú a su número oficial.' },
+    'Riesgo medio': { action:'Antes de responder o devolver la llamada, confirma quién es por otra vía.' },
+    'Riesgo bajo': { action:'No hay señales importantes, pero eso no confirma quién llama. No des datos si la llamada te genera dudas.' },
   },
 };
 
@@ -1035,7 +1053,7 @@ function renderVerdict(scoreIn, extraDesc, moduleType, findings){
   let sentence = override?.sentence || (label === 'Riesgo medio' ? verdictMediumSentence(moduleType) : copy.sentence);
   let simple = simpleVerdictHeadline(score);
   let headlineText = override?.headline || simple.text;
-  let actionText = copy.action;
+  let actionText = override?.action || copy.action;
   let scoreLabelText = label + ' · ' + copy.range;
   let labelColor = color;
   // Destino oculto: nunca un veredicto tranquilizador, aunque la puntuación sea baja.
@@ -1064,9 +1082,12 @@ function renderVerdict(scoreIn, extraDesc, moduleType, findings){
     actionText = PRIVACY_ACTIONS.join(' ');
     scoreLabelText = 'Sin señales de amenaza · Privacidad ' + asm.dims.privacyScore + '/100 (' + asm.verdicts.privacy.label.toLowerCase() + ')';
   }
+  // v240: misma acción que en Sencillo cuando no se puede leer el remitente.
+  if(moduleType === 'email' && score < 15 && Array.isArray(findings) && findings.some(f=>f && f.id === 'email.from_header_unrecognized')) actionText = EMAIL_NO_SENDER_ACTION;
   const privLine = (asm && !indet && !asm.privacyConcern && asm.verdicts.privacy.applies && asm.dims.privacyScore >= 15 && !HEADLINE_INCLUDES_PRIVACY.has(ASSESS_MODULE_ALIAS[moduleType] || moduleType))
     ? `<div class="desc" style="margin-top:4px;font-size:calc(12.5px * var(--fs-scale));color:var(--text-dim);">Privacidad: ${escapeHtml(asm.verdicts.privacy.label.toLowerCase())}. Esto no indica por sí solo que sea dañino.</div>` : '';
-  const partialNote = (asm && !indet && asm.coverage.state === 'partial')
+  // v240.1: si la única limitación es el remitente, el dictamen ya la dice; no se repite con un aviso genérico.
+  const partialNote = (asm && !indet && asm.coverage.state === 'partial' && !asm.coverage.limitations.every(l=>l.id === 'email.from_header_unrecognized'))
     ? `<div class="desc" style="margin-top:4px;font-size:calc(12.5px * var(--fs-scale));color:var(--text-dim);">Parte del análisis no se pudo completar (${asm.coverage.limitations.length}); lo que no se comprobó está indicado más abajo.</div>` : '';
   // v239: ambiente Horizonte. Solo presentación; no recalcula el riesgo.
   const hz = indet && !findings.length ? 'sin-datos' : (hiddenDest || indet) ? 'parcial'
@@ -1234,7 +1255,7 @@ function renderFinding(f){
   const term = findGlossaryTerm(f.title);
   const g = term && typeof GLOSARIO !== 'undefined' ? GLOSARIO.find(x=>x.t===term) : null;
   const glossaryHint = g ? `<div class="f-glossary-hint"><span class="f-glossary-hint-label">${g.i} ¿Qué significa "${escapeHtml(term.replace(/\s*[/(].*$/,'').trim())}"?</span>${escapeHtml(g.d)}</div>` : '';
-  return `<details class="finding-bullet sev-${f.sev}" data-basis="${escapeHtml(EVIDENCE_BASIS_LABEL[findingBasis(f)] || '')}">
+  return `<details class="finding-bullet sev-${f.sev}" data-finding-id="${escapeHtml(f.id||'')}" data-basis="${escapeHtml(EVIDENCE_BASIS_LABEL[findingBasis(f)] || '')}">
     <summary><span class="f-icon">${icon}</span><span class="f-title-text">${escapeHtml(f.title)}</span>${isLimitationFinding(f) ? '<span class="f-basis f-limit" title="Limitación de cobertura: no suma a la puntuación de riesgo">Limitación</span>' : ''}<span class="f-basis" title="Origen de la evidencia">${EVIDENCE_BASIS_LABEL[findingBasis(f)]}</span></summary>
     <div class="f-desc">${escapeHtml(f.desc)}</div>
     ${glossaryHint}

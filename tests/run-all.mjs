@@ -18,6 +18,8 @@ const SUITE = [
   { f: 'e2e_v239_permiso.mjs', label: 'e2e_v239_permiso.mjs' },
   { f: 'e2e_v239_limites.mjs', label: 'e2e_v239_limites.mjs' },
   { f: 'e2e_v239_consultas.mjs', label: 'e2e_v239_consultas.mjs' },
+  { f: 'e2e_v240.mjs' },
+  { f: 'sonda-correo.mjs' },
   { f: 'e2e_update.mjs', label: 'e2e_update.mjs (v225 → actual)' },
   { f: 'e2e_update.mjs', label: 'e2e_update.mjs (v230 → actual)', env: { PREV_COMMIT: V230_COMMIT } },
   { f: 'e2e_update.mjs', label: 'e2e_update.mjs (v231 → actual)', env: { PREV_COMMIT: V231_COMMIT } },

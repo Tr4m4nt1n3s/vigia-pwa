@@ -1782,3 +1782,6 @@ body:not(.mode-avanzado) .vg-side .vg-consultas:not(:has(.vg-consulta:not(.vg-va
   .vg-correo .hdr-name{flex:0 0 auto;color:var(--faro-ink);font-weight:700}
   .vg-correo .hdr-val{flex:none}
 }
+/* v240: las evidencias aplazadas tras «Mostrar más» siguen ocultas también en la lista móvil. */
+.factors-list > [hidden]{display:none;}
+.vg-limite{margin:8px 0 0;font-weight:600;}

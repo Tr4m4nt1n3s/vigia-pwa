@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('ui/resultados@v239');
+(self.__vigiaParts = self.__vigiaParts || []).push('ui/resultados@v240');
 (function(){
   const el=(t,c,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h)e.textContent=h;return e;};
   const fold=(titulo,nodos)=>{const d=el('details','vg-fold only-avanzado');d.open=matchMedia('(min-width:1024px)').matches;d.append(el('summary','',titulo),...nodos);return d;};
@@ -140,7 +140,7 @@
         return;
       }
       const objetos=[...new Set(botones.map(b=>b.closest('.card')))], enlaces=objetos.filter(o=>o!==card); objetos.sort((a,b)=>(b===card)-(a===card));
-      const base=card.closest('#sms-results')?'Mensaje':card.closest('#email-results')?'Correo':card.closest('#url-results')?'Dirección':card.closest('#archivos-results')?'Archivo':'Elemento analizado';
+      const base=card.querySelector('.verdict.hz')?.dataset.vgModule==='telefono'?'Número':card.closest('#sms-results')?'Mensaje':card.closest('#email-results')?'Correo':card.closest('#url-results')?'Dirección':card.closest('#archivos-results')?'Archivo':'Elemento analizado';
       const caja=el('div','vg-informe only-avanzado'), campo=(nombre,sel)=>{const l=el('label','',nombre+' ');l.append(sel);return l;}, obj=el('select'), fmt=el('select'), ir=el('button','btn','Descargar informe'); ir.type='button';
       objetos.forEach((o,i)=>obj.add(new Option(o===card?base:'Enlace '+(enlaces.indexOf(o)+1)+' de '+enlaces.length,i)));
       const deObjeto=()=>botones.filter(b=>b.closest('.card')===objetos[obj.value]);
@@ -157,6 +157,9 @@
       nodos[0].before(d);
       d.append(el('summary','',titulo),...nodos);
     };
+    if(card.querySelector(':scope > .verdict.hz, .vg-main > .verdict.hz')?.dataset.vgModule==='telefono'){
+      agrupar('Comprobar este número en otros sitios',Array.from(main.children).filter(b=>b.querySelector('.manual-links')));
+    }
     if(card.parentElement.id==='url-results'){
       const bloques=Array.from(main.querySelectorAll(':scope > .result-block'));
       const herramientas=bloques.filter(b=>b.querySelector('.resolve-chain-btn,.url-intel-btn,.ct-siblings-btn'));
@@ -209,14 +212,21 @@
     ayuda(side,help,v);
     const accion=card.querySelector('.result-summary-box > :first-child')||rest.map(n=>n.querySelector&&n.querySelector('.result-summary-box > :first-child')).find(Boolean);
     if(accion){accion.classList.add('vg-accion','only-basico');(v.querySelector('.desc')||v.firstElementChild).after(accion);}
+    const uid=exp?.querySelector('[data-uid]')?.dataset.uid||exp?.dataset?.uid;
+    if(v.dataset.vgModule==='email'&&reportStore[uid]?.findings.some(f=>f.id==='email.from_header_unrecognized')){
+      (v.querySelector('.desc')||v.firstElementChild).after(el('p','vg-limite','No hemos podido identificar al remitente.'));
+    }
     const acts=el('div','vg-acts'), tog=card.querySelector('.result-mode-quick-toggle')||rest.map(n=>n.querySelector&&n.querySelector('.result-mode-quick-toggle')).find(Boolean);
     if(exp){exp.classList.add('only-avanzado');acts.append(exp);}
     const comp=el('button','btn only-basico vg-compartir','Compartir resumen');comp.type='button';
     comp.onclick=()=>{const links=[...card.querySelectorAll('.vg-main .verdict.hz')], malos=links.filter(x=>!x.classList.contains('hz-despejado'));
-      const objeto=card.closest('#sms-results')?'Mensaje':card.closest('#url-results')?'Dirección':card.closest('#email-results')?'Correo':'Elemento analizado';
+      const tel=v.dataset.vgModule==='telefono';
+      const objeto=tel?'Número de teléfono':card.closest('#sms-results')?'Mensaje':card.closest('#url-results')?'Dirección':card.closest('#email-results')?'Correo':'Elemento analizado';
       const lineas=['Vigía. '+objeto+': '+v.querySelector('.verdict-headline').textContent.trim()+'.'];
       malos.forEach(x=>lineas.push((links.length>1?'Enlace '+(links.indexOf(x)+1)+' de '+links.length:'Enlace incluido')+': '+x.querySelector('.verdict-headline').textContent.trim()+'.'+(x.classList.contains('hz-peligro')?' No lo abras ni introduzcas datos.':'')));
-      if(card.closest('#sms-results,#email-results'))lineas.push('Comprueba el aviso por un canal oficial.');
+      if(tel)lineas.push('Comprueba quién llama por un canal oficial.');
+      else if(card.closest('#sms-results,#email-results'))lineas.push('Comprueba el aviso por un canal oficial.');
+      card.querySelectorAll('.vg-limite').forEach(p=>lineas.push(p.textContent));
       const cob=[...card.querySelectorAll('.vg-scope li')].map(x=>x.textContent.trim().replace(/\s+/g,' '));
       card.querySelectorAll('.vg-consulta:not(.vg-vacia) p,.vg-sin:not([hidden])').forEach(p=>lineas.push(p.textContent));
       lineas.push(cob.length?'Alcance:\n'+cob.join('\n'):'Alcance no disponible.');
@@ -233,7 +243,7 @@
       (v.querySelector('.desc')||v.firstElementChild).after(caja);}
     marcar(main,enlaces);
     const original=grid.querySelector('.analyzed-subject-value')?.parentElement;
-    if(original&&card.closest('#sms-results')){const d=el('details','vg-fold');d.append(el('summary','',original.querySelector('mark')?'Ver las señales en el SMS':'Ver mensaje original'));original.before(d);d.append(original);const motivos=grid.querySelector('.result-summary-box');if(motivos)motivos.after(d);}
+    if(original&&card.closest('#sms-results')&&v.dataset.vgModule!=='telefono'){const d=el('details','vg-fold');d.append(el('summary','',original.querySelector('mark')?'Ver las señales en el SMS':'Ver mensaje original'));original.before(d);d.append(original);const motivos=grid.querySelector('.result-summary-box');if(motivos)motivos.after(d);}
   }
   const run=()=>{document.querySelectorAll('[id$="-results"] .card').forEach(montar);pintarConsultas();flechas();selector();};
   new MutationObserver(run).observe(document.body,{childList:true,subtree:true}); run();
