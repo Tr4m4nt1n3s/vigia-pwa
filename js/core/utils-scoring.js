@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('core/utils-scoring@v240');
+(self.__vigiaParts = self.__vigiaParts || []).push('core/utils-scoring@v241');
 /* =========================================================================
    VIGÍA — utilidades compartidas
    ========================================================================= */
@@ -101,6 +101,7 @@ const FAILED_IDS = new Set(['qr.analysis_failed','dns.query_unavailable','dns.rd
   'ct.siblings_query_unavailable','reputation.dnsbl_error','file.archive_corrupt','file.zip_corrupt_entries','file.zip_decompression_errors']);
 const PARTIAL_COVERAGE_IDS = Object.freeze({
   // v240.1: la comprobación se ejecuta, pero falta el dato. Deja la cobertura parcial sin cambiar la puntuación.
+  'file.pdf_encrypted':'Contenido del PDF no revisado por estar protegido con contraseña',
   'email.from_header_unrecognized':'No se ha podido identificar al remitente',
   'file.pe_signature_verified':'Firma comprobada sin validar cadena de confianza ni revocación',
   'file.pe_has_signature':'Firma presente, no verificada', 'file.macho_code_signature':'Firma de código presente, no verificada',
@@ -380,6 +381,11 @@ const COVERAGE_CATALOG = Object.freeze({
     { id:'tel.local', label:'Formato, prefijo y numeración', scope:'local', mode:'baseline', ids:/^(?:phone|sms)\./ },
     { id:'tel.reputation', label:'Reportes comunitarios (consulta manual)', scope:'external', mode:'optin', ids:/^(?:reputation|external)\./ }
   ],
+  qr: [
+    { id:'qr.read', label:'Contenido del código QR', scope:'local', mode:'baseline', ids:/^(?!(?:url|reputation|external|dns|ip)\.)/ },
+    { id:'qr.link', label:'Revisión del enlace (sin abrirlo)', scope:'local', mode:'baseline', ids:/^url\./, appliesRe:/url/ },
+    { id:'qr.reputation', label:'Reputación (consulta opcional)', scope:'external', mode:'optin', ids:/^(?:reputation|external|dns|ip)\./ }
+  ],
   documento: [
     { id:'file.local', label:'Estructura y contenido del archivo', scope:'local', mode:'baseline', ids:/^(?:file|script|ooxml|image|qr|url|unicode|ocr|action_chain|correlation)\./ },
     { id:'file.hash', label:'Archivo conocido por hash (consulta opcional)', scope:'external', mode:'optin', ids:/^(?:reputation|external)\./ }
@@ -390,10 +396,14 @@ function buildCoverageRegistry(list, moduleKey, runs){
   runs = runs || list.checkRuns || {};
   const cat = COVERAGE_CATALOG[moduleKey] || COVERAGE_GENERIC;
   const claimed = new Set();
+  const origen = list.coverageOrigin || {};
+  const clase = String(origen.detail || '').replace(/\s*\([^)]*\)/g, '');
+  const rotulo = c => c.id === 'qr.read' && clase ? c.label + ' · ' + clase
+    : origen.type === 'app_manual' && c.id === 'app.local' ? 'Solo los datos que has indicado; ' + (origen.perms ? 'permisos declarados por ti' : 'permisos desconocidos') + '; sin paquete analizado' : c.label;
   const checks = cat.map(c=>{
     const matched = list.filter(f => f && typeof f.id === 'string' && c.ids.test(f.id));
     matched.forEach(f => claimed.add(f));
-    const lims = matched.filter(limitsCoverage), run = runs[c.id];
+    const lims = matched.filter(limitsCoverage), run = runs[c.id] || (c.id === 'qr.read' || (c.id === 'qr.link' && /^Enlace/.test(clase)) ? { state:'completed', source:'motor local de Vigía' } : undefined);
     let state, basis, note = null;
     if(lims.length){
       const sts = lims.map(f => f.evidence && f.evidence.state);
@@ -406,7 +416,7 @@ function buildCoverageRegistry(list, moduleKey, runs){
     else if(c.mode === 'optin'){ state = 'not_requested'; basis = 'opcional, no consultada'; }
     else { state = 'not_run'; basis = 'sin constancia de ejecución'; }
     const size = lims.map(f => f.evidence || {}).find(e => e.analyzed != null || e.analyzed_chars != null) || {};
-    return { id:c.id, label:c.label, scope:c.scope, mode:c.mode, state, basis, findings:matched.length, note,
+    return { id:c.id, label:rotulo(c), scope:c.scope, mode:c.mode, state, basis, findings:matched.length, note,
       source: run ? run.source : (matched.length ? 'hallazgos del análisis' : null),
       examined: size.analyzed != null ? size.analyzed : (size.analyzed_chars != null ? size.analyzed_chars : null),
       total: size.total != null ? size.total : (size.original_chars != null ? size.original_chars : null) };
@@ -426,7 +436,7 @@ function buildCoverageRegistry(list, moduleKey, runs){
 const ASSESS_MODULE_ALIAS = { apps:'app', 'email-remitente':'email', netlog:'app', webrtc:'ip', archivos:'documento' };
 function assessFindings(findings, moduleType){
   const list = Array.isArray(findings) ? findings.filter(Boolean) : [];
-  const moduleKey = ASSESS_MODULE_ALIAS[moduleType] || moduleType;
+  const moduleKey = findings && findings.coverageOrigin && findings.coverageOrigin.type === 'qr' ? 'qr' : ASSESS_MODULE_ALIAS[moduleType] || moduleType;
   const limitations = list.filter(limitsCoverage);
   const signals = list.filter(f => f.sev !== 'ok' && !isLimitationFinding(f));
   const dims = computeDimensionScores(list, moduleKey);
@@ -434,6 +444,7 @@ function assessFindings(findings, moduleType){
   const headline = dims.headlineScore;   // Amenaza + Autenticidad (+ Privacidad solo en módulos de red)
   const basis = { local_heuristic:0, reputation:0, external_observation:0 };
   list.forEach(f => { if(!isLimitationFinding(f)) basis[findingBasis(f)]++; });
+  list.coverageOrigin = findings && findings.coverageOrigin;
   const registry = buildCoverageRegistry(list, moduleKey, findings && findings.checkRuns);
   // La cobertura global sigue la regla de v210/v221 (hay limitaciones declaradas ⇒ parcial); el registro la desglosa en comprobaciones.
   const incomplete = limitations.length > 0 || registry.local === 'partial' || registry.external === 'partial';
@@ -815,6 +826,8 @@ function renderActionChecklist(score, moduleType, findings, actionType=moduleTyp
   } else if(moduleType === 'email' && (findings||[]).some(f=>f.id === 'email.from_header_unrecognized') && ['bajo','ninguno'].includes(scoreTier(score))){
     // v240: sin remitente legible no se dice que el correo pueda abrirse con normalidad.
     items = [{icon:'👉', text:EMAIL_NO_SENDER_ACTION}];
+  } else if(findings && (findings.enlaceDeQr || (findings.coverageOrigin && findings.coverageOrigin.type === 'qr' && findings.qrDominio)) && ['bajo','ninguno'].includes(scoreTier(score))){
+    items = [{icon:'👉', text:'Antes de abrirlo, confirma que el enlace corresponde a quien te lo ha enviado.'}];
   } else if(overrideHit){
     // Acción concreta generada a partir de un hallazgo real (ver comentario arriba): el icono
     // va explícito en los datos, no inferido por regex — así no puede haber contradicción
@@ -881,7 +894,7 @@ function renderActionChecklist(score, moduleType, findings, actionType=moduleTyp
 // documento da un ejemplo textual explícito, no para los 4 módulos restantes sin ejemplo.
 const WHY_OK_TEXT = {
   telefono: 'Hemos revisado el formato del número: prefijos de tarificación especial, patrones de "llamada perdida" y dígitos repetidos. No hemos encontrado nada de eso aquí. Esto no confirma quién es el titular real ni que el número que ves en pantalla sea el que realmente llamó.',
-  url: 'Las comprobaciones realizadas no han encontrado patrones de riesgo relevantes en la dirección ni en su reputación conocida. Esto no garantiza que el enlace sea seguro.',
+  url: 'La revisión local de la dirección no ha detectado señales de riesgo relevantes. Esto no garantiza que el enlace sea seguro.',
   // v179 (sección 5, fila "DNS/WebRTC"): el texto por defecto habla de "desconfiar si algo
   // te pide prisa o datos personales", pensado para phishing — no encaja con un test de fuga
   // de IP. Explica en su lugar el límite real de ESTA comprobación concreta (solo WebRTC, no
@@ -1338,6 +1351,9 @@ function presentationFromAssessment(asm, score){
 function historyPresentation(h){
   h = h || {};
   const score = Number.isFinite(h.score) ? h.score : 0;
+  // El enlace más grave manda en la clasificación del historial; la puntuación del archivo no cambia.
+  const x = h.enlaces;
+  if(x && ['critico','alto','medio'].includes(x.level) && x.score > score) return historyPresentation({ score:x.score, coverage:h.coverage });
   if(HISTORY_STATUS_VALUES.indexOf(h.status) >= 0){
     const pr = presentationFromParts({ status:h.status, score, coverage:h.coverage, destinationUnknown:!!h.unresolved });
     if(typeof h.level === 'string' && HISTORY_CATEGORY_ORDER.indexOf(h.level) >= 0 && h.level !== 'no_concluyente' && pr.status === 'signals') pr.level = h.level === 'ninguno' ? 'bajo' : h.level;
@@ -1425,6 +1441,8 @@ function saveHistory(kind, subject, score, extra){ // v209: asunto saneado (sin 
     // v233: solo metadatos mínimos. Estado, nivel, cobertura y destino desconocido se guardan por separado y nunca el contenido.
     const entry = {kind, subject: sanitizeHistorySubject(kind, subject).slice(0,120), score, ts: Date.now()};
     if(extra && extra.hash) entry.hash = extra.hash;
+    if(extra && extra.enlaces) entry.enlaces = extra.enlaces;
+    if(extra && extra.tags && extra.tags.domain && !entry.tags) entry.tags = { domain: extra.tags.domain };   // campo nuevo y opcional: las entradas antiguas no lo tienen ni se reescriben
     let unresolved = !!(extra && extra.unresolved);
     if(extra && Array.isArray(extra.findings)){   // v227: solo estado y número de limitaciones; nunca el contenido
       const module = extra.module || (kind === 'archivo' ? 'documento' : kind);
@@ -1534,10 +1552,10 @@ function renderHistoryRow(h, kindLabel){
   const cov = pr.coverage === 'complete' ? '' : ' · ' + pr.coverageLabel;
   const dest = pr.destinationUnknown ? ' · Destino sin comprobar' : '';
   return `<div class="history-item" data-category="${pr.category}" data-coverage="${pr.coverage}">
-      <div><b>${kindLabel[h.kind]||escapeHtml(String(h.kind))}</b>: ${escapeHtml(h.subject)}
+      <div><b>${kindLabel[h.kind]||escapeHtml(String(h.kind))}</b>: ${escapeHtml(h.subject)}${h.enlaces && (h.enlaces.level === 'critico' || h.enlaces.level === 'alto') ? ' <strong>· Aviso: contiene un enlace peligroso</strong>' : ''}
         <div class="h-meta">${d.toLocaleString('es-ES')}${escapeHtml(cov + dest)}</div>
       </div>
-      <div class="h-verdict" style="color:${v.color};"><span aria-hidden="true">${v.mark} </span>${escapeHtml(v.label)} <span class="h-score">(${Number.isFinite(h.score) ? h.score : 0})</span></div>
+      <div class="h-verdict" style="color:${v.color};"><span aria-hidden="true">${v.mark} </span>${escapeHtml(v.label)}${h.enlaces && h.enlaces.score > h.score && ['critico','alto','medio'].includes(h.enlaces.level) ? ` por un enlace <span class="h-score only-avanzado">(Archivo ${h.score}/100 · Enlace ${h.enlaces.score}/100)</span>` : ` <span class="h-score">(${Number.isFinite(h.score) ? h.score : 0})</span>`}</div>
     </div>`;
 }
 /* Recuentos en lenguaje llano para el modo Sencillo: categorías excluyentes, siempre suman el total mostrado. */
@@ -1628,6 +1646,9 @@ if(privateModeToggle){
   privateModeToggle.addEventListener('change', ()=>{
     try{ localStorage.setItem('vigia_private_mode', privateModeToggle.checked ? '1' : '0'); }catch(e){}
     updatePrivateModeChip();
+    crossPauseSync();
+    if(privateModeToggle.checked) crossInvalidate();
+    if(typeof renderDashboard === 'function') renderDashboard();
   });
 }
 
@@ -1636,12 +1657,29 @@ if(privateModeToggle){
    posible: bytes idénticos, no una heurística de parecido) y mostrarla tanto de forma pasiva
    (Historial → Resumen) como activa (aviso dentro del propio informe nuevo). */
 function crossModuleCorrelationEnabled(){
-  try{ return localStorage.getItem('vigia_cross_correlation') === '1'; }catch(e){ return false; }
+  // Estado efectivo: en pausa mientras no se guarda historial. La preferencia del usuario no cambia.
+  try{ return crossCorrelationPreferred() && localStorage.getItem('vigia_private_mode') !== '1'; }catch(e){ return false; }
 }
+function crossCorrelationPreferred(){ try{ return localStorage.getItem('vigia_cross_correlation') === '1'; }catch(e){ return false; } }
 const crossCorrelationToggle = document.getElementById('cross-correlation-toggle');
+function crossPauseSync(){ const p = document.getElementById('cross-correlation-pause'); if(p) p.hidden = !(crossCorrelationPreferred() && localStorage.getItem('vigia_private_mode') === '1'); }
+// Retira los resultados ya calculados que nombran análisis anteriores, con sus informes. No toca el historial ni envía nada.
+function crossInvalidate(){
+  Object.keys(reportStore).forEach(uid => {
+    if(!(reportStore[uid].findings || []).some(f => /^correlation\./.test(f.id || ''))) return;
+    delete reportStore[uid];
+    document.querySelectorAll(`[data-uid="${uid}"], [data-report-uid="${uid}"], [data-ce-uid="${uid}"]`).forEach(n => {
+      const zona = n.closest('[id$="-results"]');
+      if(zona) zona.innerHTML = '<p class="hint" role="status">Resultado retirado al pausar los avisos de coincidencias. Repite el análisis: la comprobación local no envía datos.</p>';
+    });
+  });
+}
+if(document.getElementById('cross-correlation-pause')) crossPauseSync();
 if(crossCorrelationToggle){
-  crossCorrelationToggle.checked = crossModuleCorrelationEnabled();
+  crossCorrelationToggle.checked = crossCorrelationPreferred();
   crossCorrelationToggle.addEventListener('change', ()=>{
+    if(!crossCorrelationToggle.checked) crossInvalidate();
+    setTimeout(crossPauseSync);
     try{ localStorage.setItem('vigia_cross_correlation', crossCorrelationToggle.checked ? '1' : '0'); }catch(e){}
   });
 }
@@ -1654,12 +1692,14 @@ if(crossCorrelationToggle){
    marca aparece en un análisis de un MÓDULO DISTINTO (kind !== el actual): el mismo dominio
    repetido dos veces dentro de URLs, por ejemplo, ya lo cubre el widget "Dominios repetidos"
    existente, y no es el caso novedoso que esta fase quiere resolver. */
+// Dominios de una entrada: el principal y los de los enlaces de un documento, sin repetir. Coincidencia exacta.
+function historyDomains(h){ return [...new Set([h.tags && h.tags.domain, ...((h.enlaces && h.enlaces.domains) || [])].filter(Boolean))]; }
 function checkDomainBrandCorrelation(domain, brand, currentKind, findings){
   if(!crossModuleCorrelationEnabled()) return;
   try{
     const hist = JSON.parse(localStorage.getItem('vigia_history')||'[]');
     if(domain){
-      const prior = hist.find(h => h.kind !== currentKind && h.tags && h.tags.domain === domain);
+      const prior = hist.find(h => h.kind !== currentKind && historyDomains(h).includes(domain));
       if(prior){
         const when = new Date(prior.ts).toLocaleDateString('es-ES', {day:'numeric', month:'short', year:'numeric'});
         // Corrección (documento del experto "Auditoría de correcciones v193", punto 2): esto era
@@ -1791,7 +1831,7 @@ function renderDashboard(){
   riskEl.innerHTML = today.length ? `
     <h3 class="dash-card-title">Resultados de hoy</h3>
     <ul class="dash-counts" aria-label="Análisis de hoy por resultado; cada análisis cuenta en un solo resultado">${countRows}<li class="dash-count-row dash-count-total"><span>Total de hoy</span><b>${todayCounts.total}</b></li></ul>
-    <p class="hint only-avanzado dash-mean vg-mt-2">Media técnica: <b>${meanPts == null ? '—' : meanPts + ' puntos sobre 100'}</b>, calculada con ${conclusive.length} de ${today.length} análisis de hoy${excluded ? ` (se excluyen ${excluded} no concluyente${excluded === 1 ? '' : 's'}, porque su puntuación no refleja lo que no se pudo comprobar)` : ''}. Son puntos de la escala de Vigía, no un porcentaje ni una probabilidad.</p>`
+    <p class="hint only-avanzado dash-mean vg-mt-2">Media técnica: <b>${meanPts == null ? '—' : meanPts + ' puntos sobre 100'}</b> <span class=\"hint\">(en documentos, solo el archivo)</span>, calculada con ${conclusive.length} de ${today.length} análisis de hoy${excluded ? ` (se excluyen ${excluded} no concluyente${excluded === 1 ? '' : 's'}, porque su puntuación no refleja lo que no se pudo comprobar)` : ''}. Son puntos de la escala de Vigía, no un porcentaje ni una probabilidad.</p>`
     : `<h3 class="dash-card-title">Resultados de hoy</h3><div class="hint mt vg-mt-1-5">Sin análisis hoy.</div>`;
 
   // Últimos análisis (los más recientes de todo el historial, no solo de hoy).
@@ -1907,7 +1947,7 @@ function computeIntel(hist){
   // ejemplo. Se calcula siempre (es barato), pero solo se muestra si el ajuste opt-in está activo.
   const hashGroups = {};
   hist.forEach(h=>{ if(h.hash){ (hashGroups[h.hash] ||= []).push(h); } });
-  const crossModuleMatches = Object.values(hashGroups)
+  const crossModuleMatches = Object.values(isPrivateMode() ? {} : hashGroups)
     .filter(group => new Set(group.map(g=>g.kind)).size >= 2)
     .map(group => {
       const [a, b] = group.slice(0,2);
@@ -1922,7 +1962,7 @@ function computeIntel(hist){
   // "Dominios repetidos"/"Marcas mencionadas" existentes.
   function crossModuleGroupsFor(tagName){
     const groups = {};
-    hist.forEach(h=>{ const v = h.tags && h.tags[tagName]; if(v){ (groups[v] ||= []).push(h); } });
+    hist.forEach(h=>{ (tagName === 'domain' ? historyDomains(h) : [h.tags && h.tags[tagName]].filter(Boolean)).forEach(v=>(groups[v] ||= []).push(h)); });
     return Object.entries(groups)
       .filter(([,group]) => new Set(group.map(g=>g.kind)).size >= 2)
       .map(([value,group]) => {
@@ -1932,8 +1972,8 @@ function computeIntel(hist){
       })
       .sort((a,b)=>b[1]-a[1]);
   }
-  const crossModuleDomainMatches = crossModuleGroupsFor('domain');
-  const crossModuleBrandMatches = crossModuleGroupsFor('brand');
+  const crossModuleDomainMatches = isPrivateMode() ? [] : crossModuleGroupsFor('domain');
+  const crossModuleBrandMatches = isPrivateMode() ? [] : crossModuleGroupsFor('brand');
 
   return {
     domains: topN(domainCounts, 5),
@@ -2106,7 +2146,8 @@ function renderHashBlock(hash, uid, opts){
 }
 
 function pdfCoverageLines(asm){
-  return asm.coverage.checks.map(c => COVERAGE_STATE_LABEL[c.state] + ' · ' + (c.scope === 'external' ? 'externa' : 'local') + ' · ' + c.label
+  return asm.coverage.checks.map(c => (c.scope === 'external' && /consulta externa cancelada/i.test(c.source || '')
+      ? 'Cancelada (el servicio pudo recibir la solicitud)' : COVERAGE_STATE_LABEL[c.state]) + ' · ' + (c.scope === 'external' ? 'externa' : 'local') + ' · ' + c.label
       + (c.examined != null ? ' (' + c.examined + (c.total != null ? ' de ' + c.total : '') + ')' : '') + (c.note ? ': ' + c.note : ''))
     .concat(asm.coverage.limitations.map(l => 'No comprobado: ' + l.title));
 }
@@ -2188,9 +2229,11 @@ function writeReportSection(doc, ctx, report, marginX, contentW, pageH){
   if(asmPdf && asmPdf.status === 'signals' && !(report.score > 0)){ sm = pdfScoreMeta(1); smText = `${sm.label} (${report.score}/100)`; }
   if(asmPdf && asmPdf.status === 'indeterminate'){ sm = { label:'NO CONCLUYENTE', color:[110,120,140] }; smText = `NO CONCLUYENTE (${report.score}/100, cobertura parcial)`; }
   else if(asmPdf && asmPdf.coverage.state === 'partial') smText = `${sm.label} (${report.score}/100, cobertura parcial)`;
+  const lr = report.linkedRisk, lrAlto = lr && (lr.level === 'critico' || lr.level === 'alto' || (lr.level === 'medio' && lr.score > report.score));
+  if(lrAlto){ smText = `ARCHIVO ${report.score}/100 · ENLACE ${lr.score}/100${asmPdf && asmPdf.coverage.state === 'partial' ? ' · PARCIAL' : ''}`; sm = { label:sm.label, color:pdfScoreMeta(lr.score).color }; }
   ensureSpace(16);
   doc.setFillColor(sm.color[0], sm.color[1], sm.color[2]);
-  doc.roundedRect(marginX, ctx.y, 96, 11, 2, 2, 'F');
+  doc.roundedRect(marginX, ctx.y, lrAlto ? 130 : 96, 11, 2, 2, 'F');
   doc.setTextColor(255,255,255); doc.setFont('helvetica','bold'); doc.setFontSize(10);
   doc.text(smText, marginX + 4, ctx.y + 7.2);
   doc.setTextColor(15,20,30);

@@ -37,7 +37,14 @@ async function session(dir){
   const open = async () => { const p = await context.newPage(); p.on('pageerror', e => errors.push(e.message)); await p.goto(url); return p; };
   return { server, context, url, errors, open, close: async () => { await context.close(); server.closeAllConnections(); server.close(); } };
 }
-const controlled = p => p.waitForFunction(() => navigator.serviceWorker.controller && typeof analyzeSingleUrl === 'function');
+const controlled = async p => {
+  const end = Date.now() + 30000;
+  while (Date.now() < end) {
+    if (await p.evaluate(() => Boolean(navigator.serviceWorker.controller) && typeof analyzeSingleUrl === "function")) return;
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
+  throw new Error("Sin controlador de servicio o sin analyzeSingleUrl tras 30 s");
+};
 const info = p => p.evaluate(async () => ({
   build: VIGIA_BUILD, parts: (self.__vigiaParts || []).length, mixed: (self.__vigiaParts || []).filter(x => !x.endsWith('@' + VIGIA_BUILD)),
   marker: !!document.querySelector('meta[name="x-marker"]'), caches: (await caches.keys()).sort() }));

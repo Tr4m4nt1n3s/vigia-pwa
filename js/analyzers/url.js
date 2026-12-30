@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/url@v240');
+(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/url@v241');
 /* =========================================================================
    MÓDULO 1 — Análisis de URLs, dominios e IPs
    ========================================================================= */
@@ -1523,7 +1523,7 @@ const CE_REASON_TEXT = Object.freeze({
   no_permission: 'No se envió nada: no has dado permiso para esta consulta.',
   local_only: 'No se envió nada: el modo exclusivamente local está activado.',
   blocked: 'No se envió nada: has bloqueado este servicio en Ajustes → Privacidad.',
-  cancelled: 'La comprobación se canceló (revocación de permisos, borrado de datos o cancelación): la respuesta, si llegó, se descartó.',
+  cancelled: 'La comprobación se canceló (revocación de permisos, borrado de datos o cancelación) y no se usa ninguna respuesta. Si la solicitud ya había salido, el proveedor pudo recibirla.',
   not_domain: 'El nombre no es un dominio registrable: no se envía nada.',
   ip_literal: 'Es una dirección IP y esta comprobación solo cubre nombres de dominio: no se envía nada.',
   non_public_name: 'El nombre parece interno o no público: no se envía a ningún servicio externo.',
@@ -2081,8 +2081,20 @@ function cePrune(){ Object.keys(ceStore).forEach(k => { if(typeof reportStore ==
 function ceRemember(uid, ev, key, findings){   // v219: key distinto por IP (varias IP en un mismo informe) y hallazgos completos para reutilizar el resultado
   if(typeof reportStore === 'undefined' || !reportStore[uid] || privSessionBlocked()) return false;
   cePrune(); const bag = (ceStore[uid] = ceStore[uid] || {}); bag[key || ev.adapter] = { evidence: ev, include: false, findings: findings || null };
+  ceNoteCoverage(uid, bag);
   const ks = Object.keys(bag); if(ks.length > 40) ks.slice(0, ks.length - 40).forEach(k => { delete bag[k]; });
   return true;
+}
+// Refleja en la cobertura que la reputación SÍ se consultó (sin copiar indicadores ni respuestas).
+function ceNoteCoverage(uid, bag){
+  const ev = Object.values(bag).map(x => x.evidence), n = ev.filter(e => e.status === 'found' || e.status === 'not_found').length;
+  const run = { state: n === ev.length ? 'completed' : n ? 'partial' : 'failed', source: 'consulta externa' + (ev.some(e => e.reason === 'cancelled') ? ' cancelada; la solicitud pudo enviarse' : '') };
+  ceWriteCoverage(uid, run);
+}
+function ceWriteCoverage(uid, run){
+  const anotar = (id, check) => { const r = reportStore[id]; if(!r || !r.findings) return; if(!r.findings.checkRuns) Object.defineProperty(r.findings, 'checkRuns', { value:{}, configurable:true }); r.findings.checkRuns[check] = run; delete r.assessment; };
+  anotar(uid, 'url.reputation');
+  document.querySelectorAll('#archivos-results .card[data-report-uid]').forEach(c => { const id = c.dataset.reportUid; if(reportStore[id] && reportStore[id].kind === 'qr' && c.querySelector(`[data-ce-uid="${uid}"], [data-uid="${uid}"]`)) anotar(id, 'qr.reputation'); });
 }
 function ceIncluded(uid){ const s = ceStore[uid]; return s ? Object.keys(s).map(k => s[k]).filter(x => x.include).map(x => x.evidence) : []; }
 const CE_EXPORT_NOTE = 'La evidencia externa (external_evidence), si se incluye, es información de terceros en la fecha indicada: no modifica la puntuación local, no es un veredicto y la ausencia de coincidencias no indica que algo sea seguro.';
@@ -2102,7 +2114,12 @@ function ceExportEvidence(e, anon){
 /* Devuelve una COPIA del informe con la evidencia que la persona marcó. Sin marcas, devuelve el mismo informe. */
 function ceAttachEvidence(uid, report, anon){
   const list = ceIncluded(uid); if(!report || !list.length) return report;
-  return Object.assign({}, report, { externalEvidence: list.map(e => ceExportEvidence(e, !!anon)) });
+  return Object.assign({}, report, { externalEvidence: list.map(e => {
+    const o = ceExportEvidence(e, !!anon);
+    // QR enmascarado: ni el indicador ni el texto libre del proveedor, que pueden repetir el contenido del código.
+    if(anon && report.kind === 'qr') Object.assign(o, { indicator:'[indicador omitido]', reason:null, limitations:[], coverage:{ state:o.coverage.state, notes:[] } });
+    return o;
+  }) });
 }
 
 /* ---------------------------- Componente «Comprobaciones complementarias» ---------------------------- */
@@ -2307,7 +2324,7 @@ function ceSimpleText(e){
     switch(e.status){
       case 'found': return p + ': tiene datos sobre esta IP (consultado el ' + ceFmtDate(e.queriedAt) + '). Describen actividad o enrutamiento de la IP, no demuestran que esté comprometida: el detalle está en el modo Técnico.';
       case 'not_found': return p + ': no tiene datos de esta IP. Eso no significa que sea segura: solo que ese servicio no la ha visto.';
-      case 'denied': case 'not_applicable': case 'not_queried': return p + ': no se ha consultado. ' + ceReasonText(e.reason);
+      case 'denied': case 'not_applicable': case 'not_queried': return p + (e.reason === 'cancelled' ? ': consulta cancelada. ' : ': no se ha consultado. ') + ceReasonText(e.reason);
       default: return p + ': no se pudo comprobar ahora. ' + ceReasonText(e.reason) + ' No es una señal sobre la IP.';
     }
   }
@@ -2315,14 +2332,14 @@ function ceSimpleText(e){
     switch(e.status){
       case 'found': return p + ': este archivo figura en su base de archivos conocidos (consultado el ' + ceFmtDate(e.queriedAt) + '). «Conocido» no significa seguro ni peligroso: el detalle está en el modo Técnico.';
       case 'not_found': return p + ': no conoce este archivo. Eso no lo hace peligroso (puede ser poco común o propio), ni un archivo conocido sería por eso seguro: solo indica que ese servicio no lo tiene.';
-      case 'denied': case 'not_applicable': case 'not_queried': return p + ': no se ha consultado. ' + ceReasonText(e.reason);
+      case 'denied': case 'not_applicable': case 'not_queried': return p + (e.reason === 'cancelled' ? ': consulta cancelada. ' : ': no se ha consultado. ') + ceReasonText(e.reason);
       default: return p + ': no se pudo comprobar ahora. ' + ceReasonText(e.reason) + ' No es una señal sobre el archivo.';
     }
   }
   switch(e.status){
     case 'found': return p + ': tiene datos sobre este dominio (consultado el ' + ceFmtDate(e.queriedAt) + '). Es información de un tercero, no una conclusión de Vigía: el detalle está en el modo Técnico.';
     case 'not_found': return p + ': sin coincidencias. Eso no significa que sea seguro: solo que ese servicio no tiene datos.';
-    case 'denied': case 'not_applicable': case 'not_queried': return p + ': no se ha consultado. ' + ceReasonText(e.reason);
+    case 'denied': case 'not_applicable': case 'not_queried': return p + (e.reason === 'cancelled' ? ': consulta cancelada. ' : ': no se ha consultado. ') + ceReasonText(e.reason);
     default: return p + ': no se pudo comprobar ahora. ' + ceReasonText(e.reason) + ' No es una señal sobre el dominio.';
   }
 }
@@ -2361,6 +2378,13 @@ document.addEventListener('click', async e => {
     return (s && s.findings && ['found', 'not_found', 'inconclusive'].indexOf(s.evidence.status) >= 0 && Date.now() - Date.parse(s.evidence.queriedAt) < NI_REUSE_MS) ? s : null; };
   const run = VigiaRuns.child(btn, { box: out, busyHtml:'<span class="spinner" aria-hidden="true"></span> comprobando…', label:'Comprobaciones complementarias' }); if(!run) return;   // v234
   const op = run.privOp(ids.every(id => CE_ADAPTERS[id].scope === 'file') ? 'Archivo conocido (hash)' : (isIp ? 'Comprobaciones de red · ' + host : 'Comprobaciones complementarias · ' + host));
+  run.onCancel(() => {
+    if(run.reason !== 'user' || !op?.fetchStarted || !wrap.isConnected || privSessionBlocked()) return;
+    const qr = [...document.querySelectorAll('#archivos-results .card[data-report-uid]')].find(c => c.contains(wrap) && reportStore[c.dataset.reportUid]?.kind === 'qr');
+    if(!qr || Object.keys(ceStore[uid] || {}).length) return;
+    ceWriteCoverage(uid, {state:'failed', source:'consulta externa cancelada; la solicitud pudo enviarse'});
+    btn.dispatchEvent(new CustomEvent('vigia-consulta-cambio',{bubbles:true}));
+  });
   try{
     const reused = {}; ids.forEach(id => { const s = reusable(id); if(s) reused[id] = s; });
     const toRun = ids.filter(id => !reused[id]);
@@ -3325,7 +3349,7 @@ function vgDomainActiveScanBlock(host, isShortener){
     </div>`;
 }
 
-function renderUrlResult(res){
+function renderUrlResult(res, opts){
   if(res.invalidAddress && res.inputNumber){
     const uid = 'u'+Math.random().toString(36).slice(2,10);
     const subject = 'Dirección '+res.inputNumber;
@@ -3340,7 +3364,8 @@ function renderUrlResult(res){
   const brand = extractBrandTag(res.findings);
   checkDomainBrandCorrelation(res.host, brand, 'url', res.findings);
   const score = computeHeadlineScore(res.findings, 'url');
-  saveHistory('url', res.host, score, {unresolved: hasUnknownDestination(res.findings), tags: Object.assign({domain: res.host}, brand?{brand}:{}), findings: res.findings});
+  // Desde un QR la lectura ya guarda su propia entrada, con el dominio asociado.
+  if(!(opts && (opts.desdeQr === true || opts.desdeDocumento === true))) saveHistory('url', res.host, score, {unresolved: hasUnknownDestination(res.findings), tags: Object.assign({domain: res.host}, brand?{brand}:{}), findings: res.findings});
   const manualLinks = [
     {dest:'urlscan', name:'urlscan.io', href: d => 'https://urlscan.io/search/#'+encodeURIComponent(d)},
     {dest:'scanmalware', name:'ScanMalware', href: d => 'https://scanmalware.com/search?q='+encodeURIComponent(d)},
@@ -3358,7 +3383,7 @@ function renderUrlResult(res){
   const isShortener = isKnownShortenerHost(res.host);
   registerReport(uid, {
     kind: 'url',
-    title: 'Informe de análisis de URL',
+    title: 'Informe de análisis de URL' + (opts && opts.posicion ? ` (enlace ${opts.posicion} distintos del documento)` : ''),
     inputNumber:res.inputNumber,
     subject: maskSensitiveInUrlString(res.raw), // v196: los exports no guardan secretos completos detectados en la URL
     score,

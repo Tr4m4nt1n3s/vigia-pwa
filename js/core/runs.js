@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('core/runs@v240');
+(self.__vigiaParts = self.__vigiaParts || []).push('core/runs@v241');
 /* =========================================================================
    v234 — Concurrencia, cancelación y progreso.
 

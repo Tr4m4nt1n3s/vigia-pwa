@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/app@v240');
+(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/app@v241');
 /* =========================================================================
    MÓDULO 3 — Análisis de apps móviles (complemento a MTD)
    ========================================================================= */
@@ -140,6 +140,7 @@ document.getElementById('app-analyze-btn').addEventListener('click', ()=>{
   const out = document.getElementById('apps-results');
   if(!name && !id){ out.innerHTML = '<p class="hint">Indica al menos el nombre o el identificador de paquete.</p>'; return; }
   const findings = analyzeAppManual({name,id,publisher,category,source,perms});
+  findings.coverageOrigin = { type:'app_manual', perms: !!(perms && perms.length) };
   const brand = extractBrandTag(findings);
   checkDomainBrandCorrelation(null, brand, 'app', findings);
   const score = computeHeadlineScore(findings, 'apps');
@@ -151,7 +152,7 @@ document.getElementById('app-analyze-btn').addEventListener('click', ()=>{
     subject: name || id, score, findings,
     disclaimer: 'Análisis heurístico de contexto declarado, complemento a tu solución MTD/EMM. No reemplaza el análisis estático/dinámico real del binario.'
   });
-  out.innerHTML = `<div class="card">
+  out.innerHTML = `<div class="card" data-report-uid="${uid}">
     <div class="row vg-row-end">${exportButtonHtml(uid)}</div>
     ${renderVerdict(score, null, 'apps', findings)}
     ${renderAnalyzedSubject('App analizada', name || id)}

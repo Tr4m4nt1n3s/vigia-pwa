@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('ui/resultados@v240');
+(self.__vigiaParts = self.__vigiaParts || []).push('ui/resultados@v241');
 (function(){
   const el=(t,c,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h)e.textContent=h;return e;};
   const fold=(titulo,nodos)=>{const d=el('details','vg-fold only-avanzado');d.open=matchMedia('(min-width:1024px)').matches;d.append(el('summary','',titulo),...nodos);return d;};
@@ -11,6 +11,11 @@
       n++;const m=el('mark','vg-marca');m.textContent=limpio;const f=document.createDocumentFragment();f.append(m,t.slice(limpio.length));return f;});
     if(n){sujeto.replaceChildren(...nodos);sujeto.after(el('p','hint','Marcado: dirección cuestionada por el análisis del enlace.'));}
   }
+  // Posición en el documento (no en la pantalla, que va por riesgo) cuando la tarjeta la trae.
+  const posicion=(x,lista,unico='incluido')=>{const o=x.closest('[data-pos]')||x.querySelector('[data-pos]');return o?o.dataset.pos+' de '+o.dataset.total:lista.length>1?(lista.indexOf(x)+1)+' de '+lista.length:unico;};
+  // La puntuación del titular se rotula como del archivo, para que no parezca el veredicto global.
+  const soloArchivo=v=>{const linea=v.querySelector('.verdict-score-line'),n=linea?.querySelector('b')?.textContent.match(/\d+/);if(linea&&n){linea.textContent='Solo el archivo · '+n[0]+'/100';}};
+  const nombreObjeto=card=>{const k=reportStore[card.dataset.reportUid||card.querySelector('[data-uid]')?.dataset.uid]?.kind;return k==='qr'?'Código QR':/^app/.test(k)?'Aplicación':card.closest('#archivos-results')?'Archivo':'Elemento analizado';};
   function vista(texto,origen){
     const d=el('dialog','vg-vista'),h=el('h3','','Vista previa del resumen'),t=el('p','',texto),estado=el('p','hint'); h.id='vg-vista-titulo'; d.setAttribute('aria-labelledby',h.id); estado.setAttribute('role','status');
     // Los bloques conservan el mismo texto que recibe el sistema al compartir.
@@ -48,7 +53,16 @@
         const sinIP=lista.some(([id,r])=>id==='url.ipgeo'&&r.state==='not_applicable');
         const cancelada=grid.querySelector('.url-intel-btn[data-report-uid="'+uid+'"]')?.dataset.vgCancelada==='1';
         const anterior=cancelada?'Consulta cancelada tras iniciar las peticiones. Es posible que algún servicio ya recibiera datos.':'';
-        const balance=aplicables.length?ok.length+' de '+aplicables.length+' consultas externas respondieron.'+(falta.length?' Falta: '+falta.map(([id])=>etiqueta(id)).join(', ')+'.':''):'';
+        let balance=aplicables.length?ok.length+' de '+aplicables.length+' consultas externas respondieron.'+(falta.length?' Falta: '+falta.map(([id])=>etiqueta(id)).join(', ')+'.':''):'';
+        // Una sola comprobación de reputación puede agrupar varias fuentes.
+        if(aplicables.length===1 && aplicables[0][0]==='url.reputation'){
+          const run=aplicables[0][1];
+          const fuentes=Object.values(ceStore[uid]||{}).map(x=>x.evidence).filter(Boolean);
+          const n=fuentes.filter(e=>e.status==='found'||e.status==='not_found').length;
+          if(String(run.source).includes('cancelada')) balance='Cancelaste la consulta. El servicio pudo recibir la solicitud.';
+          else if(fuentes.length===2) balance=['Ninguna de las dos fuentes dio una respuesta concluyente.','Solo respondió una de las dos fuentes.','Respondieron las dos fuentes.'][n];
+          else if(run.state==='partial') balance='Respuesta parcial de las fuentes consultadas.';
+        }
         const texto=nombre+': '+(cancelada?anterior+(balance?' Resultados anteriores: ':''):'')+
           (balance||(!cancelada&&!lista.length?'sin consultas externas realizadas.':''))+
           (sinIP?' Organización de la IP: no aplicable.':'');
@@ -140,9 +154,9 @@
         return;
       }
       const objetos=[...new Set(botones.map(b=>b.closest('.card')))], enlaces=objetos.filter(o=>o!==card); objetos.sort((a,b)=>(b===card)-(a===card));
-      const base=card.querySelector('.verdict.hz')?.dataset.vgModule==='telefono'?'Número':card.closest('#sms-results')?'Mensaje':card.closest('#email-results')?'Correo':card.closest('#url-results')?'Dirección':card.closest('#archivos-results')?'Archivo':'Elemento analizado';
+      const base=card.querySelector('.verdict.hz')?.dataset.vgModule==='telefono'?'Número':card.closest('#sms-results')?'Mensaje':card.closest('#email-results')?'Correo':card.closest('#url-results')?'Dirección':nombreObjeto(card);
       const caja=el('div','vg-informe only-avanzado'), campo=(nombre,sel)=>{const l=el('label','',nombre+' ');l.append(sel);return l;}, obj=el('select'), fmt=el('select'), ir=el('button','btn','Descargar informe'); ir.type='button';
-      objetos.forEach((o,i)=>obj.add(new Option(o===card?base:'Enlace '+(enlaces.indexOf(o)+1)+' de '+enlaces.length,i)));
+      objetos.forEach((o,i)=>obj.add(new Option(o===card?base:'Enlace '+posicion(o,enlaces,'1 de 1'),i)));
       const deObjeto=()=>botones.filter(b=>b.closest('.card')===objetos[obj.value]);
       const llenar=()=>fmt.replaceChildren(...deObjeto().map((b,i)=>new Option(b.textContent.trim(),i)));
       obj.onchange=llenar; llenar(); ir.onclick=()=>deObjeto()[fmt.value].click();
@@ -221,9 +235,11 @@
     const comp=el('button','btn only-basico vg-compartir','Compartir resumen');comp.type='button';
     comp.onclick=()=>{const links=[...card.querySelectorAll('.vg-main .verdict.hz')], malos=links.filter(x=>!x.classList.contains('hz-despejado'));
       const tel=v.dataset.vgModule==='telefono';
-      const objeto=tel?'Número de teléfono':card.closest('#sms-results')?'Mensaje':card.closest('#url-results')?'Dirección':card.closest('#email-results')?'Correo':'Elemento analizado';
+      const objeto=tel?'Número de teléfono':card.closest('#sms-results')?'Mensaje':card.closest('#url-results')?'Dirección':card.closest('#email-results')?'Correo':nombreObjeto(card);
+      const cifrado=[...card.querySelectorAll('[data-doc-coverage] .hdr-name')].some(n=>n.textContent==='Contenido cifrado');
       const lineas=['Vigía. '+objeto+': '+v.querySelector('.verdict-headline').textContent.trim()+'.'];
-      malos.forEach(x=>lineas.push((links.length>1?'Enlace '+(links.indexOf(x)+1)+' de '+links.length:'Enlace incluido')+': '+x.querySelector('.verdict-headline').textContent.trim()+'.'+(x.classList.contains('hz-peligro')?' No lo abras ni introduzcas datos.':'')));
+      if(cifrado) lineas.push('Revisión parcial: el contenido está protegido con contraseña. Confirma con quien te lo envió que esperabas este documento.');
+      malos.forEach(x=>lineas.push('Enlace '+posicion(x,links)+': '+x.querySelector('.verdict-headline').textContent.trim()+'.'+(x.classList.contains('hz-peligro')?' No lo abras ni introduzcas datos.':'')));
       if(tel)lineas.push('Comprueba quién llama por un canal oficial.');
       else if(card.closest('#sms-results,#email-results'))lineas.push('Comprueba el aviso por un canal oficial.');
       card.querySelectorAll('.vg-limite').forEach(p=>lineas.push(p.textContent));
@@ -235,12 +251,50 @@
     rest.forEach(n=>{if(!grid.contains(n)&&!side.contains(n)&&!main.contains(n)&&n!==panel&&!acts.contains(n)&&n!==dims&&n!==list)main.append(n);});
     opciones(main,card);
     card.prepend(v); card.append(grid,acts);
+    let etiquetaBreve=false;
     const enlaces=[...grid.querySelectorAll('.verdict.hz')], avisos=enlaces.filter(x=>!x.classList.contains('hz-despejado'));
-    const nombre=x=>'Enlace '+(enlaces.length>1?(enlaces.indexOf(x)+1)+' de '+enlaces.length:'incluido'), titular=x=>x.querySelector('.verdict-headline').textContent.trim();
+    // Enlace que pide revisión sin ser peligro, en un archivo sin señales: precaución en lugar de permiso general.
+    if(card.closest('#archivos-results')&&nombreObjeto(card)==='Archivo'&&avisos.length&&v.classList.contains('hz-despejado')&&!avisos.some(x=>x.classList.contains('hz-peligro'))){
+      v.querySelectorAll('.vg-accion,.verdict-action').forEach(n=>n.remove());
+      const t=v.querySelector('.verdict-headline'),guia=avisos[0].querySelector('.verdict-headline');
+      t.textContent='Conviene revisar un enlace del documento';t.className=guia.className;t.style.cssText=guia.style.cssText;
+      v.classList.remove(...[...v.classList].filter(c=>c.startsWith('hz-')));v.classList.add(...[...avisos[0].classList].filter(c=>c.startsWith('hz-')));
+      const d=v.querySelector('.desc');if(d)d.textContent='El archivo, aparte, no muestra señales en lo revisado.';
+      soloArchivo(v);
+      etiquetaBreve=enlaces.length===1;
+      v.append(el('p','vg-limite','Antes de abrir el archivo o su enlace, comprueba quién lo envía: hay un enlace que conviene revisar.'));}
+    const nombre=x=>'Enlace '+posicion(x,enlaces), titular=x=>x.querySelector('.verdict-headline').textContent.trim();
     if(avisos.length){const caja=el('div','vg-avisos');if(avisos.some(x=>x.classList.contains('hz-peligro')))caja.append(el('strong','vg-noabrir','No abras el enlace'));
       avisos.forEach(x=>{const b=el('button','btn ghost vg-aviso '+(x.classList.contains('hz-peligro')?'es-peligro':''),nombre(x)+' · '+titular(x)+' · Ver análisis del enlace →');b.type='button';
+        if(etiquetaBreve)b.replaceChildren(el('span','only-basico','Ver por qué conviene revisarlo'),el('span','only-avanzado','Enlace incluido · Conviene revisarlo · Ver análisis →'));
         b.onclick=()=>{let d=x.closest('details');while(d){d.open=true;d=d.parentElement.closest('details');}x.tabIndex=-1;x.focus();};caja.append(b);});
       (v.querySelector('.desc')||v.firstElementChild).after(caja);}
+    // Documento con un enlace de peligro: el titular avisa del enlace y el dictamen del archivo se conserva aparte. No cambia puntuaciones.
+      // PDF cifrado: la limitación se ve en el propio titular y se retiran las frases que dan el archivo por revisado.
+      const cifrado=[...card.querySelectorAll('[data-doc-coverage] .hdr-name')].some(n=>n.textContent==='Contenido cifrado');
+      if(cifrado&&!v.classList.contains('hz-peligro')){
+        const d=v.querySelector('.desc');if(d)d.textContent='Revisión parcial: solo hemos podido revisar parte del PDF. El contenido está protegido con contraseña. Confirma con quien te lo envió que esperabas este documento.';
+        v.querySelectorAll('.vg-accion,.verdict-action').forEach(n=>n.remove());
+        if(v.classList.contains('hz-despejado')){v.classList.remove('hz-despejado');const t=v.querySelector('.verdict-headline');t.textContent='Revisión parcial';t.style.cssText='';}
+      }
+    const malo=avisos.find(x=>x.classList.contains('hz-peligro'));
+    if(malo&&card.closest('#archivos-results')&&nombreObjeto(card)==='Archivo'){
+      const tit=v.querySelector('.verdict-headline'),delArchivo=tit.textContent.trim(),propio=v.classList.contains('hz-peligro'),limpio=v.classList.contains('hz-despejado');
+      tit.textContent=propio?'El archivo y un enlace presentan señales de peligro':'El documento contiene un enlace peligroso';
+      v.classList.remove(...[...v.classList].filter(c=>c.startsWith('hz-')));v.classList.add('hz-peligro');
+      const d=v.querySelector('.desc');if(d)d.textContent=(propio?'No abras el archivo ni ese enlace.':'No abras ese enlace.')+' Valoración del archivo, aparte: '+delArchivo+'.';
+      v.querySelector('.vg-noabrir')?.remove();
+      const rojo=malo.querySelector('.verdict-headline');tit.className=rojo.className;tit.style.cssText=rojo.style.cssText;
+      // Solo se retiran las recomendaciones del archivo cuando permitirían abrirlo; el resto de su información se conserva.
+      // Archivo sin señales: sus recomendaciones sobran. Con riesgo moderado o lectura parcial se conservan, salvo las que permiten abrir.
+      if(!propio)v.querySelectorAll('.vg-accion,.verdict-action').forEach(n=>{
+        if(limpio)return n.remove();
+        n.querySelectorAll('li,p').forEach(x=>{if(/puedes (abrir|continuar)/i.test(x.textContent))x.remove();});
+        if(!n.querySelector('li,p'))return n.remove();
+        const h=n.querySelector('h3,b');if(h)h.textContent='Qué hacer con el archivo';});
+      card.querySelectorAll('h3').forEach(h=>{if(h.textContent==='Cómo se ha valorado')h.textContent='Cómo se ha valorado el archivo';});
+      const punt=v.querySelector('.verdict-score-secondary');if(punt)punt.prepend('Archivo (sin contar el enlace): ');
+      const why=card.querySelector('.vg-main .result-summary-box');if(why)why.prepend(el('strong','','Sobre el archivo, aparte del enlace'));}
     marcar(main,enlaces);
     const original=grid.querySelector('.analyzed-subject-value')?.parentElement;
     if(original&&card.closest('#sms-results')&&v.dataset.vgModule!=='telefono'){const d=el('details','vg-fold');d.append(el('summary','',original.querySelector('mark')?'Ver las señales en el SMS':'Ver mensaje original'));original.before(d);d.append(original);const motivos=grid.querySelector('.result-summary-box');if(motivos)motivos.after(d);}

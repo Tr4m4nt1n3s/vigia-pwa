@@ -320,8 +320,16 @@ for(const s of manifest.shortcuts) await t(`acceso directo ${s.url}: módulo, ca
   assert.equal(await p.$eval('#nav-tabs-list [aria-selected="true"]', e => e.dataset.tab), 'analizar');
   assert.equal(await p.isVisible(`#panel-${hash.slice(1)} .hz-head h2`), true); assert.equal((await p.evaluate(headerState)).bad.join(), ''); await done(p);
 });
+async function esperarControl(p){
+  const end = Date.now() + 10000;
+  while (Date.now() < end) {
+    if (await p.evaluate(() => Boolean(navigator.serviceWorker.controller))) return;
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
+  throw new Error("Sin controlador de servicio tras 10 s");
+}
 async function share(fields, w = 390){
-  const p = await open(w, 844, { sw:'allow', hash:'#inicio' }); await p.evaluate(() => navigator.serviceWorker.ready); await p.waitForFunction(() => !!navigator.serviceWorker.controller);
+  const p = await open(w, 844, { sw:'allow', hash:'#inicio' }); await p.evaluate(() => navigator.serviceWorker.ready); await esperarControl(p);
   await p.goto(url + 'manifest.json');   // página del mismo origen sin CSP desde la que enviar el POST, como hace el sistema
   await p.evaluate(f => { const form = document.createElement('form'); form.method = 'POST'; form.action = 'share-target'; for(const [k, v] of Object.entries(f)){ const i = document.createElement('textarea'); i.name = k; i.value = v; form.append(i); } document.body.append(form); form.submit(); }, fields);
   await p.waitForSelector('.hz-layout', { state:'attached' }); return p;
@@ -415,7 +423,7 @@ for(const [name, fields, check] of [
 await t('Compartir con Solo local y Sin historial: sin consultas externas ni contenido guardado', async () => {
   const p = await open(390, 844, { sw:'allow', hash:'#inicio', init:`localStorage.setItem('vigia_local_only','1'); localStorage.setItem('vigia_private_mode','1');` }), out = [];
   p.context().on('request', r => { if(!r.url().startsWith(url)) out.push(r.url()); });
-  await p.evaluate(() => navigator.serviceWorker.ready); await p.waitForFunction(() => !!navigator.serviceWorker.controller);
+  await p.evaluate(() => navigator.serviceWorker.ready); await esperarControl(p);
   const open2 = await p.context().newPage(); await open2.goto(url + 'manifest.json');   // la app ya está abierta en p
   await open2.evaluate(() => { const f = document.createElement('form'); f.method = 'POST'; f.action = 'share-target'; const i = document.createElement('input'); i.name = 'url'; i.value = 'https://tienda.example/ficticio-compartido'; f.append(i); document.body.append(f); f.submit(); });
   await open2.waitForSelector('#url-results .verdict'); assert.deepEqual(out, []);
@@ -483,7 +491,7 @@ for(const hash of ['#sms/text','#url']) for(const theme of ['claro','oscuro']) a
   const p = await open(1280, 850, { theme, hash }); assert.equal(await p.isVisible(btn), true); assert.equal(await p.isVisible(text), false); assert.equal(await p.getAttribute(btn, 'aria-expanded'), 'false');
   let reached = false; await p.focus(`#panel-${id} .hz-main textarea`); for(let i = 0; i < 40 && !reached; i++){ await p.keyboard.press('Tab'); reached = await p.evaluate(s => document.activeElement === document.querySelector(s), btn); } assert.equal(reached, true, 'alcanzable con Tab');
   assert.notEqual(await p.$eval(btn, e => getComputedStyle(e).outlineStyle), 'none');
-  await p.keyboard.press('Enter'); assert.equal(await p.getAttribute(btn, 'aria-expanded'), 'true'); assert.equal(await p.isVisible(text), true); assert.match(await p.textContent(text), /Elige Compartir/);
+  await p.keyboard.press('Enter'); assert.equal(await p.getAttribute(btn, 'aria-expanded'), 'true'); assert.equal(await p.isVisible(text), true); assert.match(await p.textContent(text), /sin abrirlo/);
   assert.equal(await p.evaluate(s => document.activeElement === document.querySelector(s), btn), true); if(shots) await p.screenshot({ path:path.join(shots, `56-compartir-abierto-${id}-${theme}.png`) });
   await p.keyboard.press('Space'); assert.equal(await p.isVisible(text), false);
   if(id === 'sms'){ await go(p, 'sms/phone'); assert.equal(await p.isVisible(root), false); }

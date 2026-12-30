@@ -6,7 +6,7 @@ const types={'.js':'text/javascript','.html':'text/html','.css':'text/css','.jso
 const srv=http.createServer((q,r)=>{let f=path.join(root,q.url.split(/[?#]/)[0]);if(f.endsWith('/')||f===root)f=path.join(f,'index.html');
   fs.readFile(f,(e,d)=>{r.writeHead(e?404:200,{'content-type':types[path.extname(f)]||'application/octet-stream'});r.end(d);});}).listen(0);
 let fails=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails++;};
-const b=await chromium.launch(), url=`http://localhost:${srv.address().port}/`;
+const b=await chromium.launch(process.env.CHROME ? {executablePath:process.env.CHROME} : {}), url=`http://localhost:${srv.address().port}/`;
 for(const [w,h] of [[320,568],[390,844],[844,390],[1280,800]]){
   const p=await (await b.newContext({viewport:{width:w,height:h},serviceWorkers:'block'})).newPage(), tag=`[${w}x${h}] `;
   await p.goto(url);await p.waitForSelector('.onboarding-modal');

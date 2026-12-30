@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('privacy/privacy-center@v240');
+(self.__vigiaParts = self.__vigiaParts || []).push('privacy/privacy-center@v241');
 /* =========================================================================
    v209 — CENTRO DE PRIVACIDAD (núcleo)
    Un único punto de decisión para todo lo que puede salir del dispositivo y para lo que se guarda en él.
@@ -901,6 +901,13 @@ const PRIV_FILE_EXTS = Object.freeze(['pdf','doc','docx','docm','xls','xlsx','xl
 const PRIV_ANON_NOTE = 'Informe con datos enmascarados mediante reglas automáticas (no es una anonimización): se han ocultado correos (se conserva el dominio), teléfonos, IP, rutas y parámetros de direcciones, tarjetas, IBAN, documentos de identidad, códigos y tokens detectados. Se conservan los dominios analizados. Puede quedar información personal sin detectar (nombres, direcciones postales, nombres de archivo…): revísalo antes de compartirlo.';
 function privAnonymizeReport(r){
   if(r.invalidAddress)return {kind:r.kind,ts:r.ts,anonymized:true,invalidAddress:true,subject:r.subject,title:r.title,reason:r.reason,score:null,findings:[]};
+  // Las coincidencias con análisis anteriores pueden nombrar otros archivos: en la copia enmascarada se describen de forma genérica, sin depender de su formato.
+  if((r.findings || []).some(f => /^correlation\./.test(f.id || ''))){
+    const limpios = r.findings.map(f => /^correlation\./.test(f.id || '') ? { id:f.id, sev:f.sev, title:'Coincidencia con un análisis anterior', desc:'[referencia al análisis anterior omitida en la copia enmascarada]' } : f);
+    Object.defineProperty(limpios, 'checkRuns', { value:r.findings.checkRuns, configurable:true });
+    limpios.coverageOrigin = r.findings.coverageOrigin;
+    r = { ...r, findings: limpios, assessment: undefined };
+  }
   const ctx = { maps: { email: new Map(), phone: new Map(), ip: new Map(), mac: new Map() } };
   const A = t => privAnonymizeText(t, ctx);
   let assessment = null;
@@ -920,16 +927,20 @@ function privAnonymizeReport(r){
   if(fm && PRIV_FILE_EXTS.indexOf(fm[1].toLowerCase()) >= 0) subject = '[archivo].' + fm[1];
   // En comprimidos los nombres internos aparecen en texto libre: la copia enmascarada conserva títulos de señales y omite los detalles.
   const comprimido = r.kind === 'comprimido';
+  // QR: el contenido es libre (texto, teléfono, correo, enlace); la copia enmascarada solo conserva su clase.
+  const qr = r.kind === 'qr';
+  if(qr) subject = 'Código QR · ' + String(r.subject || '').split(':')[0];
   const T = t => A(comprimido ? String(t || '').replace(/\s*\[dentro de:[\s\S]*$/, '') : t);
   if(comprimido && assessment){
     assessment.coverage.checks.forEach(c => { if(c.note) c.note = '[detalle omitido]'; });
     assessment.coverage.limitations.forEach(l => { l.title = T(l.title); });
   }
   return {
-    anonymized: true, assessment, kind: r.kind, ts: r.ts, score: r.score,
-    title: A(r.title), subject: subject ? A(subject) : subject,
-    findings: (r.findings || []).map(f => ({ sev: f.sev, title: T(f.title), desc: comprimido ? '[detalle omitido en la copia enmascarada]' : A(f.desc) })),
-    extraTitle: comprimido ? undefined : r.extraTitle ? A(r.extraTitle) : r.extraTitle, extraText: comprimido ? undefined : r.extraText ? A(r.extraText) : r.extraText,
+    anonymized: true, assessment, kind: r.kind,
+    linkedRisk: r.linkedRisk ? { level:r.linkedRisk.level, score:r.linkedRisk.score, analyzed:r.linkedRisk.analyzed, total:r.linkedRisk.total } : undefined, ts: r.ts, score: r.score,
+    title: A(r.title), subject: subject && !qr ? A(subject) : subject,
+    findings: (r.findings || []).map(f => ({ sev: f.sev, title: qr ? T(f.title).replace(/(«|")[^»"]*(»|")/g, '[omitido]') : T(f.title), desc: comprimido || qr ? '[detalle omitido en la copia enmascarada]' : A(f.desc) })),
+    extraTitle: comprimido || qr ? undefined : r.extraTitle ? A(r.extraTitle) : r.extraTitle, extraText: comprimido || qr ? undefined : r.extraText ? A(r.extraText) : r.extraText,
     disclaimer: r.disclaimer ? A(r.disclaimer) : r.disclaimer
   };
 }

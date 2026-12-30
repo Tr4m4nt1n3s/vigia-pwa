@@ -38,7 +38,7 @@ try {
         for(let d=t.closest('details');d;d=d.parentElement.closest('details'))d.open=true;
       });
       const permiso=p.getByText('Permitir solo esta consulta',{exact:true});
-      const fin=()=>p.waitForFunction(()=>!document.querySelector('#sms-results .url-intel-btn').hasAttribute('aria-busy'));
+      const fin=()=>p.locator('#sms-results .url-intel-btn:not([aria-busy])').first().waitFor({state:'attached'});
       if(caso==='solo-local'){
         if(await btn.isVisible() && await btn.isEnabled()){await btn.click();await fin()}
         assert.equal(await permiso.isVisible(),false);

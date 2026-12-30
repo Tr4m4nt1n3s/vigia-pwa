@@ -1,8 +1,8 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('ui/horizonte@v240');
+(self.__vigiaParts = self.__vigiaParts || []).push('ui/horizonte@v241');
 /* v238: Comprobar y formularios Horizonte. Solo presentación y entrada de datos: no analiza, no consulta ni pide cámara.
    HELP es la única fuente de «¿Qué se revisa?» para móvil y escritorio. */
 (function vgHorizonte(){
-  const SHARE = 'En móviles compatibles puedes compartir un enlace o un mensaje directamente con Vigía. Elige Compartir y busca Vigía entre las aplicaciones disponibles. Si no aparece, copia el contenido y pégalo aquí.';
+  const SHARE = 'Para analizar algo recibido en otra app, cópialo sin abrirlo (mantén pulsado y elige Copiar) y pégalo aquí.';
   const HELP = {
     'sms/text':['Mensaje SMS','Vigía busca lenguaje de presión, suplantación del remitente, enlaces acortados u ocultos, números de tarificación especial y datos de tarjeta.','Vigía no lee tu bandeja de SMS.', SHARE],
     'sms/phone':['Número de teléfono','Vigía revisa el prefijo, el formato, la tarificación especial y patrones de estafa telefónica. No puede identificar a quien llamó.','Vigía no consulta tu registro de llamadas.'],

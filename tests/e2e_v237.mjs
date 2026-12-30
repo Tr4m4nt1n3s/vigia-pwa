@@ -3,7 +3,7 @@ import path from 'node:path'; import { startServer } from './static-server.mjs';
 import { chromium } from 'playwright';
 const root = path.resolve(process.argv[2] || '.'), shots = process.env.SHOTS;
 const srv = await startServer(root);
-const url = `http://127.0.0.1:${srv.address().port}/`, br = await chromium.launch(); let fail = 0;
+const url = `http://127.0.0.1:${srv.address().port}/`, br = await chromium.launch(process.env.CHROME ? {executablePath:process.env.CHROME} : {}); let fail = 0;
 async function open(w,h,store={},hash=''){
   const ctx = await br.newContext({ viewport:{width:w,height:h} });
   await ctx.addInitScript(s=>{ if(sessionStorage.seeded) return; sessionStorage.seeded=1; localStorage.setItem('vigia_onboarding_done','1'); localStorage.setItem('vigia_onboarding_seen','1'); for(const k in s) localStorage.setItem(k,s[k]); }, store);

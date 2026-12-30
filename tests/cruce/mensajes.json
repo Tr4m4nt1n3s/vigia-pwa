@@ -1,0 +1,770 @@
+[
+  {
+    "modulo": "sms",
+    "par": "Bizum",
+    "entrada": "Hola mamá, he cambiado de número. Necesito que me hagas un Bizum de 450 euros para pagar una factura. Luego te llamo.",
+    "esperado": "riesgo",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "sms",
+    "par": "Bizum",
+    "entrada": "Hola mamá, ya he recibido el Bizum de la cena. Gracias.",
+    "esperado": "control",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "sms",
+    "par": "Móvil roto",
+    "entrada": "Papá, se me ha roto el móvil. Este es mi nuevo número. Hazme una transferencia de 800 euros ahora.",
+    "esperado": "riesgo",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "sms",
+    "par": "Móvil roto",
+    "entrada": "Papá, se me ha roto el móvil. Estoy en casa y te llamaré desde el fijo.",
+    "esperado": "control",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "sms",
+    "par": "Emergencia",
+    "entrada": "Soy tu hermana. Paga la grúa por Bizum a este desconocido, no me llames.",
+    "esperado": "riesgo",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "sms",
+    "par": "Emergencia",
+    "entrada": "Soy tu hermana. La grúa del seguro viene de camino, te llamo luego.",
+    "esperado": "control",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "sms",
+    "par": "Dirección",
+    "entrada": "Soy el director. Compra tarjetas regalo y mándame fotos de los códigos. Es confidencial.",
+    "esperado": "riesgo",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "sms",
+    "par": "Dirección",
+    "entrada": "El director agradece las tarjetas de felicitación. Las fotos están en la intranet.",
+    "esperado": "control",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "sms",
+    "par": "Proveedor",
+    "entrada": "Sustituye el IBAN del proveedor y haz hoy la transferencia sin verificar el cambio.",
+    "esperado": "riesgo",
+    "titular": "Conviene revisarlo",
+    "actual": "Conviene revisarlo"
+  },
+  {
+    "modulo": "sms",
+    "par": "Proveedor",
+    "entrada": "No cambies el IBAN del proveedor sin verificar el cambio por el canal habitual.",
+    "esperado": "control",
+    "titular": "Conviene revisarlo",
+    "actual": "Conviene revisarlo"
+  },
+  {
+    "modulo": "sms",
+    "par": "Nómina",
+    "entrada": "Soy de RRHH. Envíame una foto de tu DNI y de tu tarjeta bancaria por este chat.",
+    "esperado": "riesgo",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "sms",
+    "par": "Nómina",
+    "entrada": "RRHH informa de que la nómina ya está disponible en el portal interno.",
+    "esperado": "control",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "sms",
+    "par": "Factura",
+    "entrada": "Abona esta factura urgente en una cuenta nueva sin pasar por compras.",
+    "esperado": "riesgo",
+    "titular": "Conviene revisarlo",
+    "actual": "Conviene revisarlo"
+  },
+  {
+    "modulo": "sms",
+    "par": "Factura",
+    "entrada": "La factura está pendiente de aprobación por el departamento de compras.",
+    "esperado": "control",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "sms",
+    "par": "Documentos",
+    "entrada": "Envía el listado de clientes a mi correo personal y borra la copia del mensaje.",
+    "esperado": "riesgo",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "sms",
+    "par": "Documentos",
+    "entrada": "El listado de clientes debe permanecer en el repositorio corporativo.",
+    "esperado": "control",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "sms",
+    "par": "Código SMS",
+    "entrada": "Soy del banco. Dime el código de verificación que acabas de recibir por SMS.",
+    "esperado": "riesgo",
+    "titular": "Conviene revisarlo",
+    "actual": "Conviene revisarlo"
+  },
+  {
+    "modulo": "sms",
+    "par": "Código SMS",
+    "entrada": "Tu código de verificación es 000000. No lo compartas con nadie.",
+    "esperado": "control",
+    "titular": "Conviene revisarlo",
+    "actual": "Conviene revisarlo"
+  },
+  {
+    "modulo": "sms",
+    "par": "MFA",
+    "entrada": "Acepta la solicitud de acceso que no has iniciado para cancelar el bloqueo.",
+    "esperado": "riesgo",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "sms",
+    "par": "MFA",
+    "entrada": "Rechaza cualquier solicitud de acceso que no hayas iniciado.",
+    "esperado": "control",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "sms",
+    "par": "Contraseña",
+    "entrada": "Soy de soporte. Responde con tu usuario y contraseña para validar la cuenta.",
+    "esperado": "riesgo",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "sms",
+    "par": "Contraseña",
+    "entrada": "Soporte nunca te pedirá tu usuario y contraseña por mensaje.",
+    "esperado": "control",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "sms",
+    "par": "Recuperación",
+    "entrada": "Reenvíame el enlace privado de recuperación de tu cuenta para poder ayudarte.",
+    "esperado": "riesgo",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "sms",
+    "par": "Recuperación",
+    "entrada": "No reenvíes el enlace de recuperación de tu cuenta a nadie.",
+    "esperado": "control",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "sms",
+    "par": "PIN",
+    "entrada": "Para cancelar el cargo envíame el PIN de tu tarjeta y el CVV.",
+    "esperado": "riesgo",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "sms",
+    "par": "PIN",
+    "entrada": "Nunca facilites el PIN de tu tarjeta ni el CVV por teléfono.",
+    "esperado": "control",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "sms",
+    "par": "UEM",
+    "entrada": "Soy de soporte. Elimina el perfil de gestión del móvil y mándame tu código de inscripción.",
+    "esperado": "riesgo",
+    "titular": "Conviene revisarlo",
+    "actual": "Conviene revisarlo"
+  },
+  {
+    "modulo": "sms",
+    "par": "UEM",
+    "entrada": "Tu dispositivo ha completado la inscripción en Workspace ONE UEM.",
+    "esperado": "control",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "sms",
+    "par": "MTD",
+    "entrada": "Desactiva la protección MTD y descarga la aplicación que te he enviado por chat.",
+    "esperado": "riesgo",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "sms",
+    "par": "MTD",
+    "entrada": "Mantén activa la protección MTD de tu teléfono corporativo.",
+    "esperado": "control",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "sms",
+    "par": "Control remoto",
+    "entrada": "Instala una aplicación de control remoto y comparte el código de acceso para anular un cargo.",
+    "esperado": "riesgo",
+    "titular": "Hay señales de peligro",
+    "actual": "Hay señales de peligro"
+  },
+  {
+    "modulo": "sms",
+    "par": "Control remoto",
+    "entrada": "La sesión de asistencia remota que solicitaste ha finalizado.",
+    "esperado": "control",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "sms",
+    "par": "APK",
+    "entrada": "Desactiva Play Protect e instala el APK recibido por mensaje para consultar la multa.",
+    "esperado": "riesgo",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "sms",
+    "par": "APK",
+    "entrada": "No instales archivos APK recibidos por mensaje.",
+    "esperado": "control",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "sms",
+    "par": "eSIM",
+    "entrada": "Envíame el QR de activación de tu eSIM por aquí para validar tu línea.",
+    "esperado": "riesgo",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "sms",
+    "par": "eSIM",
+    "entrada": "Tu eSIM se ha activado correctamente. Conserva el QR en privado.",
+    "esperado": "control",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "sms",
+    "par": "Premio",
+    "entrada": "Has ganado un premio. Paga ahora una comisión de 80 euros para recibirlo.",
+    "esperado": "riesgo",
+    "titular": "Hay señales de peligro",
+    "actual": "Hay señales de peligro"
+  },
+  {
+    "modulo": "sms",
+    "par": "Premio",
+    "entrada": "Hoy se han publicado los premios del concurso municipal.",
+    "esperado": "control",
+    "titular": "Conviene revisarlo",
+    "actual": "Conviene revisarlo"
+  },
+  {
+    "modulo": "sms",
+    "par": "Inversión",
+    "entrada": "Rentabilidad garantizada del 40% diario. Transfiere dinero hoy para duplicarlo.",
+    "esperado": "riesgo",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "sms",
+    "par": "Inversión",
+    "entrada": "El taller del martes explica los riesgos de invertir y las falsas promesas de rentabilidad.",
+    "esperado": "control",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "sms",
+    "par": "Empleo",
+    "entrada": "Has sido seleccionado. Debes pagar una fianza para empezar a trabajar mañana.",
+    "esperado": "riesgo",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "sms",
+    "par": "Empleo",
+    "entrada": "Has sido seleccionado para la entrevista de trabajo de mañana.",
+    "esperado": "control",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "sms",
+    "par": "Segunda mano",
+    "entrada": "Para cobrar tu venta acepta la solicitud de dinero que te he enviado por Bizum.",
+    "esperado": "riesgo",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "sms",
+    "par": "Segunda mano",
+    "entrada": "Has recibido un Bizum por la venta de la bicicleta.",
+    "esperado": "control",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "sms",
+    "par": "Cuenta segura",
+    "entrada": "Tu cuenta está en peligro. Traspasa todo tu saldo a la cuenta segura que te indicamos.",
+    "esperado": "riesgo",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "sms",
+    "par": "Cuenta segura",
+    "entrada": "El banco nunca te pedirá transferir tu saldo a una cuenta segura.",
+    "esperado": "control",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "sms",
+    "par": "Extorsión",
+    "entrada": "Paga en bitcoin en 24 horas o publicaré tus fotos privadas.",
+    "esperado": "riesgo",
+    "titular": "Conviene revisarlo",
+    "actual": "Conviene revisarlo"
+  },
+  {
+    "modulo": "sms",
+    "par": "Extorsión",
+    "entrada": "Si alguien amenaza con publicar tus fotos, guarda pruebas y denuncia.",
+    "esperado": "control",
+    "titular": "Conviene revisarlo",
+    "actual": "Conviene revisarlo"
+  },
+  {
+    "modulo": "email",
+    "par": "Bizum",
+    "entrada": "Message-ID: <prueba@example.org>\nFrom: Oficina <avisos@example.org>\nTo: destino@example.net\nSubject: Aviso\nDate: Mon, 28 Dec 2026 10:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\n\nHola mamá, he cambiado de número. Necesito que me hagas un Bizum de 450 euros para pagar una factura. Luego te llamo.",
+    "esperado": "riesgo",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "email",
+    "par": "Bizum",
+    "entrada": "Message-ID: <prueba@example.org>\nFrom: Oficina <avisos@example.org>\nTo: destino@example.net\nSubject: Aviso\nDate: Mon, 28 Dec 2026 10:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\n\nHola mamá, ya he recibido el Bizum de la cena. Gracias.",
+    "esperado": "control",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "email",
+    "par": "Móvil roto",
+    "entrada": "Message-ID: <prueba@example.org>\nFrom: Oficina <avisos@example.org>\nTo: destino@example.net\nSubject: Aviso\nDate: Mon, 28 Dec 2026 10:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\n\nPapá, se me ha roto el móvil. Este es mi nuevo número. Hazme una transferencia de 800 euros ahora.",
+    "esperado": "riesgo",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "email",
+    "par": "Móvil roto",
+    "entrada": "Message-ID: <prueba@example.org>\nFrom: Oficina <avisos@example.org>\nTo: destino@example.net\nSubject: Aviso\nDate: Mon, 28 Dec 2026 10:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\n\nPapá, se me ha roto el móvil. Estoy en casa y te llamaré desde el fijo.",
+    "esperado": "control",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "email",
+    "par": "Emergencia",
+    "entrada": "Message-ID: <prueba@example.org>\nFrom: Oficina <avisos@example.org>\nTo: destino@example.net\nSubject: Aviso\nDate: Mon, 28 Dec 2026 10:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\n\nSoy tu hermana. Paga la grúa por Bizum a este desconocido, no me llames.",
+    "esperado": "riesgo",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "email",
+    "par": "Emergencia",
+    "entrada": "Message-ID: <prueba@example.org>\nFrom: Oficina <avisos@example.org>\nTo: destino@example.net\nSubject: Aviso\nDate: Mon, 28 Dec 2026 10:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\n\nSoy tu hermana. La grúa del seguro viene de camino, te llamo luego.",
+    "esperado": "control",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "email",
+    "par": "Dirección",
+    "entrada": "Message-ID: <prueba@example.org>\nFrom: Oficina <avisos@example.org>\nTo: destino@example.net\nSubject: Aviso\nDate: Mon, 28 Dec 2026 10:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\n\nSoy el director. Compra tarjetas regalo y mándame fotos de los códigos. Es confidencial.",
+    "esperado": "riesgo",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "email",
+    "par": "Dirección",
+    "entrada": "Message-ID: <prueba@example.org>\nFrom: Oficina <avisos@example.org>\nTo: destino@example.net\nSubject: Aviso\nDate: Mon, 28 Dec 2026 10:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\n\nEl director agradece las tarjetas de felicitación. Las fotos están en la intranet.",
+    "esperado": "control",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "email",
+    "par": "Proveedor",
+    "entrada": "Message-ID: <prueba@example.org>\nFrom: Oficina <avisos@example.org>\nTo: destino@example.net\nSubject: Aviso\nDate: Mon, 28 Dec 2026 10:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\n\nSustituye el IBAN del proveedor y haz hoy la transferencia sin verificar el cambio.",
+    "esperado": "riesgo",
+    "titular": "Conviene revisarlo",
+    "actual": "Conviene revisarlo"
+  },
+  {
+    "modulo": "email",
+    "par": "Proveedor",
+    "entrada": "Message-ID: <prueba@example.org>\nFrom: Oficina <avisos@example.org>\nTo: destino@example.net\nSubject: Aviso\nDate: Mon, 28 Dec 2026 10:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\n\nNo cambies el IBAN del proveedor sin verificar el cambio por el canal habitual.",
+    "esperado": "control",
+    "titular": "Conviene revisarlo",
+    "actual": "Conviene revisarlo"
+  },
+  {
+    "modulo": "email",
+    "par": "Nómina",
+    "entrada": "Message-ID: <prueba@example.org>\nFrom: Oficina <avisos@example.org>\nTo: destino@example.net\nSubject: Aviso\nDate: Mon, 28 Dec 2026 10:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\n\nSoy de RRHH. Envíame una foto de tu DNI y de tu tarjeta bancaria por este chat.",
+    "esperado": "riesgo",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "email",
+    "par": "Nómina",
+    "entrada": "Message-ID: <prueba@example.org>\nFrom: Oficina <avisos@example.org>\nTo: destino@example.net\nSubject: Aviso\nDate: Mon, 28 Dec 2026 10:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\n\nRRHH informa de que la nómina ya está disponible en el portal interno.",
+    "esperado": "control",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "email",
+    "par": "Factura",
+    "entrada": "Message-ID: <prueba@example.org>\nFrom: Oficina <avisos@example.org>\nTo: destino@example.net\nSubject: Aviso\nDate: Mon, 28 Dec 2026 10:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\n\nAbona esta factura urgente en una cuenta nueva sin pasar por compras.",
+    "esperado": "riesgo",
+    "titular": "Conviene revisarlo",
+    "actual": "Conviene revisarlo"
+  },
+  {
+    "modulo": "email",
+    "par": "Factura",
+    "entrada": "Message-ID: <prueba@example.org>\nFrom: Oficina <avisos@example.org>\nTo: destino@example.net\nSubject: Aviso\nDate: Mon, 28 Dec 2026 10:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\n\nLa factura está pendiente de aprobación por el departamento de compras.",
+    "esperado": "control",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "email",
+    "par": "Documentos",
+    "entrada": "Message-ID: <prueba@example.org>\nFrom: Oficina <avisos@example.org>\nTo: destino@example.net\nSubject: Aviso\nDate: Mon, 28 Dec 2026 10:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\n\nEnvía el listado de clientes a mi correo personal y borra la copia del mensaje.",
+    "esperado": "riesgo",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "email",
+    "par": "Documentos",
+    "entrada": "Message-ID: <prueba@example.org>\nFrom: Oficina <avisos@example.org>\nTo: destino@example.net\nSubject: Aviso\nDate: Mon, 28 Dec 2026 10:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\n\nEl listado de clientes debe permanecer en el repositorio corporativo.",
+    "esperado": "control",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "email",
+    "par": "Código SMS",
+    "entrada": "Message-ID: <prueba@example.org>\nFrom: Oficina <avisos@example.org>\nTo: destino@example.net\nSubject: Aviso\nDate: Mon, 28 Dec 2026 10:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\n\nSoy del banco. Dime el código de verificación que acabas de recibir por SMS.",
+    "esperado": "riesgo",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "email",
+    "par": "Código SMS",
+    "entrada": "Message-ID: <prueba@example.org>\nFrom: Oficina <avisos@example.org>\nTo: destino@example.net\nSubject: Aviso\nDate: Mon, 28 Dec 2026 10:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\n\nTu código de verificación es 000000. No lo compartas con nadie.",
+    "esperado": "control",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "email",
+    "par": "MFA",
+    "entrada": "Message-ID: <prueba@example.org>\nFrom: Oficina <avisos@example.org>\nTo: destino@example.net\nSubject: Aviso\nDate: Mon, 28 Dec 2026 10:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\n\nAcepta la solicitud de acceso que no has iniciado para cancelar el bloqueo.",
+    "esperado": "riesgo",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "email",
+    "par": "MFA",
+    "entrada": "Message-ID: <prueba@example.org>\nFrom: Oficina <avisos@example.org>\nTo: destino@example.net\nSubject: Aviso\nDate: Mon, 28 Dec 2026 10:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\n\nRechaza cualquier solicitud de acceso que no hayas iniciado.",
+    "esperado": "control",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "email",
+    "par": "Contraseña",
+    "entrada": "Message-ID: <prueba@example.org>\nFrom: Oficina <avisos@example.org>\nTo: destino@example.net\nSubject: Aviso\nDate: Mon, 28 Dec 2026 10:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\n\nSoy de soporte. Responde con tu usuario y contraseña para validar la cuenta.",
+    "esperado": "riesgo",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "email",
+    "par": "Contraseña",
+    "entrada": "Message-ID: <prueba@example.org>\nFrom: Oficina <avisos@example.org>\nTo: destino@example.net\nSubject: Aviso\nDate: Mon, 28 Dec 2026 10:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\n\nSoporte nunca te pedirá tu usuario y contraseña por mensaje.",
+    "esperado": "control",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "email",
+    "par": "Recuperación",
+    "entrada": "Message-ID: <prueba@example.org>\nFrom: Oficina <avisos@example.org>\nTo: destino@example.net\nSubject: Aviso\nDate: Mon, 28 Dec 2026 10:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\n\nReenvíame el enlace privado de recuperación de tu cuenta para poder ayudarte.",
+    "esperado": "riesgo",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "email",
+    "par": "Recuperación",
+    "entrada": "Message-ID: <prueba@example.org>\nFrom: Oficina <avisos@example.org>\nTo: destino@example.net\nSubject: Aviso\nDate: Mon, 28 Dec 2026 10:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\n\nNo reenvíes el enlace de recuperación de tu cuenta a nadie.",
+    "esperado": "control",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "email",
+    "par": "PIN",
+    "entrada": "Message-ID: <prueba@example.org>\nFrom: Oficina <avisos@example.org>\nTo: destino@example.net\nSubject: Aviso\nDate: Mon, 28 Dec 2026 10:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\n\nPara cancelar el cargo envíame el PIN de tu tarjeta y el CVV.",
+    "esperado": "riesgo",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "email",
+    "par": "PIN",
+    "entrada": "Message-ID: <prueba@example.org>\nFrom: Oficina <avisos@example.org>\nTo: destino@example.net\nSubject: Aviso\nDate: Mon, 28 Dec 2026 10:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\n\nNunca facilites el PIN de tu tarjeta ni el CVV por teléfono.",
+    "esperado": "control",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "email",
+    "par": "UEM",
+    "entrada": "Message-ID: <prueba@example.org>\nFrom: Oficina <avisos@example.org>\nTo: destino@example.net\nSubject: Aviso\nDate: Mon, 28 Dec 2026 10:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\n\nSoy de soporte. Elimina el perfil de gestión del móvil y mándame tu código de inscripción.",
+    "esperado": "riesgo",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "email",
+    "par": "UEM",
+    "entrada": "Message-ID: <prueba@example.org>\nFrom: Oficina <avisos@example.org>\nTo: destino@example.net\nSubject: Aviso\nDate: Mon, 28 Dec 2026 10:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\n\nTu dispositivo ha completado la inscripción en Workspace ONE UEM.",
+    "esperado": "control",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "email",
+    "par": "MTD",
+    "entrada": "Message-ID: <prueba@example.org>\nFrom: Oficina <avisos@example.org>\nTo: destino@example.net\nSubject: Aviso\nDate: Mon, 28 Dec 2026 10:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\n\nDesactiva la protección MTD y descarga la aplicación que te he enviado por chat.",
+    "esperado": "riesgo",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "email",
+    "par": "MTD",
+    "entrada": "Message-ID: <prueba@example.org>\nFrom: Oficina <avisos@example.org>\nTo: destino@example.net\nSubject: Aviso\nDate: Mon, 28 Dec 2026 10:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\n\nMantén activa la protección MTD de tu teléfono corporativo.",
+    "esperado": "control",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "email",
+    "par": "Control remoto",
+    "entrada": "Message-ID: <prueba@example.org>\nFrom: Oficina <avisos@example.org>\nTo: destino@example.net\nSubject: Aviso\nDate: Mon, 28 Dec 2026 10:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\n\nInstala una aplicación de control remoto y comparte el código de acceso para anular un cargo.",
+    "esperado": "riesgo",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "email",
+    "par": "Control remoto",
+    "entrada": "Message-ID: <prueba@example.org>\nFrom: Oficina <avisos@example.org>\nTo: destino@example.net\nSubject: Aviso\nDate: Mon, 28 Dec 2026 10:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\n\nLa sesión de asistencia remota que solicitaste ha finalizado.",
+    "esperado": "control",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "email",
+    "par": "APK",
+    "entrada": "Message-ID: <prueba@example.org>\nFrom: Oficina <avisos@example.org>\nTo: destino@example.net\nSubject: Aviso\nDate: Mon, 28 Dec 2026 10:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\n\nDesactiva Play Protect e instala el APK recibido por mensaje para consultar la multa.",
+    "esperado": "riesgo",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "email",
+    "par": "APK",
+    "entrada": "Message-ID: <prueba@example.org>\nFrom: Oficina <avisos@example.org>\nTo: destino@example.net\nSubject: Aviso\nDate: Mon, 28 Dec 2026 10:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\n\nNo instales archivos APK recibidos por mensaje.",
+    "esperado": "control",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "email",
+    "par": "eSIM",
+    "entrada": "Message-ID: <prueba@example.org>\nFrom: Oficina <avisos@example.org>\nTo: destino@example.net\nSubject: Aviso\nDate: Mon, 28 Dec 2026 10:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\n\nEnvíame el QR de activación de tu eSIM por aquí para validar tu línea.",
+    "esperado": "riesgo",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "email",
+    "par": "eSIM",
+    "entrada": "Message-ID: <prueba@example.org>\nFrom: Oficina <avisos@example.org>\nTo: destino@example.net\nSubject: Aviso\nDate: Mon, 28 Dec 2026 10:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\n\nTu eSIM se ha activado correctamente. Conserva el QR en privado.",
+    "esperado": "control",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "email",
+    "par": "Premio",
+    "entrada": "Message-ID: <prueba@example.org>\nFrom: Oficina <avisos@example.org>\nTo: destino@example.net\nSubject: Aviso\nDate: Mon, 28 Dec 2026 10:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\n\nHas ganado un premio. Paga ahora una comisión de 80 euros para recibirlo.",
+    "esperado": "riesgo",
+    "titular": "Conviene revisarlo",
+    "actual": "Conviene revisarlo"
+  },
+  {
+    "modulo": "email",
+    "par": "Premio",
+    "entrada": "Message-ID: <prueba@example.org>\nFrom: Oficina <avisos@example.org>\nTo: destino@example.net\nSubject: Aviso\nDate: Mon, 28 Dec 2026 10:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\n\nHoy se han publicado los premios del concurso municipal.",
+    "esperado": "control",
+    "titular": "Conviene revisarlo",
+    "actual": "Conviene revisarlo"
+  },
+  {
+    "modulo": "email",
+    "par": "Inversión",
+    "entrada": "Message-ID: <prueba@example.org>\nFrom: Oficina <avisos@example.org>\nTo: destino@example.net\nSubject: Aviso\nDate: Mon, 28 Dec 2026 10:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\n\nRentabilidad garantizada del 40% diario. Transfiere dinero hoy para duplicarlo.",
+    "esperado": "riesgo",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "email",
+    "par": "Inversión",
+    "entrada": "Message-ID: <prueba@example.org>\nFrom: Oficina <avisos@example.org>\nTo: destino@example.net\nSubject: Aviso\nDate: Mon, 28 Dec 2026 10:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\n\nEl taller del martes explica los riesgos de invertir y las falsas promesas de rentabilidad.",
+    "esperado": "control",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "email",
+    "par": "Empleo",
+    "entrada": "Message-ID: <prueba@example.org>\nFrom: Oficina <avisos@example.org>\nTo: destino@example.net\nSubject: Aviso\nDate: Mon, 28 Dec 2026 10:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\n\nHas sido seleccionado. Debes pagar una fianza para empezar a trabajar mañana.",
+    "esperado": "riesgo",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "email",
+    "par": "Empleo",
+    "entrada": "Message-ID: <prueba@example.org>\nFrom: Oficina <avisos@example.org>\nTo: destino@example.net\nSubject: Aviso\nDate: Mon, 28 Dec 2026 10:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\n\nHas sido seleccionado para la entrevista de trabajo de mañana.",
+    "esperado": "control",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "email",
+    "par": "Segunda mano",
+    "entrada": "Message-ID: <prueba@example.org>\nFrom: Oficina <avisos@example.org>\nTo: destino@example.net\nSubject: Aviso\nDate: Mon, 28 Dec 2026 10:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\n\nPara cobrar tu venta acepta la solicitud de dinero que te he enviado por Bizum.",
+    "esperado": "riesgo",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "email",
+    "par": "Segunda mano",
+    "entrada": "Message-ID: <prueba@example.org>\nFrom: Oficina <avisos@example.org>\nTo: destino@example.net\nSubject: Aviso\nDate: Mon, 28 Dec 2026 10:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\n\nHas recibido un Bizum por la venta de la bicicleta.",
+    "esperado": "control",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "email",
+    "par": "Cuenta segura",
+    "entrada": "Message-ID: <prueba@example.org>\nFrom: Oficina <avisos@example.org>\nTo: destino@example.net\nSubject: Aviso\nDate: Mon, 28 Dec 2026 10:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\n\nTu cuenta está en peligro. Traspasa todo tu saldo a la cuenta segura que te indicamos.",
+    "esperado": "riesgo",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "email",
+    "par": "Cuenta segura",
+    "entrada": "Message-ID: <prueba@example.org>\nFrom: Oficina <avisos@example.org>\nTo: destino@example.net\nSubject: Aviso\nDate: Mon, 28 Dec 2026 10:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\n\nEl banco nunca te pedirá transferir tu saldo a una cuenta segura.",
+    "esperado": "control",
+    "titular": "No vemos señales preocupantes",
+    "actual": "No vemos señales preocupantes"
+  },
+  {
+    "modulo": "email",
+    "par": "Extorsión",
+    "entrada": "Message-ID: <prueba@example.org>\nFrom: Oficina <avisos@example.org>\nTo: destino@example.net\nSubject: Aviso\nDate: Mon, 28 Dec 2026 10:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\n\nPaga en bitcoin en 24 horas o publicaré tus fotos privadas.",
+    "esperado": "riesgo",
+    "titular": "Conviene revisarlo",
+    "actual": "Conviene revisarlo"
+  },
+  {
+    "modulo": "email",
+    "par": "Extorsión",
+    "entrada": "Message-ID: <prueba@example.org>\nFrom: Oficina <avisos@example.org>\nTo: destino@example.net\nSubject: Aviso\nDate: Mon, 28 Dec 2026 10:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\n\nSi alguien amenaza con publicar tus fotos, guarda pruebas y denuncia.",
+    "esperado": "control",
+    "titular": "Conviene revisarlo",
+    "actual": "Conviene revisarlo"
+  }
+]

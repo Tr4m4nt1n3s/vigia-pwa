@@ -2,7 +2,7 @@
    Primer paso de la modularización progresiva: antes vivía como sección 3 del bloque v213 (sin cambios de lógica). Es modo estricto y
    ámbito propio; lo que necesita de la aplicación (reportStore, assessFindings, privAnonymizeReport…) lo lee de forma DIFERIDA como
    enlaces globales y siempre con comprobación typeof, igual que antes. Publica globalThis.VigiaExport y exporta los nombres para pruebas. */
-(globalThis.__vigiaParts = globalThis.__vigiaParts || []).push('modules/export@v240');
+(globalThis.__vigiaParts = globalThis.__vigiaParts || []).push('modules/export@v241');
 
 /* ---------- 3) Exportación JSON e indicadores observados (IOC) ---------- */
 const VIGIA_JSON_SCHEMA = 'vigia.report/2';
@@ -123,7 +123,7 @@ function vigiaBuildReportJson(report, opts){
     if(!anon && f.evidence) o.evidence = vigiaJsonSafe(f.evidence);
     return o;
   });
-  const iocs = vigiaExtractIocs(src, { anonymize: anon });
+  const iocs = vigiaExtractIocs(anon && (src.kind === 'qr' || (src.findings || []).some(f => /^correlation\./.test(f.id || ''))) ? a : src, { anonymize: anon });
   const out = {
     schema: VIGIA_JSON_SCHEMA,
     generator: { app: 'Vigía', build: (typeof VIGIA_BUILD === 'string' ? VIGIA_BUILD : null), rules: (typeof RISK_RULES_VERSION === 'string' ? RISK_RULES_VERSION : null) },
@@ -132,6 +132,7 @@ function vigiaBuildReportJson(report, opts){
     report: { kind: src.kind || null, title: a ? a.title : (src.title || null), subject: a ? a.subject : (src.subject != null ? (/^https?:\/\//i.test(String(src.subject)) ? vigiaMaskUrlSafe(String(src.subject)) : String(src.subject)) : null),
       analyzed_at: src.ts ? new Date(src.ts).toISOString() : null, score: { value: typeof src.score === 'number' ? src.score : null, note: 'Puntuación heurística local; no es una probabilidad.' } },
     assessment,
+    ...(src.linkedRisk ? { linked_risk: src.linkedRisk } : {}),
     findings: outFindings,
     iocs,
     limitations: VIGIA_JSON_LIMITATIONS.slice().concat((Array.isArray(src.externalEvidence) && src.externalEvidence.length) ? [CE_EXPORT_NOTE] : [])

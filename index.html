@@ -644,11 +644,12 @@
       <p class="hint" style="margin:6px 0 0 24px;">Vigía no contactará con ningún servicio ni descargará componentes: solo funciona lo que ya está dentro de la app. Las comprobaciones opcionales, el formulario de contacto y funciones que cargan componentes externos (exportar PDF, OCR, leer APK/ZIP, lector de QR de respaldo) mostrarán un aviso. Es independiente de «No guardar historial».</p>
 
       <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:calc(13px * var(--fs-scale));color:var(--text);margin-top:16px;">
-        <input type="checkbox" id="cross-correlation-toggle" class="vg-checkbox">
+        <input type="checkbox" id="cross-correlation-toggle" class="vg-checkbox" aria-describedby="cross-correlation-pause">
         <svg aria-hidden="true" class="vg-icon vg-icon--tight"><use href="#icon-repeat"></use></svg>
-        Avisarme si un archivo ya lo analicé antes (aunque fuera de otra forma)
+        Avisarme de coincidencias con análisis anteriores
       </label>
-      <p class="hint" style="margin:6px 0 0 24px;">Desactivado por defecto. Si lo activas, Vigía compara el hash de cada archivo nuevo con tu propio historial guardado en este dispositivo — por ejemplo, para avisarte si un archivo que hoy te llega por correo es exactamente el mismo (mismos bytes) que ya analizaste antes como una app o una descarga distinta. Esta comparación ocurre siempre en tu propio navegador: tu historial nunca sale de aquí, no se envía a ningún sitio, y puedes desactivarlo en cualquier momento.</p>
+      <p class="hint" id="cross-correlation-pause">Si no guardas historial, los avisos quedan en pausa. Tus análisis anteriores siguen disponibles.</p>
+      <p class="hint" style="margin:6px 0 0 24px;">Desactivado por defecto. Si lo activas, Vigía compara dominios (incluidos los de enlaces de documentos), marcas y el hash de cada archivo con los análisis guardados guardados en este dispositivo. En archivos compara el hash con tu propio historial guardado en este dispositivo — por ejemplo, para avisarte si un archivo que hoy te llega por correo es exactamente el mismo (mismos bytes) que ya analizaste antes como una app o una descarga distinta. Esta comparación ocurre siempre en tu propio navegador: tu historial nunca sale de aquí, no se envía a ningún sitio, y puedes desactivarlo en cualquier momento.</p>
       <div id="privacy-center-root"></div>
       <p id="pc-status" class="hint" role="status" aria-live="polite" style="margin:10px 0 0;min-height:1.2em;"></p>
       <div style="border-top:1px dashed var(--line);margin:18px 0 14px;"></div>
@@ -1064,7 +1065,7 @@
       <p class="hint">Permitir que cualquier página web lea en segundo plano los SMS o el registro de llamadas de tu teléfono sería, en sí mismo, un enorme riesgo de seguridad. Por eso ni Android ni iOS lo permiten a apps web. Vigía usa en su lugar vías manuales:</p>
       <ol class="hint" style="padding-left:18px;line-height:1.7;margin:8px 0 0;">
         <li><b>Copiar y pegar</b> el texto del SMS o el número recibido (funciona siempre, incluso abriendo este archivo localmente).</li>
-        <li><b>Compartir con un toque:</b> En móviles compatibles puedes compartir un enlace o un mensaje directamente con Vigía. Elige Compartir y busca Vigía entre las aplicaciones disponibles. Si no aparece, copia el contenido y pégalo aquí. El contenido compartido se recibe en tu propio dispositivo y, mientras el Service Worker esté activo, no se envía al servidor que aloja Vigía (si no estuviera activo, el navegador sí podría enviarlo: ver Ajustes → Aplicación). Vigía no abre ningún enlace compartido: solo lo analiza. Abierto como archivo local, esta vía no estará disponible, pero el resto de la app funciona igual.</li>
+        <li><b>Copiar y pegar:</b> Para analizar algo recibido en otra app, cópialo sin abrirlo (mantén pulsado y elige Copiar) y pégalo aquí.</li>
       </ol>
     </details>
 

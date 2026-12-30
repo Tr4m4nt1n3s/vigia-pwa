@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('core/platform@v240');
+(self.__vigiaParts = self.__vigiaParts || []).push('core/platform@v241');
 /* =========================================================================
    v213 — Technical Consolidation (VIGIA_ROADMAP.md). Bloque aislado: si algo aquí fallara, el resto de la app sigue
    funcionando (cada <script> es independiente). Contiene, en un único sitio y con una API pequeña y congelada:

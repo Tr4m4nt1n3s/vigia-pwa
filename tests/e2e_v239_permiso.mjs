@@ -38,7 +38,7 @@ try {
       await permiso.waitFor();
       assert.equal(requests.length,0);
       if(aceptar)await permiso.click();else await p.keyboard.press('Escape');
-      await p.waitForFunction(()=>!document.querySelector('#sms-results .url-intel-btn').hasAttribute('aria-busy'));
+      await p.locator('#sms-results .url-intel-btn:not([aria-busy])').first().waitFor({state:'attached'});
       assert.equal(await permiso.isVisible(),false);
       const resumen=await status.textContent();
       if(aceptar){
@@ -49,7 +49,7 @@ try {
         const cob=await p.evaluate(()=>{const u=document.querySelector('#sms-results .url-intel-btn').dataset.reportUid;const c=assessFindings(reportStore[u].findings,'url').coverage.checks;return Object.fromEntries(c.map(x=>[x.id,x.state]));});
         assert.equal(cob['url.ipgeo'],'failed'); assert.equal(cob['url.dns'],'completed');
         await p.setViewportSize({width:p.viewportSize().width<1024?1440:390,height:900});
-        await p.waitForFunction(()=>document.querySelector('#sms-results .vg-consultas').closest(innerWidth>=1024?'.vg-side':'.vg-main'));
+        await p.locator('#sms-results '+(await p.evaluate(()=>innerWidth>=1024)?'.vg-side':'.vg-main')+' .vg-consultas').first().waitFor({state:'attached'});
         const n=requests.length;
         await root.getByRole('button',{name:'Ver detalles',exact:true}).click();
         const det=root.locator('.vg-resp');

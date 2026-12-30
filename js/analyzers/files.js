@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/files@v240');
+(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/files@v241');
 /* =========================================================================
    MÓDULO 5 — Análisis de archivos: imágenes y documentos ofimáticos/PDF
    ========================================================================= */
@@ -1786,11 +1786,12 @@ function buildDocCoverage(kind, data){
     if(c.reason && !c.catalogFound && !c.objects) struct = `No realizado: ${c.reason}.`;
     else struct = `${{complete:'Completo',partial:'Parcial',unavailable:'No disponible'}[c.state]}: ${imgNum(c.objects)} objeto(s) localizados${c.truncatedObjects?' (límite alcanzado, puede haber más)':''}. Catálogo: ${c.catalogFound ? 'encontrado y recorrido' : (c.catalogConfirmedAbsent ? 'ausencia comprobada dentro de los límites' : 'no localizado dentro de los límites, cobertura no garantizada')}.`;
     rows.push(['Resolución estructural (Catalog/OpenAction/Names/AcroForm)', struct]);
+    if(c.encrypted) rows.push(['Contenido cifrado', 'No legible: textos y flujos protegidos con contraseña quedan fuera de la revisión. Solo se examina la estructura visible.']);
     if(c.objstm) rows.push(['Flujos de objetos comprimidos (/ObjStm)', c.objstm.unavailableApi ? 'No disponible en este navegador.' : `${c.objstm.attempted} encontrado(s), ${c.objstm.decompressed} descomprimido(s) (${c.objstm.objectsFound} objeto(s) recuperados)${c.objstm.failed?`, ${c.objstm.failed} fallido(s)`:''}${c.objstm.skippedLimit?`, ${c.objstm.skippedLimit} omitido(s) por tamaño`:''}.`]);
   } else if(kind === 'ooxml'){
     const c = data.relCoverage;
     rows.push(['Relaciones OOXML (_rels/*.rels)', `${c.filesTotal} archivo(s) de relaciones; ${c.filesParsedDom} interpretado(s) con analizador XML estructural, ${c.filesFallback} con búsqueda de texto de respaldo (XML no válido)${c.filesTooLarge?`, ${c.filesTooLarge} omitido(s) por tamaño anómalo`:''}${c.filesSkippedLimit?`, ${c.filesSkippedLimit} no procesado(s) por superar el límite de archivos`:''}.`]);
-    rows.push(['Macros / objetos incrustados / discordancias', 'Igual que antes de este parche: no se ha modificado esa parte del análisis.']);
+    rows.push(['Macros / objetos incrustados / discordancias', 'No se ejecutan. Los hallazgos de esta revisión, si los hay, figuran en las evidencias; esta fila no acredita una revisión completa.']);
   } else if(kind === 'rtf'){
     const c = data.fieldCoverage;
     rows.push(['Campos ({\\field...\\fldinst...})', `${c.fieldsScanned} grupo(s) de campo localizados y clasificados por su propio contenido${c.fieldsTruncated?' (algún grupo no se pudo delimitar del todo: cobertura parcial)':''}.`]);
@@ -1806,6 +1807,12 @@ function renderDocCoverageBlock(cov){
     <p class="hint vg-mt-1-5">Vigía no ejecuta macros, JavaScript, acciones, formularios, campos, objetos OLE ni destinos externos: solo analiza la estructura del archivo. No se declara este archivo "limpio", "seguro" ni "malicioso" únicamente a partir de estas comprobaciones.</p></div>`;
 }
 
+// Cifrado declarado en la estructura (diccionario trailer o XRef), no por una mención de /Encrypt en el texto.
+function pdfDeclaresEncryption(text){
+  const sinFlujos = text.replace(/\bstream\r?\n[\s\S]*?endstream/g, '');
+  const dicts = (sinFlujos.match(/(?:^|[\r\n])trailer\s*<<[\s\S]{0,4000}?startxref/g) || []).concat((sinFlujos.match(/\d+\s+\d+\s+obj\s*<<[\s\S]{0,2000}?>>\s*(?=stream|endobj)/g) || []).filter(d => /\/Type\s*\/XRef\b/.test(d)));
+  return dicts.some(d => /\/Encrypt\s+\d+\s+\d+\s+R/.test(d.replace(/\((?:\\.|[^\\)])*\)/g, '')));
+}
 async function analyzePdfBytesFull(bytes){
   const kw = analyzePdfBytes(bytes); // escaneo de palabras clave (sin cambios: red de seguridad ya validada)
   const groupShare = { '/JavaScript':'pdf_javascript', '/JS':'pdf_javascript', '/OpenAction':'pdf_openaction', '/EmbeddedFile':'pdf_embedded_files' };
@@ -1814,7 +1821,13 @@ async function analyzePdfBytesFull(bytes){
   const struct = await analyzePdfStructure(bytes, text);
   const findings = kw.findings.filter(f=>f.sev !== 'ok').concat(struct.findings);
   const hyperlinks = new Set([...kw.hyperlinks]);
-  if(findings.filter(f=>f.sev !== 'ok').length === 0){
+  const cifrado = pdfDeclaresEncryption(text);
+  if(cifrado){
+    struct.coverage.state = 'partial'; struct.coverage.encrypted = true;
+    findings.push({ sev:'ok', id:'file.pdf_encrypted', confidence:1, evidence:{ state:'encrypted' }, title:'Revisión parcial del PDF protegido con contraseña',
+      desc:'Solo hemos podido revisar parte del PDF. El contenido está protegido con contraseña. Confirma con quien te lo envió que esperabas este documento.' });
+  }
+  if(!cifrado && findings.filter(f=>f.sev !== 'ok').length === 0){
     findings.push({ sev:'ok', id:'file.pdf_no_risk_keywords', confidence:1, evidence:{}, title:'Sin señales de riesgo en las comprobaciones realizadas',
       desc:'No se encontraron referencias a JavaScript, acciones automáticas, archivos incrustados u otros elementos de riesgo típicos, ni en el escaneo de palabras clave ni en la resolución estructural de Catalog/Names/AcroForm dentro de los límites aplicados. Esto no declara el archivo "limpio" ni "seguro": solo que estas comprobaciones concretas no encontraron nada.' });
   }
@@ -2057,7 +2070,8 @@ async function analyzeOoxmlZipCore(zipCtx, file, bytes){
     // Red de seguridad: busca URLs en texto plano dentro de los XML de contenido principal
     for(const name of names.filter(n=>/\.xml$/i.test(n) && /document\.xml$|sheet\d+\.xml$|slide\d+\.xml$/i.test(n))){
       const xml = await zip.file(name).async('string');
-      extractUrls(xml).forEach(u=>hyperlinks.add(u));
+      // Las declaraciones xmlns son estructura XML, no enlaces del usuario.
+      extractUrls(xml.replace(/<[^>]*>/g, t=>t.replace(/\sxmlns(:[\w.-]+)?\s*=\s*("[^"]*"|'[^']*')/g,''))).forEach(u=>hyperlinks.add(u));
     }
   }
 
@@ -2179,10 +2193,20 @@ function noteFileLinks(findings, links){
   correlateLinkContext(analyzed, '').forEach(f=>{ if(!findings.some(o=>o.id===f.id)) findings.push(f); });
   if(links.length > LINK_MAX_ANALYZED) findings.push(omittedLinksFinding('file', LINK_MAX_ANALYZED, links.length));
 }
+// Riesgo de los enlaces de un documento, aparte de la puntuación del archivo. Origen único para historial e informes. No incluye direcciones.
+function fileLinkRisk(links){
+  if(!links || !links.length) return null;
+  const niveles = links.slice(0,LINK_MAX_ANALYZED).map(u=>{ const r = analyzeSingleUrl(u), s = computeHeadlineScore(r.findings,'url'); return { s, host: r.host, level: presentationFromAssessment(assessFindings(r.findings,'url'), s).level }; });
+  const peor = niveles.reduce((a,b)=>b.s>a.s?b:a);
+  return { level: peor.level, score: peor.s, analyzed: niveles.length, total: links.length, domains: [...new Set([peor.host, ...niveles.map(n=>n.host)].filter(Boolean))].slice(0,20) };
+}
+const fileLinkWarning = x => x && (x.level === 'critico' || x.level === 'alto') ? 'Aviso: contiene un enlace peligroso. No lo abras' : x && x.level === 'medio' ? 'Conviene revisar un enlace del documento. Comprueba quién lo envía' : '';
 function renderFileHyperlinks(hyperlinks){
   if(!hyperlinks || !hyperlinks.length) return '';
-  const analyzed = hyperlinks.slice(0,LINK_MAX_CARDS).map(u=>analyzeSingleUrl(u));
-  return `<div class="result-block"><h3>Hipervínculos encontrados en el documento (${hyperlinks.length})</h3>${analyzed.map(renderUrlResult).join('')}</div>`;
+  // Se ordenan por gravedad antes de recortar: el enlace más grave siempre tiene tarjeta, sin subir el límite.
+  const analyzed = hyperlinks.slice(0,LINK_MAX_ANALYZED).map(u=>analyzeSingleUrl(u)).map((r,i)=>({ r, i, s:computeHeadlineScore(r.findings,'url') })).sort((a,b)=>b.s-a.s).slice(0,LINK_MAX_CARDS);
+  const nota = hyperlinks.length > analyzed.length ? `<p class="hint" role="status">Se muestran ${analyzed.length} de ${hyperlinks.length} enlaces, primero los de más riesgo. Revisados: ${Math.min(hyperlinks.length,LINK_MAX_ANALYZED)}.</p>` : '';
+  return `<div class="result-block"><h3>Hipervínculos encontrados en el documento (${hyperlinks.length})</h3>${nota}${analyzed.map(x=>`<div data-pos="${x.i+1}" data-total="${hyperlinks.length}">${renderUrlResult(x.r, { desdeDocumento:true, posicion:`${x.i+1} de ${hyperlinks.length}` })}</div>`).join('')}</div>`;
 }
 
 document.getElementById('image-analyze-btn').addEventListener('click', async ()=>{
@@ -2270,10 +2294,11 @@ document.getElementById('doc-analyze-btn').addEventListener('click', async ()=>{
     noteFileLinks(res.findings, res.hyperlinks);
     run.done('listo');
     const score = computeHeadlineScore(res.findings, 'archivos');
-    saveHistory('archivo', f.name, score, {hash, findings: res.findings});
+    const enlaces = fileLinkRisk(res.hyperlinks), aviso = fileLinkWarning(enlaces);
+    saveHistory('archivo', f.name, score, {hash, findings: res.findings, enlaces, tags: enlaces && enlaces.domains[0] ? { domain: enlaces.domains[0] } : undefined});
     const uid = 'doc' + Math.random().toString(36).slice(2,10);
     registerReport(uid, {
-      kind:'documento', title:'Informe de análisis de documento', subject:`${f.name} (${res.sig.label}, ${res.sizeKB} KB)`,
+      kind:'documento', linkedRisk: enlaces && { level:enlaces.level, score:enlaces.score, analyzed:enlaces.analyzed, total:enlaces.total }, title: aviso ? aviso + '. Informe de análisis de documento' : 'Informe de análisis de documento', subject:`${f.name} (${res.sig.label}, ${res.sizeKB} KB)`,
       score, findings: res.findings,
       extraTitle: hash ? 'Hash SHA-256' : '', extraText: hash || '',
       disclaimer:'Análisis heurístico de macros, acciones automáticas, relaciones externas e hipervínculos. No sustituye un antivirus ni un sandbox de detonación de documentos.'
@@ -2705,7 +2730,9 @@ function classifyAndAnalyzeQrContentCore(raw){
       // que puede AÑADIR un hallazgo a res.findings (correlación con el Historial, si esa opción
       // está activada). Se renderiza ANTES de heredar los hallazgos en `findings` para que ese
       // hallazgo no se pierda — antes se heredaba primero y se perdía siempre.
-      extraHtml = renderUrlResult(res);
+      res.findings.enlaceDeQr = true;
+      extraHtml = renderUrlResult(res, { desdeQr:true });
+      findings.qrDominio = res.host;
       findings.push(...res.findings);
     } else {
       findings.push(...res.findings);
@@ -2960,9 +2987,10 @@ function classifyAndAnalyzeQrContentCore(raw){
 
 function renderQrOutcome(decodedText, imgLabel){
   const { findings, subType, extraHtml } = classifyAndAnalyzeQrContent(decodedText);
+  findings.coverageOrigin = { type:'qr', detail: subType };
   const score = computeHeadlineScore(findings, 'archivos');
   const shownText = qrDisplaySafe(decodedText); // v206: secretos 2FA / ID de eSIM nunca en pantalla, historial ni informe
-  saveHistory('archivo', 'QR: ' + shownText.slice(0,50), score, {unresolved: hasUnknownDestination(findings), findings});
+  saveHistory('archivo', 'QR: ' + shownText.slice(0,50), score, {unresolved: hasUnknownDestination(findings), findings, tags: findings.qrDominio ? {domain: findings.qrDominio} : undefined});
   const uid = 'qr' + Math.random().toString(36).slice(2,10);
   registerReport(uid, {
     kind:'qr', title:'Informe de análisis de código QR', subject:`${subType}: ${shownText.slice(0,100)}`,
@@ -2970,7 +2998,7 @@ function renderQrOutcome(decodedText, imgLabel){
     extraTitle: shownText !== decodedText ? 'Contenido decodificado (secretos enmascarados)' : 'Contenido decodificado completo', extraText: shownText,
     disclaimer:'Vigía decodifica y analiza el contenido sin abrirlo ni visitarlo automáticamente.'
   });
-  return `<div class="card">
+  return `<div class="card" data-report-uid="${uid}">
     <div class="row vg-row-between">
       <div class="hint" style="flex:1;min-width:200px;">${imgLabel?escapeHtml(imgLabel)+': ':''}Tipo detectado: <b class="vg-strong">${escapeHtml(subType)}</b></div>
       ${exportButtonHtml(uid)}
@@ -2980,7 +3008,7 @@ function renderQrOutcome(decodedText, imgLabel){
     ${renderQrActionPreview(buildQrActionPreview(decodedText))}
     ${renderDimensionBars(computeDimensionScores(findings, 'qr'))}
     <div class="result-block">${renderFindings(findings, 'archivos', subType === 'Enlace (URL)' ? 'url' : 'qr')}</div>
-  </div>${extraHtml}${eiQrSection(uid, decodedText)}`;
+  </div>${subType === 'Enlace (URL)' && extraHtml ? '<section class="vg-qr-link"><h3>Enlace incluido en el QR</h3>' + extraHtml + '</section>' : extraHtml}${eiQrSection(uid, decodedText)}`;
 }
 
 document.getElementById('qr-analyze-btn').addEventListener('click', async ()=>{
@@ -5104,7 +5132,7 @@ async function analyzeArchiveFile(file, opts){   // v234: opts.signal cancela de
    liberación de datos temporales (URLs blob:, informes, cachés de correo) y PDF con datos enmascarados. Ver el bloque «v209» al inicio de los scripts. */
 /* v213 — Technical Consolidation: componentes de terceros autohospedados (vendor/) con respaldo a CDN bajo consentimiento, extracción de cadenas
    en Web Worker para binarios grandes, exportación JSON + indicadores observados (IOC) y pruebas/documentación en tests/ y docs/. Ver el bloque «v213». */
-const VIGIA_BUILD = 'v240'; // versión de esta compilación; el nombre de caché del Service Worker (vigia-shell-v235) debe coincidir
+const VIGIA_BUILD = 'v241'; // versión de esta compilación; el nombre de caché del Service Worker (vigia-shell-v241) debe coincidir
 try{ const vEl = document.getElementById('vigia-version'); if(vEl) vEl.textContent = 'Vigía ' + VIGIA_BUILD; }catch(_){ /* sin pie */ }
 const ARTIFACT_EXT_KINDS = Object.freeze({
   png:'image', jpg:'image', jpeg:'image', gif:'image', bmp:'image', webp:'image', svg:'image',
