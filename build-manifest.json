@@ -1,8 +1,8 @@
 {
   "build": "v242",
-  "buildId": "935a87c8cc4d",
+  "buildId": "d4da7c1bc66f",
   "files": {
-    "index.html": "sha384-riu/4fSJMfALutBFe9O8NwyUSGNoBwJn+DT/UN9RtiaD7twwJ09EhazY3kCwXBg/",
+    "index.html": "sha384-riBq2zOL1LLRTDCcjg0XcbbwsS6ZKs8TgjXyGuEYgwIxgZ1V5Mq3f5y8XSVP/yEl",
     "assets/faro/mar-despejado-dia.svg": "sha384-7TrNchMFMp+KuWRdU5hJUCju4HAoKq/At+oAujHNnCzB+2FpLNxEIsu5mDDwfDnu",
     "assets/faro/mar-despejado-noche.svg": "sha384-7TrNchMFMp+KuWRdU5hJUCju4HAoKq/At+oAujHNnCzB+2FpLNxEIsu5mDDwfDnu",
     "assets/faro/mar-escritorio-sencillo-dia.svg": "sha384-976poza89KZSCMLfrXLJy1Sczzf5Q9c/ckOU/izslHRzpZhOT41AIdSz09aRhjfX",
@@ -51,7 +51,7 @@
     "assets/faro/torre-precaucion-noche.svg": "sha384-UO5Fr/o7yJww7AyfhFhn8/k7pfrJgN/HDEbcjB4Tpx8PZWORHXkRJ7gMzFhXWiQb",
     "assets/faro/torre-sin-datos-dia.svg": "sha384-AhFpDTGcclUAnnOWDA9UAq9I/GVCiQka5Xg5O1taieqz9aU1dcpRZwwqwJazsNg5",
     "assets/faro/torre-sin-datos-noche.svg": "sha384-ZsUlIbBJCUgk/dXGGBtKU/qdsmSjaKN09fvES4TwXHmgG9LeaAT0Op34vLlQaAbr",
-    "css/vigia.css": "sha384-SL8RpxZRozmS6RE1NZNJBhPa/BGJYAkucYSxWeQz6nEC24hFYOlO66zo4MT4lQHc",
+    "css/vigia.css": "sha384-zFeqk+4m3pliQKi9SYKEm/5uIAo2R2Lq1oJxnsl3XLk1qrINgyWD4s5wArR4P3me",
     "fonts/AtkinsonHyperlegibleNext-Bold.woff2": "sha384-4YtkyjfcbUUO+dCpRDsbCnMpuLCUt9Hdahp2Z4VdSCCejWKCtuN2Ye7Yrh61y4uj",
     "fonts/AtkinsonHyperlegibleNext-Medium.woff2": "sha384-7g6VM/qWDSN/I5daEcVS+NCXXZjViNrWgcOdym0+dFd2eFfRz33Zw1Y6WeBXuXia",
     "fonts/AtkinsonHyperlegibleNext-Regular.woff2": "sha384-0J8+eAfhx4Z/cBoKjOO8SNmABU9Vk25s4WPqv9etTJq6YVmPo4k+SJpEyfkhtsoM",
@@ -78,7 +78,7 @@
     "js/boot/antiframe.js": "sha384-RKgXjUVPZyEINTkmBl1XovWJdjR32UKSnDk9bTmN7LCQcEsjVMLguXWhAu614PCk",
     "js/core/platform.js": "sha384-Ld8Kv0qy0gGono8J3iEXK3k3qiJ2/XpNgfzlZTob5tjE++XqxarAksuGlRpRu/5L",
     "js/core/runs.js": "sha384-joy0czife8r4YDIYaV2Ur6pO+bZjWExjO5PVccvZSw4PdCjACP6WHWHiy6BFN+LL",
-    "js/core/utils-scoring.js": "sha384-o3U+Yxwz97gTZCnG7cQrH0hk1nRDFyzfEjOYaoWrMLimY+tl8Oh6eRhiG7D0gY7j",
+    "js/core/utils-scoring.js": "sha384-GJgyFERBrTfUrHfJNnffxOshAtFjlUpCpVWDscIlUA1mBP2JeouInrYZjSHSrV3f",
     "js/modules/export.js": "sha384-/tKakcmG0POr7uye13J3E8Va0xPSACWEzV+arcNgxxr859A894DhFLJ9WQQeoQcf",
     "js/privacy/privacy-center.js": "sha384-q54Fp0+wTIHOHSmaX7Sfu8vdqWvQYlQeC0cj2joT/Q9bCMIBktIiScS03cO5OwVW",
     "js/ui/contact.js": "sha384-ietZOQ9fkMEyRreDeJ97O9PdX/m+HbKMhl3BjgXud6V8iQofdL5qF8FXOerrq4qv",

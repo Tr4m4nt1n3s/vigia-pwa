@@ -1439,7 +1439,7 @@ function saveHistory(kind, subject, score, extra){ // v209: asunto saneado (sin 
       showHistorySaveNotice(lastHistorySave.reason); return null;
     }
     // v233: solo metadatos mínimos. Estado, nivel, cobertura y destino desconocido se guardan por separado y nunca el contenido.
-    const entry = {kind, subject: sanitizeHistorySubject(kind, subject).slice(0,120), score, ts: Date.now()};
+    const entry = {id: (globalThis.crypto && crypto.randomUUID) ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2), kind, subject: sanitizeHistorySubject(kind, subject).slice(0,120), score, ts: Date.now()};
     if(extra && extra.hash) entry.hash = extra.hash;
     if(extra && extra.enlaces) entry.enlaces = extra.enlaces;
     if(extra && extra.tags && extra.tags.domain && !entry.tags) entry.tags = { domain: extra.tags.domain };   // campo nuevo y opcional: las entradas antiguas no lo tienen ni se reescriben
@@ -1546,20 +1546,24 @@ function extractTrackerTags(findings){
   return trackers.length ? [...new Set(trackers)].slice(0,15) : [];
 }
 /* v233 — una fila de historial: etiqueta, marca que se entiende sin color, puntuación y cobertura (todo desde la clasificación central). */
-function renderHistoryRow(h, kindLabel){
+const HISTORY_ICONS = {"url": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M10 14L14 10M8 10L5 13A4 4 0 0 0 11 19L14 16M16 14L19 11A4 4 0 0 0 13 5L10 8\"/></svg>", "email": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 5H21V19H3Z M3 6L12 13L21 6\"/></svg>", "app": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M7 2H17Q19 2 19 4V20Q19 22 17 22H7Q5 22 5 20V4Q5 2 7 2ZM11 18H13\"/></svg>", "sms": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 4H21V17H10L5 21V17H3Z M7 9H17M7 12H13\"/></svg>", "archivo": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M5 2H14L19 7V22H5Z M14 2V7H19M9 12H15M9 16H13\"/></svg>"};
+/* Identidad de un registro: id propio; los antiguos, por su contenido completo (nunca se reescriben). */
+function historyKey(h){ return h.id ? 'id:' + h.id : JSON.stringify(h); }
+function renderHistoryRow(h, kindLabel, n){
   const v = historyVerdict(h), pr = v.presentation;
   const d = new Date(h.ts), ok = !isNaN(d);
   const link = !!(h.enlaces && ['critico','alto'].includes(h.enlaces.level));
-  const key = escapeHtml(JSON.stringify([h.ts, h.kind, h.subject]));
+  const key = escapeHtml(historyKey(h) + '#' + n);
   const notes = (pr.coverage === 'complete' ? '' : ' · ' + pr.coverageLabel) + (pr.destinationUnknown ? ' · Destino sin comprobar' : '');
   const dato = (t, x) => `<div><dt>${t}</dt><dd>${escapeHtml(String(x))}</dd></div>`;
   return `<li><details class="history-item" data-key="${key}" data-category="${pr.category}" data-coverage="${pr.coverage}">
-    <summary><span><b>${escapeHtml(h.subject)}</b>
+    <summary><span class="vg-kind">${HISTORY_ICONS[h.kind] || HISTORY_ICONS.archivo}</span><span><b>${escapeHtml(h.subject)}</b>
       <span class="h-meta">${escapeHtml((kindLabel[h.kind] || String(h.kind)) + (ok ? ' · ' + d.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'}) : '') + notes)}</span>
       <span class="h-verdict" style="color:${v.color};"><span aria-hidden="true">${v.mark} </span>${escapeHtml(v.label)}</span>${link ? '<strong>Aviso: contiene un enlace peligroso</strong>' : ''}</span></summary>
     <dl>${dato('Analizado el', ok ? d.toLocaleString('es-ES') : 'Fecha no registrada')}${dato('Cobertura', pr.coverageLabel || 'Revisión completa')}
     <div class="only-avanzado"><dt>Puntuación</dt><dd>${Number.isFinite(h.score) ? escapeHtml(String(h.score)) : 'No registrada'}</dd></div>
     ${Number.isFinite(h.limitations) ? `<div class="only-avanzado"><dt>Limitaciones</dt><dd>${h.limitations}</dd></div>` : ''}</dl>
+    <button type="button" class="btn ghost history-del" data-del="${escapeHtml(historyKey(h))}">Borrar este análisis</button>
   </details></li>`;
 }
 /* Recuentos en lenguaje llano para el modo Sencillo: categorías excluyentes, siempre suman el total mostrado. */
@@ -1612,6 +1616,9 @@ function renderHistory(){
     if(q && !histNorm([h.subject, kindLabel[h.kind], ...historyDomains(h)].join(' ')).includes(q)) return false;
     return true;
   });
+  const nf = [tipoVal,nivelVal,cobVal,fechaVal].filter(Boolean).length;
+  document.getElementById('history-filter-n').textContent = nf ? ' (' + nf + ')' : '';
+  document.getElementById('history-reset').hidden = !(nf || q);
   const anyFilter = !!(tipoVal||nivelVal||cobVal||fechaVal||q);
   if(countEl){
     countEl.textContent = anyFilter
@@ -1626,6 +1633,7 @@ function renderHistory(){
     el.innerHTML = '<p class="hint">Ningún análisis coincide con estos filtros.</p>';
     return;
   }
+  const seen = {};
   const open = new Set([...el.querySelectorAll('details[open]')].map(x => x.dataset.key));
   const days = new Map();
   [...filtered].sort((x,y) => (y.ts||0) - (x.ts||0)).forEach(h => {
@@ -1634,7 +1642,7 @@ function renderHistory(){
     if(!days.has(name)) days.set(name, []);
     days.get(name).push(h);
   });
-  el.innerHTML = [...days].map(([name, list]) => `<h3 class="vg-day${name === 'Hoy' ? ' is-today' : ''}">${escapeHtml(name)}</h3><ul class="vg-line">${list.map(h => renderHistoryRow(h, kindLabel)).join('')}</ul>`).join('');
+  el.innerHTML = [...days].map(([name, list]) => `<h3 class="vg-day${name === 'Hoy' ? ' is-today' : ''}">${escapeHtml(name)}</h3><ul class="vg-line">${list.map(h => { const k = historyKey(h); seen[k] = (seen[k] || 0) + 1; return renderHistoryRow(h, kindLabel, seen[k]); }).join('')}</ul>`).join('');
   el.querySelectorAll('details').forEach(x => { x.open = open.has(x.dataset.key); });
 }
 function histNorm(t){ return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim(); }
@@ -1646,10 +1654,38 @@ document.getElementById('history-reset').addEventListener('click', () => { ['sea
   const sel = document.getElementById(id);
   if(sel) sel.addEventListener('change', renderHistory);
 });
-document.getElementById('history-clear-btn').addEventListener('click', ()=>{
-  localStorage.removeItem('vigia_history');
-  renderHistory();
-  renderDashboard();
+function historyAsk(title, text, onYes){
+  const d = document.getElementById('history-confirm');
+  document.getElementById('history-confirm-title').textContent = title;
+  document.getElementById('history-confirm-text').textContent = text;
+  document.getElementById('history-confirm-no').onclick = () => d.close();
+  document.getElementById('history-confirm-yes').onclick = () => { d.close(); onYes(); document.getElementById('history-count').focus(); };
+  d.showModal();
+}
+function historyAfterDelete(msg){
+  renderHistory(); renderDashboard();
+  const c = document.getElementById('history-count');
+  c.textContent = msg + (c.textContent ? ' ' + c.textContent : '');
+}
+/* Relee el almacenamiento en el momento de borrar: si no hay una coincidencia única, no se borra nada. */
+function historyDeleteOne(key){
+  try{
+    const list = JSON.parse(localStorage.getItem('vigia_history') || '[]');
+    const hits = list.map((h, i) => h && historyKey(h) === key ? i : -1).filter(i => i >= 0);
+    if(hits.length !== 1) return historyAfterDelete('No se ha borrado nada: el historial ha cambiado o hay registros idénticos.');
+    list.splice(hits[0], 1);
+    localStorage.setItem('vigia_history', JSON.stringify(list));
+    historyAfterDelete('Análisis borrado.');
+  }catch(e){ historyAfterDelete('No se ha podido borrar.'); }
+}
+document.getElementById('history-list').addEventListener('click', e => {
+  const b = e.target.closest('[data-del]');
+  if(b) historyAsk('¿Borrar este análisis?', 'Se borrará solo este registro. No se puede deshacer.', () => historyDeleteOne(b.dataset.del));
+});
+document.getElementById('history-clear-btn').addEventListener('click', () => {
+  historyAsk('¿Borrar todo el historial?', 'Se borrarán todos los análisis guardados, también los que los filtros no muestran. No se puede deshacer.', () => {
+    localStorage.removeItem('vigia_history'); historyAfterDelete('Historial borrado.');
+  });
 });
 const privateModeToggle = document.getElementById('private-mode-toggle');
 function updatePrivateModeChip(){
