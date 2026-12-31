@@ -1785,3 +1785,10 @@ body:not(.mode-avanzado) .vg-side .vg-consultas:not(:has(.vg-consulta:not(.vg-va
 /* v240: las evidencias aplazadas tras «Mostrar más» siguen ocultas también en la lista móvil. */
 .factors-list > [hidden]{display:none;}
 .vg-limite{margin:8px 0 0;font-weight:600;}
+
+/* v242 · brújula e Historial */
+.vg-hero{position:relative;overflow:hidden;border-radius:18px;padding:18px 16px;margin-bottom:14px;background:linear-gradient(110deg,#dcecff,#eef6ff);color:#173a5e}
+.vg-hero .panel-title{color:inherit;margin:0;max-width:62%}
+.vg-hero p{margin:4px 0 0;max-width:55%}
+.vg-hero-art{position:absolute;right:0;top:0;width:38%;height:100%;max-height:130px}
+.theme-dark .vg-hero{background:linear-gradient(110deg,#12304a,#1a4060);color:#e8f3ff}
