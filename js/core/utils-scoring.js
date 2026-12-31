@@ -1441,6 +1441,7 @@ function saveHistory(kind, subject, score, extra){ // v209: asunto saneado (sin 
     // v233: solo metadatos mínimos. Estado, nivel, cobertura y destino desconocido se guardan por separado y nunca el contenido.
     const entry = {id: (globalThis.crypto && crypto.randomUUID) ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2), kind, subject: sanitizeHistorySubject(kind, subject).slice(0,120), score, ts: Date.now()};
     if(extra && extra.hash) entry.hash = extra.hash;
+    if(extra && extra.origin === 'qr') entry.origin = 'qr';   // solo registros nuevos
     if(extra && extra.enlaces) entry.enlaces = extra.enlaces;
     if(extra && extra.tags && extra.tags.domain && !entry.tags) entry.tags = { domain: extra.tags.domain };   // campo nuevo y opcional: las entradas antiguas no lo tienen ni se reescriben
     let unresolved = !!(extra && extra.unresolved);
@@ -1546,9 +1547,11 @@ function extractTrackerTags(findings){
   return trackers.length ? [...new Set(trackers)].slice(0,15) : [];
 }
 /* v233 — una fila de historial: etiqueta, marca que se entiende sin color, puntuación y cobertura (todo desde la clasificación central). */
-const HISTORY_ICONS = {"url": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M10 14L14 10M8 10L5 13A4 4 0 0 0 11 19L14 16M16 14L19 11A4 4 0 0 0 13 5L10 8\"/></svg>", "email": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 5H21V19H3Z M3 6L12 13L21 6\"/></svg>", "app": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M7 2H17Q19 2 19 4V20Q19 22 17 22H7Q5 22 5 20V4Q5 2 7 2ZM11 18H13\"/></svg>", "sms": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 4H21V17H10L5 21V17H3Z M7 9H17M7 12H13\"/></svg>", "archivo": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M5 2H14L19 7V22H5Z M14 2V7H19M9 12H15M9 16H13\"/></svg>"};
+const HISTORY_ICONS = {"qr": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h4v4M14 20v1M21 14v1\"/></svg>", "url": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M10 14L14 10M8 10L5 13A4 4 0 0 0 11 19L14 16M16 14L19 11A4 4 0 0 0 13 5L10 8\"/></svg>", "email": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 5H21V19H3Z M3 6L12 13L21 6\"/></svg>", "app": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M7 2H17Q19 2 19 4V20Q19 22 17 22H7Q5 22 5 20V4Q5 2 7 2ZM11 18H13\"/></svg>", "sms": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 4H21V17H10L5 21V17H3Z M7 9H17M7 12H13\"/></svg>", "archivo": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M5 2H14L19 7V22H5Z M14 2V7H19M9 12H15M9 16H13\"/></svg>"};
 /* Identidad de un registro: id propio; los antiguos, por su contenido completo (nunca se reescriben). */
 function historyKey(h){ return h.id ? 'id:' + h.id : JSON.stringify(h); }
+/* Tipo visible: QR solo con metadato fiable; un registro antiguo sigue siendo Archivo. */
+function historyType(h){ return h.kind === 'archivo' && h.origin === 'qr' ? 'qr' : h.kind; }
 function renderHistoryRow(h, kindLabel, n){
   const v = historyVerdict(h), pr = v.presentation;
   const d = new Date(h.ts), ok = !isNaN(d);
@@ -1557,8 +1560,8 @@ function renderHistoryRow(h, kindLabel, n){
   const notes = (pr.coverage === 'complete' ? '' : ' · ' + pr.coverageLabel) + (pr.destinationUnknown ? ' · Destino sin comprobar' : '');
   const dato = (t, x) => `<div><dt>${t}</dt><dd>${escapeHtml(String(x))}</dd></div>`;
   return `<li><details class="history-item" data-key="${key}" data-category="${pr.category}" data-coverage="${pr.coverage}">
-    <summary><span class="vg-kind">${HISTORY_ICONS[h.kind] || HISTORY_ICONS.archivo}</span><span><b>${escapeHtml(h.subject)}</b>
-      <span class="h-meta">${escapeHtml((kindLabel[h.kind] || String(h.kind)) + (ok ? ' · ' + d.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'}) : '') + notes)}</span>
+    <summary><span class="vg-kind">${HISTORY_ICONS[historyType(h)] || HISTORY_ICONS.archivo}</span><span><b>${escapeHtml(h.subject)}</b>
+      <span class="h-meta">${escapeHtml((kindLabel[historyType(h)] || String(h.kind)) + (ok ? ' · ' + d.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'}) : '') + notes)}</span>
       <span class="h-verdict" style="color:${v.color};"><span aria-hidden="true">${v.mark} </span>${escapeHtml(v.label)}</span>${link ? '<strong>Aviso: contiene un enlace peligroso</strong>' : ''}</span></summary>
     <dl>${dato('Analizado el', ok ? d.toLocaleString('es-ES') : 'Fecha no registrada')}${dato('Cobertura', pr.coverageLabel || 'Revisión completa')}
     <div class="only-avanzado"><dt>Puntuación</dt><dd>${Number.isFinite(h.score) ? escapeHtml(String(h.score)) : 'No registrada'}</dd></div>
@@ -1586,7 +1589,7 @@ function renderHistoryOverview(rows, total, kindLabel, filtros){
   const media = valid.length ? Math.round(valid.reduce((s,h)=>s+h.score,0)/valid.length)+' puntos sobre 100' : '—';
   const excluded = n - valid.length;
   const period = document.getElementById('history-filter-fecha').selectedOptions[0]?.textContent || 'Todo';
-  const kinds = Object.keys(kindLabel).filter(k => cuenta(h => h.kind === k));
+  const kinds = Object.keys(kindLabel).filter(k => cuenta(h => historyType(h) === k));
   const cov = h => historyPresentation(h).coverage;
   const covs = [['complete','Revisión completa'],['partial','Revisión parcial'],['unavailable','Sin datos suficientes'],['unknown','Cobertura no registrada']];
   box.innerHTML = `<div class="ov-top"><div><div class="ov-label">${escapeHtml(period)}</div><h3 tabindex="-1">${n} de ${total} análisis</h3></div>
@@ -1597,7 +1600,7 @@ function renderHistoryOverview(rows, total, kindLabel, filtros){
     <p class="only-avanzado dash-mean hint">Media técnica: <b>${media}</b> (en documentos, solo el archivo), calculada con ${valid.length} de ${n} análisis${excluded ? ` (se excluyen ${excluded} no concluyentes o sin puntuación)` : ''}. Son puntos de la escala de Vigía, no un porcentaje ni una probabilidad.</p>
     <div class="only-avanzado">
       <table class="vg-table"><caption>Actividad por tipo</caption><thead><tr><th scope="col">Tipo</th><th scope="col">Análisis</th><th scope="col">Parciales</th><th scope="col">Sin puntuación</th></tr></thead>
-      <tbody>${kinds.map(k => `<tr><th scope="row">${kindLabel[k]}</th><td>${cifra('tipo', k, cuenta(h => h.kind === k), kindLabel[k])}</td><td>${cuenta(h => h.kind === k && cov(h) === 'partial')}</td><td>${cuenta(h => h.kind === k && !Number.isFinite(h.score))}</td></tr>`).join('')}</tbody></table>
+      <tbody>${kinds.map(k => `<tr><th scope="row">${kindLabel[k]}</th><td>${cifra('tipo', k, cuenta(h => historyType(h) === k), kindLabel[k])}</td><td>${cuenta(h => historyType(h) === k && cov(h) === 'partial')}</td><td>${cuenta(h => historyType(h) === k && !Number.isFinite(h.score))}</td></tr>`).join('')}</tbody></table>
       <h4>Cobertura</h4><ul class="vg-bars">${covs.map(([v,t]) => barra('cobertura', v, t, cuenta(h => cov(h) === v))).join('')}</ul>
     </div>` : '<p class="hint">Ningún análisis coincide con estos filtros.</p>'}`;
 }
@@ -1610,6 +1613,8 @@ document.getElementById('history-overview').addEventListener('click', e => {
   document.getElementById('historial-tab-anteriores').click();
   document.getElementById('history-count').focus();
 });
+const HISTORY_PAGE = 20;
+let historyPage = 0, historyPageFor = '';
 function renderHistory(){
   const el = document.getElementById('history-list');
   if(!el) return;
@@ -1640,7 +1645,7 @@ function renderHistory(){
     if(sumEl) sumEl.innerHTML = '';
     return;
   }
-  const kindLabel = {url:'URL', email:'Correo', app:'App', sms:'SMS/Tel', archivo:'Archivo'};
+  const kindLabel = {url:'URL', email:'Correo', app:'App', sms:'SMS/Tel', archivo:'Archivo', qr:'Código QR'};
   const fTipo = document.getElementById('history-filter-tipo');
   const fNivel = document.getElementById('history-filter-nivel');
   const fCob = document.getElementById('history-filter-cobertura');
@@ -1656,15 +1661,17 @@ function renderHistory(){
   const ayer = new Date(); ayer.setDate(ayer.getDate()-1);
   const filtered = hist.filter(h=>{
     if(!h) return false;
-    if(tipoVal && h.kind !== tipoVal) return false;
+    if(tipoVal && historyType(h) !== tipoVal) return false;
     if(!historyMatchesFilters(h, { nivel:nivelVal, cobertura:cobVal })) return false;   // v233: misma clasificación que la etiqueta
     if(fechaVal === 'hoy' && !isToday(h.ts)) return false;
     if(fechaVal === '7d' && (now - h.ts) > 7*DAY) return false;
     if(fechaVal === '30d' && (now - h.ts) > 30*DAY) return false;
     if(fechaVal === 'ayer' && new Date(h.ts).toDateString() !== ayer.toDateString()) return false;
-    if(q && !histNorm([h.subject, kindLabel[h.kind], ...historyDomains(h)].join(' ')).includes(q)) return false;
+    if(q && !histNorm([h.subject, kindLabel[historyType(h)], ...historyDomains(h)].join(' ')).includes(q)) return false;
     return true;
   });
+  const firma = JSON.stringify([tipoVal,nivelVal,cobVal,fechaVal,q]);
+  if(firma !== historyPageFor){ historyPage = 0; historyPageFor = firma; }
   const nf = [tipoVal,nivelVal,cobVal,fechaVal].filter(Boolean).length;
   document.getElementById('history-filter-n').textContent = nf ? ' (' + nf + ')' : '';
   document.getElementById('history-reset').hidden = !(nf || q);
@@ -1686,7 +1693,9 @@ function renderHistory(){
   const seen = {};
   const open = new Set([...el.querySelectorAll('details[open]')].map(x => x.dataset.key));
   const days = new Map();
-  [...filtered].sort((x,y) => (y.ts||0) - (x.ts||0)).forEach(h => {
+  const pages = Math.ceil(filtered.length / HISTORY_PAGE);
+  historyPage = Math.min(historyPage, pages - 1);
+  [...filtered].sort((x,y) => (y.ts||0) - (x.ts||0)).slice(historyPage * HISTORY_PAGE, (historyPage + 1) * HISTORY_PAGE).forEach(h => {
     const d = new Date(h.ts);
     const name = isNaN(d) ? 'Fecha no registrada' : isToday(h.ts) ? 'Hoy' : d.toDateString() === ayer.toDateString() ? 'Ayer' : d.toLocaleDateString('es-ES',{day:'numeric',month:'long',year:'numeric'});
     if(!days.has(name)) days.set(name, []);
@@ -1694,6 +1703,7 @@ function renderHistory(){
   });
   el.innerHTML = [...days].map(([name, list]) => `<h3 class="vg-day${name === 'Hoy' ? ' is-today' : ''}">${escapeHtml(name)}</h3><ul class="vg-line">${list.map(h => { const k = historyKey(h); seen[k] = (seen[k] || 0) + 1; return renderHistoryRow(h, kindLabel, seen[k]); }).join('')}</ul>`).join('');
   el.querySelectorAll('details').forEach(x => { x.open = open.has(x.dataset.key); });
+  if(pages > 1) el.insertAdjacentHTML('beforeend', `<nav class="vg-pages" aria-label="Páginas del historial"><button type="button" class="btn ghost" data-page="-1"${historyPage ? '' : ' disabled'}>Anterior</button><span>Página ${historyPage + 1} de ${pages}</span><button type="button" class="btn ghost" data-page="1"${historyPage < pages - 1 ? '' : ' disabled'}>Siguiente</button></nav>`);
 }
 function histNorm(t){ return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim(); }
 document.addEventListener('DOMContentLoaded', renderHistory);
@@ -1737,6 +1747,8 @@ function historyDeleteOne(key){
   }catch(e){ historyAfterDelete('No se ha podido borrar.'); }
 }
 document.getElementById('history-list').addEventListener('click', e => {
+  const p = e.target.closest('[data-page]');
+  if(p){ historyPage += Number(p.dataset.page); renderHistory(); const c = document.getElementById('history-count'); c.focus(); c.scrollIntoView({block:'start'}); return; }
   const b = e.target.closest('[data-del]');
   if(b) historyAsk('¿Borrar este análisis?', 'Se borrará solo este registro. No se puede deshacer.', () => historyDeleteOne(b.dataset.del));
 });
@@ -1898,7 +1910,7 @@ function renderDashboard(){ renderHistory(); }
 function renderSelection(rows, empty){
   document.getElementById('dash-empty-state').style.display = empty ? '' : 'none';
   for(const id of ['dash-recent-card','dash-intel-card']) document.getElementById(id).hidden = !rows.length;
-  const kindLabel = {url:'URL', email:'Correo', app:'App', sms:'SMS/Tel', archivo:'Archivo'};
+  const kindLabel = {url:'URL', email:'Correo', app:'App', sms:'SMS/Tel', archivo:'Archivo', qr:'Código QR'};
   document.getElementById('dash-recent-list').innerHTML = rows.length ? '<ul class="vg-line">' + rows.slice(0,8).map(h => renderHistoryRow(h, kindLabel)).join('') + '</ul>' : '';
   renderIntelCenter(rows);
 }

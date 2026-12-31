@@ -1942,3 +1942,4 @@ body:not(.mode-avanzado) .vg-side .vg-consultas:not(:has(.vg-consulta:not(.vg-va
  #history-overview .vg-table th{padding:10px;border-radius:10px}
  #history-overview .vg-table tr{margin-bottom:14px}
 }
+.vg-pages{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}.vg-pages .btn{min-height:44px}

@@ -2990,7 +2990,7 @@ function renderQrOutcome(decodedText, imgLabel){
   findings.coverageOrigin = { type:'qr', detail: subType };
   const score = computeHeadlineScore(findings, 'archivos');
   const shownText = qrDisplaySafe(decodedText); // v206: secretos 2FA / ID de eSIM nunca en pantalla, historial ni informe
-  saveHistory('archivo', 'QR: ' + shownText.slice(0,50), score, {unresolved: hasUnknownDestination(findings), findings, tags: findings.qrDominio ? {domain: findings.qrDominio} : undefined});
+  saveHistory('archivo', 'QR: ' + shownText.slice(0,50), score, {origin:'qr', unresolved: hasUnknownDestination(findings), findings, tags: findings.qrDominio ? {domain: findings.qrDominio} : undefined});
   const uid = 'qr' + Math.random().toString(36).slice(2,10);
   registerReport(uid, {
     kind:'qr', title:'Informe de análisis de código QR', subject:`${subType}: ${shownText.slice(0,100)}`,
