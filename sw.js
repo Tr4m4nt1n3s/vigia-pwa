@@ -128,9 +128,9 @@ const SCOPE_URL  = new URL(self.registration.scope);      // p. ej. https://host
 const SCOPE_PATH = SCOPE_URL.pathname;                    // p. ej. /vigia-pwa/
 
 /* BEGIN INTEGRITY (generado por tools/build.mjs --write; no editar a mano). '' es el documento (index.html). */
-const BUILD_ID = '3eb3e2b51370';
+const BUILD_ID = '935a87c8cc4d';
 const INTEGRITY = {
-  '': 'sha384-dk5LGvY5oW0im2bXbBsMFbOmypLcrSnUwCF4uIRyjnT7foyQnAqHoqqrb1VTFlHR',
+  '': 'sha384-riu/4fSJMfALutBFe9O8NwyUSGNoBwJn+DT/UN9RtiaD7twwJ09EhazY3kCwXBg/',
   'assets/faro/mar-despejado-dia.svg': 'sha384-7TrNchMFMp+KuWRdU5hJUCju4HAoKq/At+oAujHNnCzB+2FpLNxEIsu5mDDwfDnu',
   'assets/faro/mar-despejado-noche.svg': 'sha384-7TrNchMFMp+KuWRdU5hJUCju4HAoKq/At+oAujHNnCzB+2FpLNxEIsu5mDDwfDnu',
   'assets/faro/mar-escritorio-sencillo-dia.svg': 'sha384-976poza89KZSCMLfrXLJy1Sczzf5Q9c/ckOU/izslHRzpZhOT41AIdSz09aRhjfX',
@@ -179,7 +179,7 @@ const INTEGRITY = {
   'assets/faro/torre-precaucion-noche.svg': 'sha384-UO5Fr/o7yJww7AyfhFhn8/k7pfrJgN/HDEbcjB4Tpx8PZWORHXkRJ7gMzFhXWiQb',
   'assets/faro/torre-sin-datos-dia.svg': 'sha384-AhFpDTGcclUAnnOWDA9UAq9I/GVCiQka5Xg5O1taieqz9aU1dcpRZwwqwJazsNg5',
   'assets/faro/torre-sin-datos-noche.svg': 'sha384-ZsUlIbBJCUgk/dXGGBtKU/qdsmSjaKN09fvES4TwXHmgG9LeaAT0Op34vLlQaAbr',
-  'css/vigia.css': 'sha384-l3IQg5PSK62eUdZzvTLVuf7Pejl7CTfpJF6fb7CoahIHc/mnMKJ5gvPo5NGwERq1',
+  'css/vigia.css': 'sha384-SL8RpxZRozmS6RE1NZNJBhPa/BGJYAkucYSxWeQz6nEC24hFYOlO66zo4MT4lQHc',
   'fonts/AtkinsonHyperlegibleNext-Bold.woff2': 'sha384-4YtkyjfcbUUO+dCpRDsbCnMpuLCUt9Hdahp2Z4VdSCCejWKCtuN2Ye7Yrh61y4uj',
   'fonts/AtkinsonHyperlegibleNext-Medium.woff2': 'sha384-7g6VM/qWDSN/I5daEcVS+NCXXZjViNrWgcOdym0+dFd2eFfRz33Zw1Y6WeBXuXia',
   'fonts/AtkinsonHyperlegibleNext-Regular.woff2': 'sha384-0J8+eAfhx4Z/cBoKjOO8SNmABU9Vk25s4WPqv9etTJq6YVmPo4k+SJpEyfkhtsoM',
