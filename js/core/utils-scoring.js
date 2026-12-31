@@ -1577,27 +1577,34 @@ function renderHistoryOverview(rows, total, kindLabel, filtros){
   const box = document.getElementById('history-overview');
   if(!box) return;
   box.hidden = !total;
+  renderSelection(rows,!total);
   const n = rows.length, rc = historyCategoryCounts(rows).counts;
   const cuenta = (fn) => rows.filter(fn).length;
-  const cifra = (campo, valor, num) => num ? `<button type="button" class="vg-num" data-ov="${campo}" data-val="${escapeHtml(valor)}">${num}</button>` : '0';
-  const barra = (campo, valor, texto, num) => `<li><span>${escapeHtml(texto)}</span>${cifra(campo, valor, num)}<progress max="${n || 1}" value="${num}" aria-hidden="true"></progress></li>`;
+  const cifra = (campo, valor, num, etiqueta) => num ? `<button type="button" class="vg-num" aria-label="Ver análisis · ${escapeHtml(etiqueta)} (${num})" data-ov="${campo}" data-val="${escapeHtml(valor)}">${num}</button>` : '<span class="ov-zero">0</span>';
+  const barra = (campo, valor, texto, num) => `<li data-tone="${valor}"><span>${escapeHtml(texto)}</span> ${cifra(campo, valor, num, texto)}<progress max="${n || 1}" value="${num}" aria-hidden="true"></progress></li>`;
+  const valid = rows.filter(h => historyPresentation(h).category !== 'no_concluyente' && Number.isFinite(h.score));
+  const media = valid.length ? Math.round(valid.reduce((s,h)=>s+h.score,0)/valid.length)+' puntos sobre 100' : '—';
+  const excluded = n - valid.length;
+  const period = document.getElementById('history-filter-fecha').selectedOptions[0]?.textContent || 'Todo';
   const kinds = Object.keys(kindLabel).filter(k => cuenta(h => h.kind === k));
   const cov = h => historyPresentation(h).coverage;
   const covs = [['complete','Revisión completa'],['partial','Revisión parcial'],['unavailable','Sin datos suficientes'],['unknown','Cobertura no registrada']];
-  box.innerHTML = `<h3>${n} de ${total} análisis</h3>
+  box.innerHTML = `<div class="ov-top"><div><div class="ov-label">${escapeHtml(period)}</div><h3 tabindex="-1">${n} de ${total} análisis</h3></div>
+    ${n ? `<div class="ov-part">Revisión parcial ${cifra('cobertura','partial', cuenta(h => cov(h) === 'partial'),'Revisión parcial')}</div>` : ''}</div>
     ${filtros ? '<p class="hint">Con los filtros activos. <button type="button" class="btn ghost" data-ov="reset">Quitar filtros</button></p>' : ''}
-    ${n ? `<h4>Por resultado</h4><ul class="vg-bars">${HISTORY_CATEGORY_ORDER.filter(k => rc[k]).map(k => barra('nivel', k, HISTORY_CATEGORY_MARK[k] + ' ' + HISTORY_CATEGORY_LABEL[k], rc[k])).join('')}</ul>
-    <p>Revisiones parciales: ${cifra('cobertura','partial', cuenta(h => cov(h) === 'partial'))}</p>
+    ${n ? `<h4>Por resultado</h4><ul class="vg-bars">${HISTORY_CATEGORY_ORDER.filter(k => rc[k]).map(k => barra('nivel', k, HISTORY_CATEGORY_LABEL[k], rc[k])).join('')}</ul>
+    <p class="hint">Pulsa una cifra enmarcada para ver sus análisis.</p>
+    <p class="only-avanzado dash-mean hint">Media técnica: <b>${media}</b> (en documentos, solo el archivo), calculada con ${valid.length} de ${n} análisis${excluded ? ` (se excluyen ${excluded} no concluyentes o sin puntuación)` : ''}. Son puntos de la escala de Vigía, no un porcentaje ni una probabilidad.</p>
     <div class="only-avanzado">
       <table class="vg-table"><caption>Actividad por tipo</caption><thead><tr><th scope="col">Tipo</th><th scope="col">Análisis</th><th scope="col">Parciales</th><th scope="col">Sin puntuación</th></tr></thead>
-      <tbody>${kinds.map(k => `<tr><th scope="row">${kindLabel[k]}</th><td>${cifra('tipo', k, cuenta(h => h.kind === k))}</td><td>${cuenta(h => h.kind === k && cov(h) === 'partial')}</td><td>${cuenta(h => h.kind === k && !Number.isFinite(h.score))}</td></tr>`).join('')}</tbody></table>
+      <tbody>${kinds.map(k => `<tr><th scope="row">${kindLabel[k]}</th><td>${cifra('tipo', k, cuenta(h => h.kind === k), kindLabel[k])}</td><td>${cuenta(h => h.kind === k && cov(h) === 'partial')}</td><td>${cuenta(h => h.kind === k && !Number.isFinite(h.score))}</td></tr>`).join('')}</tbody></table>
       <h4>Cobertura</h4><ul class="vg-bars">${covs.map(([v,t]) => barra('cobertura', v, t, cuenta(h => cov(h) === v))).join('')}</ul>
     </div>` : '<p class="hint">Ningún análisis coincide con estos filtros.</p>'}`;
 }
 document.getElementById('history-overview').addEventListener('click', e => {
   const b = e.target.closest('[data-ov]');
   if(!b) return;
-  if(b.dataset.ov === 'reset'){ document.getElementById('history-reset').click(); return; }
+  if(b.dataset.ov === 'reset'){ document.getElementById('history-reset').click(); document.querySelector('#history-overview h3')?.focus(); return; }
   document.getElementById('history-filter-' + b.dataset.ov).value = b.dataset.val;
   renderHistory();
   document.getElementById('historial-tab-anteriores').click();
@@ -1610,11 +1617,13 @@ function renderHistory(){
   let unreadable = false;
   try{ hist = JSON.parse(localStorage.getItem('vigia_history')||'[]'); }catch(e){ unreadable = true; }
   if(!Array.isArray(hist)){ hist = []; unreadable = true; }
+  if(!unreadable) hist = hist.filter(h => h && typeof h === "object");
   if(unreadable){
     el.innerHTML = '<p class="hint" role="alert">No se puede leer el historial guardado. No se ha modificado.</p>';
     ['history-count','history-summary'].forEach(id => { document.getElementById(id).textContent = ''; });
     document.getElementById('history-overview').hidden = false;
     document.getElementById('history-overview').innerHTML = el.innerHTML;
+    renderSelection([],false);
     return;
   }
   const countEl = document.getElementById('history-count');
@@ -1885,74 +1894,13 @@ function isToday(ts){
   return d.getFullYear()===now.getFullYear() && d.getMonth()===now.getMonth() && d.getDate()===now.getDate();
 }
 
-function renderDashboard(){
-  const countsEl = document.getElementById('dash-today-counts');
-  const threatsEl = document.getElementById('dash-threats-card');
-  const riskEl = document.getElementById('dash-risk-card');
-  const recentEl = document.getElementById('dash-recent-list');
-  if(!countsEl) return; // el panel aun no esta en el DOM (no deberia pasar, pero por seguridad)
-
-  const hist = getHistory();
-  const today = hist.filter(h => isToday(h.ts));
-
-  // Primera visita real (sin NINGÚN historial, no solo "sin actividad hoy" — eso último es
-  // normal en un usuario habitual y no debe disparar este mensaje): en vez de 3 tarjetas con
-  // ceros y guiones repetidos ("Hoy" a 0, "0 amenazas", "— nivel de riesgo"), un único mensaje
-  // de bienvenida con acción clara. Sugerencia de un experto UX consultado por el usuario.
-  const emptyStateEl = document.getElementById('dash-empty-state');
-  const todayBlockEl = document.getElementById('dash-today-block');
-  const statsBlockEl = document.getElementById('dash-stats-block');
-  const isFirstVisit = hist.length === 0;
-  emptyStateEl.style.display = isFirstVisit ? '' : 'none';
-  todayBlockEl.style.display = isFirstVisit ? 'none' : '';
-  statsBlockEl.style.display = isFirstVisit ? 'none' : '';
-  if(isFirstVisit){
-    recentEl.innerHTML = '';
-    renderIntelCenter(hist);
-    return;
-  }
-
-  // Contadores "Hoy" por tipo
-  countsEl.innerHTML = Object.entries(DASH_KIND_META).map(([kind, meta])=>{
-    const n = today.filter(h => h.kind === kind).length;
-    return `<div class="stat-row"><span><svg aria-hidden="true" style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;vertical-align:-2px;margin-right:6px;color:var(--text-dim);"><use href="#${meta.icon}"></use></svg>${escapeHtml(meta.label)}</span><span class="stat-value">${n}</span></div>`;
-  }).join('');
-
-  // v233: recuentos de hoy con categorías EXCLUYENTES (cada análisis cuenta en una sola; la suma es el total de hoy).
-  const todayCounts = historyCategoryCounts(today);
-  // Amenazas detectadas hoy (riesgo alto o crítico): una cobertura parcial no lo rebaja.
-  const threats = todayCounts.counts.alto + todayCounts.counts.critico;
-  const threatColor = threats > 0 ? 'var(--danger-fill)' : 'var(--safe-fill)';
-  threatsEl.innerHTML = `
-    <div style="font-family:var(--sans);font-size:calc(34px * var(--fs-scale));font-weight:700;color:${threatColor};line-height:1;">${threats}</div>
-    <div class="hint mt vg-mt-1-5">Amenazas detectadas hoy</div>`;
-
-  // Resultados de hoy: en modo Sencillo solo recuentos (sin porcentaje de «riesgo medio»); en modo Técnico, además, una media
-  // técnica con su denominador explicado. Los «no concluyentes» no entran en la media: su puntuación no representa lo comprobado.
-  const conclusive = today.filter(h => historyPresentation(h).category !== 'no_concluyente');
-  const meanPts = conclusive.length ? Math.round(conclusive.reduce((sum,h)=>sum + (Number.isFinite(h.score) ? h.score : 0), 0) / conclusive.length) : null;
-  const countRows = today.length
-    ? HISTORY_CATEGORY_ORDER.map(k => `<li class="dash-count-row" data-category="${k}"><span><span aria-hidden="true">${HISTORY_CATEGORY_MARK[k]} </span>${escapeHtml(HISTORY_CATEGORY_LABEL[k])}</span><b>${todayCounts.counts[k]}</b></li>`).join('')
-    : '';
-  const excluded = today.length - conclusive.length;
-  riskEl.innerHTML = today.length ? `
-    <h3 class="dash-card-title">Resultados de hoy</h3>
-    <ul class="dash-counts" aria-label="Análisis de hoy por resultado; cada análisis cuenta en un solo resultado">${countRows}<li class="dash-count-row dash-count-total"><span>Total de hoy</span><b>${todayCounts.total}</b></li></ul>
-    <p class="hint only-avanzado dash-mean vg-mt-2">Media técnica: <b>${meanPts == null ? '—' : meanPts + ' puntos sobre 100'}</b> <span class=\"hint\">(en documentos, solo el archivo)</span>, calculada con ${conclusive.length} de ${today.length} análisis de hoy${excluded ? ` (se excluyen ${excluded} no concluyente${excluded === 1 ? '' : 's'}, porque su puntuación no refleja lo que no se pudo comprobar)` : ''}. Son puntos de la escala de Vigía, no un porcentaje ni una probabilidad.</p>`
-    : `<h3 class="dash-card-title">Resultados de hoy</h3><div class="hint mt vg-mt-1-5">Sin análisis hoy.</div>`;
-
-  // Últimos análisis (los más recientes de todo el historial, no solo de hoy).
-  // El caso "sin historial" ya no llega aquí: isFirstVisit hace return antes.
+function renderDashboard(){ renderHistory(); }
+function renderSelection(rows, empty){
+  document.getElementById('dash-empty-state').style.display = empty ? '' : 'none';
+  for(const id of ['dash-recent-card','dash-intel-card']) document.getElementById(id).hidden = !rows.length;
   const kindLabel = {url:'URL', email:'Correo', app:'App', sms:'SMS/Tel', archivo:'Archivo'};
-  recentEl.innerHTML = '<ul class="vg-line">' + hist.slice(0,8).map(h => renderHistoryRow(h, kindLabel)).join('') + '</ul>';
-
-  // "Accesos rápidos" vivía aquí antes de que existiera la pestaña "Analizar" dedicada a
-  // exactamente eso; se retiró de Mis análisis por redundante (dos caminos al mismo sitio
-  // dentro de una barra de 5 pestañas es ruido, no ayuda). El hueco que dejó el CTA en el
-  // primer uso (sin historial) ya lo cubre la propia pestaña "Inicio", que es la de entrada
-  // por defecto y no depende de que el usuario llegue primero a Mis análisis.
-
-  renderIntelCenter(hist);
+  document.getElementById('dash-recent-list').innerHTML = rows.length ? '<ul class="vg-line">' + rows.slice(0,8).map(h => renderHistoryRow(h, kindLabel)).join('') + '</ul>' : '';
+  renderIntelCenter(rows);
 }
 
 /* ---------------- Patrones detectados (antes "Centro de Inteligencia" — mini-SIEM sobre el historial local, renombrado en la auditoría UX a un nombre que describe lo que hace, no el concepto técnico que lo inspira) ---------------- */

@@ -1236,16 +1236,6 @@
         <button class="btn dash-goto-tab" data-tab="inicio">Hacer mi primer análisis</button>
       </div>
 
-      <div class="card" id="dash-today-block">
-        <h3 class="vg-eyebrow">Hoy</h3>
-        <div id="dash-today-counts"></div>
-      </div>
-
-      <div class="subgrid" id="dash-stats-block">
-        <div class="card vg-center" id="dash-threats-card"></div>
-        <div class="card vg-center" id="dash-risk-card"></div>
-      </div>
-
       <details class="card" id="dash-intel-card">
         <summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:flex-start;">
           <div>
@@ -1253,14 +1243,14 @@
             <p class="hint" style="margin:4px 0 0;font-size:calc(11.5px * var(--fs-scale));">Elementos que se repiten en tus análisis: dominios, IPs, remitentes…</p>
           </div>
         </summary>
-        <p class="hint" style="font-size:calc(12px * var(--fs-scale));margin:12px 0;">Se recalculan a partir de tus últimas 300 entradas guardadas en este navegador. Nada de esto se envía a ningún sitio.</p>
+        <p class="hint" style="font-size:calc(12px * var(--fs-scale));margin:12px 0;">Se calculan con los análisis de esta selección. Nada de esto se envía a ningún sitio.</p>
         <div class="subgrid" id="dash-intel-grid" style="gap:10px;"></div>
       </details>
 
       <div class="card" id="dash-recent-card">
         <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:6px;">
           <h3 style="font-family:var(--sans);font-size:calc(12.5px * var(--fs-scale));color:var(--text-dim);text-transform:uppercase;letter-spacing:.06em;margin:0;">Últimos análisis</h3>
-          <button class="btn ghost dash-goto-tab" data-tab="historial" data-submode="anteriores" style="padding:6px 12px;font-size:calc(11px * var(--fs-scale));">Ver historial completo<svg class="vg-arrow vg-arrow--text" aria-hidden="true" focusable="false"><use href="#icon-arrow-right"></use></svg></button>
+          <button class="btn ghost dash-goto-tab" data-tab="historial" data-submode="anteriores" style="padding:6px 12px;font-size:calc(11px * var(--fs-scale));">Ver selección<svg class="vg-arrow vg-arrow--text" aria-hidden="true" focusable="false"><use href="#icon-arrow-right"></use></svg></button>
         </div>
         <div id="dash-recent-list"></div>
       </div>

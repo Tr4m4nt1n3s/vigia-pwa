@@ -102,18 +102,19 @@ await setFilter('history-filter-cobertura', ''); await setFilter('history-filter
 // 2 · Resumen diario: Sencillo sin porcentaje; Técnico con media y denominador
 // ------------------------------------------------------------------------------------------------
 await ev(() => { setResultMode('basico'); renderDashboard(); activateTab('historial', 'resumen'); });
-const dashRisk = async () => ({ text: (await p.textContent('#dash-risk-card')).replace(/\s+/g, ' '), meanVisible: await p.$eval('#dash-risk-card .dash-mean', e => getComputedStyle(e).display !== 'none') });
+const dashRisk = async () => ({ text: (await p.textContent('#history-overview')).replace(/\s+/g, ' '), meanVisible: await p.$eval('#history-overview .dash-mean', e => getComputedStyle(e).display !== 'none') });
 let d = await dashRisk();
 ok('Sencillo: sin porcentaje de riesgo medio', !/%/.test(d.text) && !/Nivel medio/i.test(d.text), d.text);
-ok('Sencillo: recuentos excluyentes que suman el total de hoy (5)', /No concluyente\s*3/.test(d.text) && /Riesgo medio\s*1/.test(d.text) && /Sin señales relevantes\s*1/.test(d.text) && /Total de hoy\s*5/.test(d.text), d.text);
+ok('Sencillo: recuentos excluyentes que suman el total de hoy (5)', /No concluyente\s*3/.test(d.text) && /Riesgo medio\s*1/.test(d.text) && /Sin señales relevantes\s*1/.test(d.text) && /5 de 5 análisis/.test(d.text), d.text);
 ok('Sencillo: la media técnica no se muestra', !d.meanVisible);
-const counts = await p.$$eval('#dash-risk-card .dash-count-row:not(.dash-count-total)', els => els.map(e => +e.querySelector('b').textContent));
+const counts = await p.$$eval('#history-overview > .vg-bars li', els => els.map(e => +e.querySelector('progress').value));
 ok('las categorías excluyentes suman 5', counts.reduce((a, c) => a + c, 0) === 5, counts);
 await ev(() => setResultMode('avanzado'));
 d = await dashRisk();
 ok('Técnico: la media se muestra con su denominador (2 de 5, 3 excluidos)', d.meanVisible && /2 de 5 análisis/.test(d.text) && /se excluyen 3 no concluyentes/.test(d.text) && /no un porcentaje ni una probabilidad/.test(d.text), d.text);
 ok('Técnico: media = (puntuación media + 0) / 2', new RegExp('Media técnica: ' + Math.round(seeded.midScore / 2) + ' puntos sobre 100').test(d.text), [d.text, seeded.midScore]);
-const threatsText = await p.textContent('#dash-threats-card');
+const sumHigh = () => String(Array.from(document.querySelectorAll('#history-overview > .vg-bars :is([data-tone="critico"],[data-tone="alto"]) progress')).reduce((n,e)=>n+e.value,0));
+const threatsText = await ev(sumHigh);
 ok('amenazas de hoy: 0 (el riesgo medio no cuenta)', /^\s*0/.test(threatsText), threatsText);
 const dist = await ev(() => computeIntel(getHistory()).risk);
 ok('distribución global usa la misma clasificación (suma 5)', dist.no_concluyente === 3 && dist.medio === 1 && dist.ninguno === 1 && Object.values(dist).reduce((a, c) => a + c, 0) === 5, dist);
@@ -163,7 +164,7 @@ ok('«No concluyente» NO incluye el riesgo alto parcial', (await rows()).length
 await setFilter('history-filter-nivel', ''); await setFilter('history-filter-cobertura', 'partial');
 ok('filtro de cobertura parcial lo devuelve (independiente del nivel)', (await rows()).length === 1);
 await setFilter('history-filter-cobertura', '');
-const dashHp = await ev(() => { renderDashboard(); return document.getElementById('dash-threats-card').textContent.trim(); });
+await ev(()=>renderDashboard()); const dashHp = await ev(sumHigh);
 ok('«amenazas de hoy» lo cuenta aunque la cobertura sea parcial', /^1/.test(dashHp), dashHp);
 const jsonHp = await ev(() => { const f = analyzeSingleUrl('https://example.com/' + 'a'.repeat(9000)).findings.concat([{ id: 'test.high_signal', sev: 'high', dim: 'threat', title: 'x', desc: 'x' }, { id: 'test.high_signal_2', sev: 'high', dim: 'authenticity', title: 'x', desc: 'x' }]); return VigiaExport.buildReport({ kind: 'url', title: 't', subject: 's', ts: Date.now(), score: computeHeadlineScore(f, 'url'), findings: f }, {}).assessment.presentation; });
 ok('exportación: riesgo alto con cobertura parcial', ['alto', 'critico'].includes(jsonHp.category) && jsonHp.coverage === 'partial', jsonHp);
