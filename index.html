@@ -1237,20 +1237,21 @@
       </div>
 
       <details class="card" id="dash-intel-card">
-        <summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:flex-start;">
-          <div>
-            <h3 style="font-family:var(--sans);font-size:calc(13px * var(--fs-scale));color:var(--text);text-transform:uppercase;letter-spacing:.06em;margin:0;"><svg aria-hidden="true" class="vg-icon"><use href="#icon-repeat"></use></svg>Patrones detectados</h3>
-            <p class="hint" style="margin:4px 0 0;font-size:calc(11.5px * var(--fs-scale));">Elementos que se repiten en tus análisis: dominios, IPs, remitentes…</p>
-          </div>
+        <summary>
+          <svg class="bit-symbol vg-icon" aria-hidden="true"><use href="#icon-repeat"></use></svg>
+          <span><strong class="bit-title"><span class="only-basico">¿Qué se repite?</span><span class="only-avanzado">Patrones de la selección</span></strong>
+            <span class="bit-caption only-basico">Compara direcciones, remitentes y archivos.</span>
+            <span class="bit-caption only-avanzado">Dominios, IP, remitentes y coincidencias entre módulos.</span>
+          </span>
         </summary>
-        <p class="hint" style="font-size:calc(12px * var(--fs-scale));margin:12px 0;">Se calculan con los análisis de esta selección. Nada de esto se envía a ningún sitio.</p>
-        <div class="subgrid" id="dash-intel-grid" style="gap:10px;"></div>
+        <p class="bit-caption">Vigía compara los análisis filtrados en este dispositivo. No envía estos datos.</p>
+        <div class="subgrid" id="dash-intel-grid"></div>
       </details>
 
-      <div class="card" id="dash-recent-card">
-        <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:6px;">
-          <h3 style="font-family:var(--sans);font-size:calc(12.5px * var(--fs-scale));color:var(--text-dim);text-transform:uppercase;letter-spacing:.06em;margin:0;">Últimos análisis</h3>
-          <button class="btn ghost dash-goto-tab" data-tab="historial" data-submode="anteriores" style="padding:6px 12px;font-size:calc(11px * var(--fs-scale));">Ver selección<svg class="vg-arrow vg-arrow--text" aria-hidden="true" focusable="false"><use href="#icon-arrow-right"></use></svg></button>
+      <div id="dash-recent-card">
+        <div class="bit-heading">
+          <h3 class="bit-title"><svg aria-hidden="true" class="vg-icon"><use href="#icon-clock"></use></svg>Últimos análisis</h3>
+          <button type="button" class="dash-goto-tab" data-tab="historial" data-submode="anteriores" aria-label="Ver lista de análisis con los filtros actuales">Ver lista<svg class="vg-icon" aria-hidden="true" focusable="false"><use href="#icon-arrow-right"></use></svg></button>
         </div>
         <div id="dash-recent-list"></div>
       </div>
