@@ -1902,3 +1902,12 @@ body:not(.mode-avanzado) .vg-side .vg-consultas:not(:has(.vg-consulta:not(.vg-va
  #panel-historial .vg-chips{margin-top:8px}
  #history-list summary{padding:9px;gap:6px}
 }
+
+/* v242 r3 · resumen del Historial */
+.vg-bars{list-style:none;padding:0;margin:0}
+.vg-bars li{display:grid;grid-template-columns:1fr auto;gap:2px 8px;align-items:center;margin-bottom:8px}
+.vg-bars progress{grid-column:1/-1;width:100%;height:8px}
+.vg-num{min-width:44px;min-height:44px;border:1px solid var(--text-dim);border-radius:10px;background:transparent;color:inherit;font:inherit;font-weight:700;cursor:pointer}
+.vg-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:.9em}
+.vg-table th,.vg-table td{text-align:left;padding:4px 2px;border-bottom:1px solid var(--text-dim);overflow-wrap:anywhere}
+@media (max-width:520px){.vg-table thead{position:absolute;left:-999px}.vg-table tr,.vg-table th,.vg-table td{display:block}.vg-table td:nth-of-type(1)::before{content:"Análisis: "}.vg-table td:nth-of-type(2)::before{content:"Parciales: "}.vg-table td:nth-of-type(3)::before{content:"Sin puntuación: "}}

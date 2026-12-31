@@ -1563,7 +1563,7 @@ function renderHistoryRow(h, kindLabel, n){
     <dl>${dato('Analizado el', ok ? d.toLocaleString('es-ES') : 'Fecha no registrada')}${dato('Cobertura', pr.coverageLabel || 'Revisión completa')}
     <div class="only-avanzado"><dt>Puntuación</dt><dd>${Number.isFinite(h.score) ? escapeHtml(String(h.score)) : 'No registrada'}</dd></div>
     ${Number.isFinite(h.limitations) ? `<div class="only-avanzado"><dt>Limitaciones</dt><dd>${h.limitations}</dd></div>` : ''}</dl>
-    <button type="button" class="btn ghost history-del" data-del="${escapeHtml(historyKey(h))}">Borrar este análisis</button>
+    ${n ? `<button type="button" class="btn ghost history-del" data-del="${escapeHtml(historyKey(h))}">Borrar este análisis</button>` : ''}
   </details></li>`;
 }
 /* Recuentos en lenguaje llano para el modo Sencillo: categorías excluyentes, siempre suman el total mostrado. */
@@ -1572,12 +1572,51 @@ function renderHistoryCounts(list){
   const parts = HISTORY_CATEGORY_ORDER.filter(k => counts[k] > 0).map(k => HISTORY_CATEGORY_MARK[k] + ' ' + HISTORY_CATEGORY_LABEL[k] + ': ' + counts[k]);
   return { total, text: parts.join(' · '), counts };
 }
+/* v242 — Resumen B (Sencillo) y C (Técnico, con only-avanzado) sobre los mismos registros filtrados que la lista. */
+function renderHistoryOverview(rows, total, kindLabel, filtros){
+  const box = document.getElementById('history-overview');
+  if(!box) return;
+  box.hidden = !total;
+  const n = rows.length, rc = historyCategoryCounts(rows).counts;
+  const cuenta = (fn) => rows.filter(fn).length;
+  const cifra = (campo, valor, num) => num ? `<button type="button" class="vg-num" data-ov="${campo}" data-val="${escapeHtml(valor)}">${num}</button>` : '0';
+  const barra = (campo, valor, texto, num) => `<li><span>${escapeHtml(texto)}</span>${cifra(campo, valor, num)}<progress max="${n || 1}" value="${num}" aria-hidden="true"></progress></li>`;
+  const kinds = Object.keys(kindLabel).filter(k => cuenta(h => h.kind === k));
+  const cov = h => historyPresentation(h).coverage;
+  const covs = [['complete','Revisión completa'],['partial','Revisión parcial'],['unavailable','Sin datos suficientes'],['unknown','Cobertura no registrada']];
+  box.innerHTML = `<h3>${n} de ${total} análisis</h3>
+    ${filtros ? '<p class="hint">Con los filtros activos. <button type="button" class="btn ghost" data-ov="reset">Quitar filtros</button></p>' : ''}
+    ${n ? `<h4>Por resultado</h4><ul class="vg-bars">${HISTORY_CATEGORY_ORDER.filter(k => rc[k]).map(k => barra('nivel', k, HISTORY_CATEGORY_MARK[k] + ' ' + HISTORY_CATEGORY_LABEL[k], rc[k])).join('')}</ul>
+    <p>Revisiones parciales: ${cifra('cobertura','partial', cuenta(h => cov(h) === 'partial'))}</p>
+    <div class="only-avanzado">
+      <table class="vg-table"><caption>Actividad por tipo</caption><thead><tr><th scope="col">Tipo</th><th scope="col">Análisis</th><th scope="col">Parciales</th><th scope="col">Sin puntuación</th></tr></thead>
+      <tbody>${kinds.map(k => `<tr><th scope="row">${kindLabel[k]}</th><td>${cifra('tipo', k, cuenta(h => h.kind === k))}</td><td>${cuenta(h => h.kind === k && cov(h) === 'partial')}</td><td>${cuenta(h => h.kind === k && !Number.isFinite(h.score))}</td></tr>`).join('')}</tbody></table>
+      <h4>Cobertura</h4><ul class="vg-bars">${covs.map(([v,t]) => barra('cobertura', v, t, cuenta(h => cov(h) === v))).join('')}</ul>
+    </div>` : '<p class="hint">Ningún análisis coincide con estos filtros.</p>'}`;
+}
+document.getElementById('history-overview').addEventListener('click', e => {
+  const b = e.target.closest('[data-ov]');
+  if(!b) return;
+  if(b.dataset.ov === 'reset'){ document.getElementById('history-reset').click(); return; }
+  document.getElementById('history-filter-' + b.dataset.ov).value = b.dataset.val;
+  renderHistory();
+  document.getElementById('historial-tab-anteriores').click();
+  document.getElementById('history-count').focus();
+});
 function renderHistory(){
   const el = document.getElementById('history-list');
   if(!el) return;
   let hist = [];
-  try{ hist = JSON.parse(localStorage.getItem('vigia_history')||'[]'); }catch(e){}
-  if(!Array.isArray(hist)) hist = [];
+  let unreadable = false;
+  try{ hist = JSON.parse(localStorage.getItem('vigia_history')||'[]'); }catch(e){ unreadable = true; }
+  if(!Array.isArray(hist)){ hist = []; unreadable = true; }
+  if(unreadable){
+    el.innerHTML = '<p class="hint" role="alert">No se puede leer el historial guardado. No se ha modificado.</p>';
+    ['history-count','history-summary'].forEach(id => { document.getElementById(id).textContent = ''; });
+    document.getElementById('history-overview').hidden = false;
+    document.getElementById('history-overview').innerHTML = el.innerHTML;
+    return;
+  }
   const countEl = document.getElementById('history-count');
   const sumEl = document.getElementById('history-summary');
   const offEl = document.getElementById('history-off-note');
@@ -1586,6 +1625,7 @@ function renderHistory(){
     offEl.textContent = isPrivateMode() ? 'Historial desactivado. Solo ves los análisis guardados antes.' : '';
   }
   if(!hist.length){
+    renderHistoryOverview([], 0, {}, false);
     el.innerHTML = '<p class="hint">Todavía no hay análisis guardados.' + (isPrivateMode() ? ' El historial está desactivado: puedes activarlo en Ajustes → «No guardar historial» (desmárcalo). Si lo activas, se guarda un resumen de cada análisis durante el tiempo y hasta el máximo que elijas.' : '') + '</p>';
     if(countEl) countEl.textContent = '';
     if(sumEl) sumEl.innerHTML = '';
@@ -1620,6 +1660,7 @@ function renderHistory(){
   document.getElementById('history-filter-n').textContent = nf ? ' (' + nf + ')' : '';
   document.getElementById('history-reset').hidden = !(nf || q);
   const anyFilter = !!(tipoVal||nivelVal||cobVal||fechaVal||q);
+  renderHistoryOverview(filtered, hist.length, kindLabel, anyFilter);
   if(countEl){
     countEl.textContent = anyFilter
       ? `Mostrando ${filtered.length} de ${hist.length} análisis`
@@ -1903,7 +1944,7 @@ function renderDashboard(){
   // Últimos análisis (los más recientes de todo el historial, no solo de hoy).
   // El caso "sin historial" ya no llega aquí: isFirstVisit hace return antes.
   const kindLabel = {url:'URL', email:'Correo', app:'App', sms:'SMS/Tel', archivo:'Archivo'};
-  recentEl.innerHTML = hist.slice(0,8).map(h => renderHistoryRow(h, kindLabel)).join('');
+  recentEl.innerHTML = '<ul class="vg-line">' + hist.slice(0,8).map(h => renderHistoryRow(h, kindLabel)).join('') + '</ul>';
 
   // "Accesos rápidos" vivía aquí antes de que existiera la pestaña "Analizar" dedicada a
   // exactamente eso; se retiró de Mis análisis por redundante (dos caminos al mismo sitio
