@@ -55,7 +55,8 @@ const hist = () => ev(() => JSON.parse(localStorage.getItem('vigia_history')));
 let h = await hist();
 ok('se guardan 5 entradas', h.length === 5, h.length);
 // Metadatos mínimos
-const allowed = new Set(['kind', 'subject', 'score', 'ts', 'hash', 'coverage', 'limitations', 'status', 'level', 'unresolved', 'tags']);
+ok('Cada análisis nuevo tiene un identificador local único', new Set(h.map(e=>e.id)).size===h.length && h.every(e=>typeof e.id==='string' && /^[a-z0-9-]{8,64}$/i.test(e.id)));
+const allowed = new Set(['id', 'kind', 'subject', 'score', 'ts', 'hash', 'coverage', 'limitations', 'status', 'level', 'unresolved', 'tags']);
 ok('solo metadatos mínimos (sin hallazgos ni contenido)', h.every(e => Object.keys(e).every(k => allowed.has(k)) && !('findings' in e) && !('desc' in e)), h[0]);
 ok('estado, nivel, cobertura y destino se guardan por separado', h.every(e => ['signals', 'no_signals', 'indeterminate'].includes(e.status) && typeof e.level === 'string' && ['complete', 'partial', 'unavailable'].includes(e.coverage)), h.map(e => [e.status, e.level, e.coverage, !!e.unresolved]));
 const byDomain = d => h.find(e => e.tags && e.tags.domain === d);
@@ -66,7 +67,10 @@ ok('sin señales: estado sin señales con cobertura completa', byDomain('sin-sen
 // Pestaña de historial y filtros
 await ev(() => activateTab('historial', 'anteriores'));
 const rows = async () => p.$$eval('#history-list .history-item', els => els.map(e => ({ cat: e.dataset.category, cov: e.dataset.coverage, text: e.textContent.replace(/\s+/g, ' ').trim() })));
-const setFilter = async (id, v) => { await p.selectOption('#' + id, v); };
+const setFilter = async (id, v) => {
+  if(!(await p.locator('#history-filters').evaluate(el=>el.open))) await p.locator('#history-filters > summary').click();
+  await p.selectOption('#' + id, v);
+};
 const filterCount = async v => { await setFilter('history-filter-nivel', v); return (await rows()).length; };
 ok('filtro «Sin señales relevantes» devuelve 1', await filterCount('ninguno') === 1);
 ok('filtro «No concluyente» devuelve 3', await filterCount('no_concluyente') === 3);

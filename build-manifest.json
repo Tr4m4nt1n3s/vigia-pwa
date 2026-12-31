@@ -1,6 +1,6 @@
 {
   "build": "v242",
-  "buildId": "47fabc1ee871",
+  "buildId": "ce89a68d9940",
   "files": {
     "index.html": "sha384-riBq2zOL1LLRTDCcjg0XcbbwsS6ZKs8TgjXyGuEYgwIxgZ1V5Mq3f5y8XSVP/yEl",
     "assets/faro/mar-despejado-dia.svg": "sha384-7TrNchMFMp+KuWRdU5hJUCju4HAoKq/At+oAujHNnCzB+2FpLNxEIsu5mDDwfDnu",
@@ -51,7 +51,7 @@
     "assets/faro/torre-precaucion-noche.svg": "sha384-UO5Fr/o7yJww7AyfhFhn8/k7pfrJgN/HDEbcjB4Tpx8PZWORHXkRJ7gMzFhXWiQb",
     "assets/faro/torre-sin-datos-dia.svg": "sha384-AhFpDTGcclUAnnOWDA9UAq9I/GVCiQka5Xg5O1taieqz9aU1dcpRZwwqwJazsNg5",
     "assets/faro/torre-sin-datos-noche.svg": "sha384-ZsUlIbBJCUgk/dXGGBtKU/qdsmSjaKN09fvES4TwXHmgG9LeaAT0Op34vLlQaAbr",
-    "css/vigia.css": "sha384-zFeqk+4m3pliQKi9SYKEm/5uIAo2R2Lq1oJxnsl3XLk1qrINgyWD4s5wArR4P3me",
+    "css/vigia.css": "sha384-UZWe1Nxn/vXMTUioI3n8numTPyDCYos5pBSooZRRAbnPlqYZ61btbgIvCUgceBqw",
     "fonts/AtkinsonHyperlegibleNext-Bold.woff2": "sha384-4YtkyjfcbUUO+dCpRDsbCnMpuLCUt9Hdahp2Z4VdSCCejWKCtuN2Ye7Yrh61y4uj",
     "fonts/AtkinsonHyperlegibleNext-Medium.woff2": "sha384-7g6VM/qWDSN/I5daEcVS+NCXXZjViNrWgcOdym0+dFd2eFfRz33Zw1Y6WeBXuXia",
     "fonts/AtkinsonHyperlegibleNext-Regular.woff2": "sha384-0J8+eAfhx4Z/cBoKjOO8SNmABU9Vk25s4WPqv9etTJq6YVmPo4k+SJpEyfkhtsoM",
@@ -78,7 +78,7 @@
     "js/boot/antiframe.js": "sha384-RKgXjUVPZyEINTkmBl1XovWJdjR32UKSnDk9bTmN7LCQcEsjVMLguXWhAu614PCk",
     "js/core/platform.js": "sha384-Ld8Kv0qy0gGono8J3iEXK3k3qiJ2/XpNgfzlZTob5tjE++XqxarAksuGlRpRu/5L",
     "js/core/runs.js": "sha384-joy0czife8r4YDIYaV2Ur6pO+bZjWExjO5PVccvZSw4PdCjACP6WHWHiy6BFN+LL",
-    "js/core/utils-scoring.js": "sha384-GrLWbPQ9kA8ourlzzJ/i8726ctAuu2UXXmiaco9M1vbZJDMBtHEq4fRjDUUmfFKb",
+    "js/core/utils-scoring.js": "sha384-dv43/XbgEvqrfWwFBKErS5P6L5MYPLozRkg069Dd2soTLWZAzNuaHKoz2fwc1f25",
     "js/modules/export.js": "sha384-/tKakcmG0POr7uye13J3E8Va0xPSACWEzV+arcNgxxr859A894DhFLJ9WQQeoQcf",
     "js/privacy/privacy-center.js": "sha384-q54Fp0+wTIHOHSmaX7Sfu8vdqWvQYlQeC0cj2joT/Q9bCMIBktIiScS03cO5OwVW",
     "js/ui/contact.js": "sha384-ietZOQ9fkMEyRreDeJ97O9PdX/m+HbKMhl3BjgXud6V8iQofdL5qF8FXOerrq4qv",

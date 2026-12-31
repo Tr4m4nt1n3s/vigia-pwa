@@ -1583,7 +1583,7 @@ function renderHistory(){
   const offEl = document.getElementById('history-off-note');
   if(offEl){
     offEl.hidden = !isPrivateMode();
-    offEl.textContent = isPrivateMode() ? 'El historial está desactivado («No guardar historial»): los análisis nuevos no se guardan. Lo que ya había guardado sigue aquí hasta que lo borres.' : '';
+    offEl.textContent = isPrivateMode() ? 'Historial desactivado. Solo ves los análisis guardados antes.' : '';
   }
   if(!hist.length){
     el.innerHTML = '<p class="hint">Todavía no hay análisis guardados.' + (isPrivateMode() ? ' El historial está desactivado: puedes activarlo en Ajustes → «No guardar historial» (desmárcalo). Si lo activas, se guarda un resumen de cada análisis durante el tiempo y hasta el máximo que elijas.' : '') + '</p>';
