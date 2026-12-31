@@ -128,7 +128,7 @@ const SCOPE_URL  = new URL(self.registration.scope);      // p. ej. https://host
 const SCOPE_PATH = SCOPE_URL.pathname;                    // p. ej. /vigia-pwa/
 
 /* BEGIN INTEGRITY (generado por tools/build.mjs --write; no editar a mano). '' es el documento (index.html). */
-const BUILD_ID = 'd4da7c1bc66f';
+const BUILD_ID = '47fabc1ee871';
 const INTEGRITY = {
   '': 'sha384-riBq2zOL1LLRTDCcjg0XcbbwsS6ZKs8TgjXyGuEYgwIxgZ1V5Mq3f5y8XSVP/yEl',
   'assets/faro/mar-despejado-dia.svg': 'sha384-7TrNchMFMp+KuWRdU5hJUCju4HAoKq/At+oAujHNnCzB+2FpLNxEIsu5mDDwfDnu',
@@ -206,7 +206,7 @@ const INTEGRITY = {
   'js/boot/antiframe.js': 'sha384-RKgXjUVPZyEINTkmBl1XovWJdjR32UKSnDk9bTmN7LCQcEsjVMLguXWhAu614PCk',
   'js/core/platform.js': 'sha384-Ld8Kv0qy0gGono8J3iEXK3k3qiJ2/XpNgfzlZTob5tjE++XqxarAksuGlRpRu/5L',
   'js/core/runs.js': 'sha384-joy0czife8r4YDIYaV2Ur6pO+bZjWExjO5PVccvZSw4PdCjACP6WHWHiy6BFN+LL',
-  'js/core/utils-scoring.js': 'sha384-GJgyFERBrTfUrHfJNnffxOshAtFjlUpCpVWDscIlUA1mBP2JeouInrYZjSHSrV3f',
+  'js/core/utils-scoring.js': 'sha384-GrLWbPQ9kA8ourlzzJ/i8726ctAuu2UXXmiaco9M1vbZJDMBtHEq4fRjDUUmfFKb',
   'js/modules/export.js': 'sha384-/tKakcmG0POr7uye13J3E8Va0xPSACWEzV+arcNgxxr859A894DhFLJ9WQQeoQcf',
   'js/privacy/privacy-center.js': 'sha384-q54Fp0+wTIHOHSmaX7Sfu8vdqWvQYlQeC0cj2joT/Q9bCMIBktIiScS03cO5OwVW',
   'js/ui/contact.js': 'sha384-ietZOQ9fkMEyRreDeJ97O9PdX/m+HbKMhl3BjgXud6V8iQofdL5qF8FXOerrq4qv',

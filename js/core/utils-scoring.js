@@ -1655,11 +1655,19 @@ document.getElementById('history-reset').addEventListener('click', () => { ['sea
   if(sel) sel.addEventListener('change', renderHistory);
 });
 function historyAsk(title, text, onYes){
+  let snapshot;
+  try { snapshot = localStorage.getItem('vigia_history'); }
+  catch { return historyAfterDelete('No se puede acceder al historial.'); }
   const d = document.getElementById('history-confirm');
   document.getElementById('history-confirm-title').textContent = title;
   document.getElementById('history-confirm-text').textContent = text;
   document.getElementById('history-confirm-no').onclick = () => d.close();
-  document.getElementById('history-confirm-yes').onclick = () => { d.close(); onYes(); document.getElementById('history-count').focus(); };
+  document.getElementById('history-confirm-yes').onclick = () => { d.close();
+    try {
+      if(localStorage.getItem('vigia_history') !== snapshot) historyAfterDelete('El historial ha cambiado. Revisa la lista y vuelve a intentarlo. No se ha borrado nada.');
+      else onYes();
+    } catch { historyAfterDelete('No se ha podido completar el borrado.'); }
+    document.getElementById('history-count').focus(); };
   d.showModal();
 }
 function historyAfterDelete(msg){
