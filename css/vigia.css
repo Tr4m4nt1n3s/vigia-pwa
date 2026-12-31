@@ -1965,3 +1965,93 @@ body:not(.mode-avanzado) .vg-side .vg-consultas:not(:has(.vg-consulta:not(.vg-va
 #dash-recent-card .dash-goto-tab:hover{border-color:currentColor}
 #dash-recent-card .dash-goto-tab:focus-visible,#dash-intel-card summary:focus-visible{outline:3px solid var(--bit-ink);outline-offset:2px}
 @media(max-width:360px){#dash-recent-card .dash-goto-tab{width:100%}#dash-intel-card summary{gap:8px;padding:12px}}
+
+/* Bitácora · estados del taller de Historial */
+#panel-historial{--log-sea:#126455;--log-paper:#fafaf5;--log-card:#fff;--log-line:#cbd9d5;--log-ink:#112f36;--log-bay:#e4eff7}
+.theme-dark #panel-historial{--log-sea:#8fddc8;--log-paper:#091e24;--log-card:#102d34;--log-line:#39565b;--log-ink:#edf8f5;--log-bay:#193c52}
+#panel-historial .bit-empty{background:var(--log-card);border:1px solid var(--log-line);border-radius:17px;padding:26px;text-align:center;overflow-wrap:anywhere;margin:20px 0;color:var(--log-ink);font:400 calc(17px * var(--fs-scale))/1.4 var(--sans)}
+#panel-historial .bit-empty h3{font:700 calc(21px * var(--fs-scale))/1.4 var(--sans);letter-spacing:-.4px;margin:20px 0 10px;color:inherit}
+.bit-empty #history-off-note{font:inherit;margin:0;color:inherit}
+#panel-historial .bit-empty p{font:inherit;max-width:54ch;margin:12px auto;color:inherit}
+#panel-historial :where(.bit-empty,.bit-notice,#history-off-note) button{font:inherit;font-weight:700;max-width:100%;padding:8px 13px;border-radius:12px;min-height:44px;background:var(--log-card);color:var(--log-ink);border:1px solid var(--log-line);cursor:pointer;white-space:normal;margin:0}
+#panel-historial .bit-empty button.bit-go{background:var(--log-sea);color:var(--log-paper);border-color:transparent}
+#panel-historial :is(.bit-notice,#history-off-note) button{color:var(--log-sea);background:transparent;border-color:transparent}
+#panel-historial :where(.bit-empty,.bit-notice,#history-off-note) button:is(:hover,:focus-visible){outline:2px solid var(--log-sea);outline-offset:3px}
+#historial-lista-block.bit-no-data :is(#history-search,#history-filters,#history-clear-btn,#history-reset){display:none}
+#panel-historial .bit-notice,#historial-lista-block>#history-off-note:not([hidden]){display:block;background:var(--log-bay);color:var(--log-ink);border-radius:14px;padding:13px 15px;margin:15px 0;font:400 calc(17px * var(--fs-scale))/1.4 var(--sans)}
+#panel-historial #history-overview.bit-none{padding:0;background:transparent;border:none}
+@media(max-width:620px){#panel-historial .bit-empty{padding:16px;font-size:calc(16px * var(--fs-scale))}}
+
+/* Bitácora B y C · fichas de actividad, incluido el extracto de Resumen */
+:is(#history-list,#dash-recent-list) .history-item summary{
+  display:grid;grid-template-columns:34px minmax(0,1fr) 14px;align-items:center;
+  gap:7px 10px;padding:13px 11px;text-align:left;border-radius:16px;
+  font:700 calc(16px * var(--fs-scale))/1.4 var(--sans)
+}
+:is(#history-list,#dash-recent-list) .history-item summary:after{grid-column:3;grid-row:1/3;justify-self:center}
+.mode-avanzado :is(#history-list,#dash-recent-list) .history-item summary:after{grid-row:1/4}
+:is(#history-list,#dash-recent-list) .history-item summary .vg-kind{width:34px;height:34px;max-width:100%;margin:0;border-radius:50%}
+:is(#history-list,#dash-recent-list) .history-item summary .h-meta{font-size:calc(14px * var(--fs-scale));font-weight:400;line-height:1.4}
+:is(#history-list,#dash-recent-list) .history-item summary .h-verdict{
+ grid-column:2;display:block;width:fit-content;max-width:100%;align-self:center;overflow-wrap:anywhere;white-space:normal;
+ font:700 calc(14px * var(--fs-scale))/1.35 var(--sans);padding:5px 9px;border-radius:10px;margin:0
+}
+.h-verdict strong,.bit-coverage small{display:block}
+:is(#history-list,#dash-recent-list) .history-item summary .bit-coverage{grid-column:2;display:block;font:400 calc(15px * var(--fs-scale))/1.4 var(--sans);overflow-wrap:anywhere}
+.bit-coverage small{font-size:.94em;color:var(--text-dim)}
+.bit-detail{border-top:1px solid var(--bit-line);padding:16px 22px 18px;font:400 calc(16px * var(--fs-scale))/1.45 var(--sans);overflow-wrap:anywhere}
+.bit-detail p{max-width:66ch;margin:12px 0}
+.bit-detail .bit-foot{font-size:.92em;color:var(--text-dim)}
+#history-list .bit-detail .history-del{color:#a32e2e;background:var(--bit-card);margin:0;padding:8px 13px;border:1px solid var(--bit-line);border-radius:12px;max-width:100%;white-space:normal;min-height:44px;font:700 1em/1.35 var(--sans)}
+.theme-dark #history-list .bit-detail .history-del{color:#ffb1a7}
+#history-list .bit-detail .history-del:hover{border-color:currentColor}
+@media(min-width:761px){
+ body:not(.text-xlarge) #history-list .history-item summary{grid-template-columns:44px minmax(0,1fr) minmax(0,.68fr) 20px;gap:16px;padding:15px 19px;font-size:calc(17px * var(--fs-scale))}
+ body.mode-avanzado:not(.text-xlarge) #history-list .history-item summary{grid-template-columns:44px minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr) 20px}
+ body:not(.text-xlarge) #history-list .history-item summary:after{grid-column:-2;grid-row:1}
+ body:not(.text-xlarge) #history-list .history-item summary .vg-kind{width:44px;height:44px}
+ body:not(.text-xlarge) #history-list .history-item summary .h-verdict{grid-column:3;font-size:calc(15px * var(--fs-scale));padding:6px 10px}
+ body:not(.mode-avanzado):not(.text-xlarge) #history-list summary .h-verdict{justify-self:end}
+ body.mode-avanzado:not(.text-xlarge) #history-list .history-item summary .bit-coverage{grid-column:4;font-size:calc(16px * var(--fs-scale))}
+}
+@media(max-width:390px){#history-list .history-item summary{padding:9px;gap:5px 7px}.bit-detail{padding:13px}}
+@media(max-width:349px){
+ #history-list .history-item summary .h-meta{line-height:1.25}
+ #history-list .history-item summary{grid-template-columns:30px minmax(0,1fr) 10px;padding:7px 8px;gap:4px 6px}
+ #history-list .history-item summary .vg-kind{width:30px;height:30px}
+ #history-list .history-item summary .h-verdict{padding:4px 7px}
+}
+
+/* Bitácora · cifras, actividad y distribución del taller */
+#panel-historial #history-overview:not(.bit-none){border:0;background:transparent;padding:0}
+.bit-scope,.bit-stats,.bit-breakdown{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+#history-overview .bit-scope{margin-bottom:14px;color:var(--text-dim)}
+#history-overview .bit-scope h3{font-size:1em;font-weight:500;margin:0}
+.bit-scope button{margin-left:auto}
+.bit-stats,.bit-breakdown{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch}
+#history-overview .bit-stats>*,.bit-table,.bit-breakdown>section{background:var(--log-card);border:1px solid var(--log-line);border-radius:17px;padding:16px;color:var(--log-ink);min-width:0}
+#history-overview .bit-stats>*{font:700 calc(16px * var(--fs-scale))/1.4 var(--sans);text-align:center;overflow-wrap:anywhere}
+.bit-stats strong{display:block;color:var(--log-sea);font-size:calc(34px * var(--fs-scale))}
+#history-overview .bit-stats button{cursor:pointer}
+#history-overview .bit-stats button:is(:hover,:focus-visible){outline:2px solid var(--log-sea);outline-offset:2px}
+#history-overview .bit-breakdown{margin-top:16px;grid-template-columns:1fr}
+#history-overview .bit-breakdown .vg-bars{grid-template-columns:minmax(0,1fr)}
+.bit-table{margin-top:16px}
+#history-overview :is(caption,h4){margin:0 0 12px;font-size:calc(20px * var(--fs-scale))}
+#history-overview .vg-table .vg-kind{width:24px;display:inline-flex;vertical-align:middle;color:var(--log-sea);margin-right:5px}
+#history-overview .vg-table .vg-kind svg{width:21px;height:21px}
+#history-overview .vg-table th{background:transparent}
+#history-overview .vg-table tr:last-child>*{border-bottom:0}
+@media(min-width:761px){.mode-avanzado #history-overview .bit-breakdown{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:620px){
+ .bit-stats{grid-template-columns:1fr;gap:8px}
+ #history-overview .bit-stats>*{padding:10px;text-align:left}
+ .bit-stats strong{display:inline;margin-right:12px;font-size:calc(24px * var(--fs-scale))}
+}
+@media(max-width:520px){
+ #history-overview .vg-table td:nth-of-type(1)::before{content:"Total"}
+ #history-overview .vg-table td:nth-of-type(2)::before{content:"Riesgo alto o crítico"}
+ #history-overview .vg-table td:nth-of-type(3)::before{content:"Parciales"}
+ #history-overview .vg-table td:nth-of-type(4)::before{content:"Sin puntuación"}
+ #history-overview .vg-table th{background:var(--bit-soft)}
+}

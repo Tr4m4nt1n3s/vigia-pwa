@@ -1229,11 +1229,11 @@
 
     <div id="historial-resumen-block" role="tabpanel" aria-labelledby="historial-tab-resumen">
       <div class="card" id="history-overview"></div>
-      <div class="card vg-empty" id="dash-empty-state" style="display:none;">
-        <div class="vg-empty__icon"><svg class="vg-icon vg-icon--xl" aria-hidden="true"><use href="#icon-shield"></use></svg></div>
-        <h3 class="vg-empty__title">Todavía no has hecho ningún análisis</h3>
-        <p class="hint vg-empty__text">En cuanto compruebes tu primer enlace, correo, SMS o archivo, aquí verás un resumen de tu actividad.</p>
-        <button class="btn dash-goto-tab" data-tab="inicio">Hacer mi primer análisis</button>
+      <div class="card vg-empty bit-empty" id="dash-empty-state" style="display:none;">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 2H14L19 7V22H5Z M14 2V7H19M9 12H15M9 16H13"/></svg>
+        <h3 class="vg-empty__title">Aún no hay análisis guardados</h3>
+        <p class="vg-empty__text">Aquí aparecerán las próximas comprobaciones que guardes en este dispositivo.</p>
+        <button type="button" class="bit-go" data-bit-settings>Ajustes de historial</button>
       </div>
 
       <details class="card" id="dash-intel-card">
@@ -1269,6 +1269,7 @@
         <option value="qr">Código QR</option>
         </select><select id="history-filter-nivel" aria-label="Filtrar por resultado" class="vg-grow-130">
           <option value="">Todos los resultados</option>
+          <option value="alto_critico">Riesgo alto o crítico</option>
           <option value="critico">Riesgo crítico</option>
           <option value="alto">Riesgo alto</option>
           <option value="medio">Riesgo medio</option>
@@ -1289,7 +1290,7 @@
           <option value="30d">Últimos 30 días</option>
         </select></div><div id="history-summary" class="hint mt"></div><p class="hint mt" style="font-size:calc(12px * var(--fs-scale));">«No concluyente» significa que Vigía no pudo comprobarlo todo (por ejemplo, no se sabe a dónde lleva un enlace): no es lo mismo que «sin señales». El filtro de cobertura es independiente: un análisis con riesgo alto puede tener la revisión incompleta.</p></details>
 <button type="button" class="btn ghost" id="history-reset" hidden>Limpiar filtros</button>
-<p id="history-off-note" class="hint mt" hidden></p>
+<span id="history-off-note" hidden></span>
 <div id="history-count" class="hint mt" role="status" aria-live="polite" tabindex="-1"></div>
 <div id="history-list" class="mt"></div>
 <button type="button" class="btn ghost mt" id="history-clear-btn">Borrar historial</button>

@@ -50,6 +50,8 @@ const SUITE = [
   { f: 'simultaneo242.mjs' },
   { f: 'lista242.mjs' },
   { f: 'historial242.mjs' },
+  { f: 'cifras242.mjs' },
+  { f: 'vacio242.mjs' },
   { f: 'duplicados242.mjs' },
   { f: 'banners242.mjs' },
   { f: 'visual242.mjs' },
