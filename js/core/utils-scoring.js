@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('core/utils-scoring@v241');
+(self.__vigiaParts = self.__vigiaParts || []).push('core/utils-scoring@v242');
 /* =========================================================================
    VIGÍA — utilidades compartidas
    ========================================================================= */
@@ -1439,8 +1439,9 @@ function saveHistory(kind, subject, score, extra){ // v209: asunto saneado (sin 
       showHistorySaveNotice(lastHistorySave.reason); return null;
     }
     // v233: solo metadatos mínimos. Estado, nivel, cobertura y destino desconocido se guardan por separado y nunca el contenido.
-    const entry = {kind, subject: sanitizeHistorySubject(kind, subject).slice(0,120), score, ts: Date.now()};
+    const entry = {id: (globalThis.crypto && crypto.randomUUID) ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2), kind, subject: sanitizeHistorySubject(kind, subject).slice(0,120), score, ts: Date.now()};
     if(extra && extra.hash) entry.hash = extra.hash;
+    if(extra && extra.origin === 'qr') entry.origin = 'qr';   // solo registros nuevos
     if(extra && extra.enlaces) entry.enlaces = extra.enlaces;
     if(extra && extra.tags && extra.tags.domain && !entry.tags) entry.tags = { domain: extra.tags.domain };   // campo nuevo y opcional: las entradas antiguas no lo tienen ni se reescriben
     let unresolved = !!(extra && extra.unresolved);
@@ -1546,17 +1547,27 @@ function extractTrackerTags(findings){
   return trackers.length ? [...new Set(trackers)].slice(0,15) : [];
 }
 /* v233 — una fila de historial: etiqueta, marca que se entiende sin color, puntuación y cobertura (todo desde la clasificación central). */
-function renderHistoryRow(h, kindLabel){
+const HISTORY_ICONS = {"qr": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h4v4M14 20v1M21 14v1\"/></svg>", "url": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M10 14L14 10M8 10L5 13A4 4 0 0 0 11 19L14 16M16 14L19 11A4 4 0 0 0 13 5L10 8\"/></svg>", "email": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 5H21V19H3Z M3 6L12 13L21 6\"/></svg>", "app": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M7 2H17Q19 2 19 4V20Q19 22 17 22H7Q5 22 5 20V4Q5 2 7 2ZM11 18H13\"/></svg>", "sms": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 4H21V17H10L5 21V17H3Z M7 9H17M7 12H13\"/></svg>", "archivo": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M5 2H14L19 7V22H5Z M14 2V7H19M9 12H15M9 16H13\"/></svg>"};
+/* Identidad de un registro: id propio; los antiguos, por su contenido completo (nunca se reescriben). */
+function historyKey(h){ return h.id ? 'id:' + h.id : JSON.stringify(h); }
+/* Tipo visible: QR solo con metadato fiable; un registro antiguo sigue siendo Archivo. */
+function historyType(h){ return h.kind === 'archivo' && h.origin === 'qr' ? 'qr' : h.kind; }
+function renderHistoryRow(h, kindLabel, n){
   const v = historyVerdict(h), pr = v.presentation;
-  const d = new Date(h.ts);
-  const cov = pr.coverage === 'complete' ? '' : ' · ' + pr.coverageLabel;
-  const dest = pr.destinationUnknown ? ' · Destino sin comprobar' : '';
-  return `<div class="history-item" data-category="${pr.category}" data-coverage="${pr.coverage}">
-      <div><b>${kindLabel[h.kind]||escapeHtml(String(h.kind))}</b>: ${escapeHtml(h.subject)}${h.enlaces && (h.enlaces.level === 'critico' || h.enlaces.level === 'alto') ? ' <strong>· Aviso: contiene un enlace peligroso</strong>' : ''}
-        <div class="h-meta">${d.toLocaleString('es-ES')}${escapeHtml(cov + dest)}</div>
-      </div>
-      <div class="h-verdict" style="color:${v.color};"><span aria-hidden="true">${v.mark} </span>${escapeHtml(v.label)}${h.enlaces && h.enlaces.score > h.score && ['critico','alto','medio'].includes(h.enlaces.level) ? ` por un enlace <span class="h-score only-avanzado">(Archivo ${h.score}/100 · Enlace ${h.enlaces.score}/100)</span>` : ` <span class="h-score">(${Number.isFinite(h.score) ? h.score : 0})</span>`}</div>
-    </div>`;
+  const d = new Date(h.ts), ok = !isNaN(d);
+  const link = !!(h.enlaces && ['critico','alto'].includes(h.enlaces.level));
+  const key = escapeHtml(historyKey(h) + '#' + n);
+  const notes = (pr.coverage === 'complete' ? '' : ' · ' + pr.coverageLabel) + (pr.destinationUnknown ? ' · Destino sin comprobar' : '');
+  const dato = (t, x) => `<div><dt>${t}</dt><dd>${escapeHtml(String(x))}</dd></div>`;
+  return `<li><details class="history-item" data-key="${key}" data-category="${pr.category}" data-coverage="${pr.coverage}">
+    <summary><span class="vg-kind">${HISTORY_ICONS[historyType(h)] || HISTORY_ICONS.archivo}</span><span><b>${escapeHtml(h.subject)}</b>
+      <span class="h-meta">${escapeHtml((kindLabel[historyType(h)] || String(h.kind)) + (ok ? ' · ' + d.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'}) : '') + notes)}</span>
+      <span class="h-verdict" style="color:${v.color};"><span aria-hidden="true">${v.mark} </span>${escapeHtml(v.label)}</span>${link ? '<strong>Aviso: contiene un enlace peligroso</strong>' : ''}</span></summary>
+    <dl>${dato('Analizado el', ok ? d.toLocaleString('es-ES') : 'Fecha no registrada')}${dato('Cobertura', pr.coverageLabel || 'Revisión completa')}
+    <div class="only-avanzado"><dt>Puntuación</dt><dd>${Number.isFinite(h.score) ? escapeHtml(String(h.score)) : 'No registrada'}</dd></div>
+    ${Number.isFinite(h.limitations) ? `<div class="only-avanzado"><dt>Limitaciones</dt><dd>${h.limitations}</dd></div>` : ''}</dl>
+    ${n ? `<button type="button" class="btn ghost history-del" data-del="${escapeHtml(historyKey(h))}">Borrar este análisis</button>` : ''}
+  </details></li>`;
 }
 /* Recuentos en lenguaje llano para el modo Sencillo: categorías excluyentes, siempre suman el total mostrado. */
 function renderHistoryCounts(list){
@@ -1564,26 +1575,77 @@ function renderHistoryCounts(list){
   const parts = HISTORY_CATEGORY_ORDER.filter(k => counts[k] > 0).map(k => HISTORY_CATEGORY_MARK[k] + ' ' + HISTORY_CATEGORY_LABEL[k] + ': ' + counts[k]);
   return { total, text: parts.join(' · '), counts };
 }
+/* v242 — Resumen B (Sencillo) y C (Técnico, con only-avanzado) sobre los mismos registros filtrados que la lista. */
+function renderHistoryOverview(rows, total, kindLabel, filtros){
+  const box = document.getElementById('history-overview');
+  if(!box) return;
+  box.hidden = !total;
+  renderSelection(rows,!total);
+  const n = rows.length, rc = historyCategoryCounts(rows).counts;
+  const cuenta = (fn) => rows.filter(fn).length;
+  const cifra = (campo, valor, num, etiqueta) => num ? `<button type="button" class="vg-num" aria-label="Ver análisis · ${escapeHtml(etiqueta)} (${num})" data-ov="${campo}" data-val="${escapeHtml(valor)}">${num}</button>` : '<span class="ov-zero">0</span>';
+  const barra = (campo, valor, texto, num) => `<li data-tone="${valor}"><span>${escapeHtml(texto)}</span> ${cifra(campo, valor, num, texto)}<progress max="${n || 1}" value="${num}" aria-hidden="true"></progress></li>`;
+  const valid = rows.filter(h => historyPresentation(h).category !== 'no_concluyente' && Number.isFinite(h.score));
+  const media = valid.length ? Math.round(valid.reduce((s,h)=>s+h.score,0)/valid.length)+' puntos sobre 100' : '—';
+  const excluded = n - valid.length;
+  const period = document.getElementById('history-filter-fecha').selectedOptions[0]?.textContent || 'Todo';
+  const kinds = Object.keys(kindLabel).filter(k => cuenta(h => historyType(h) === k));
+  const cov = h => historyPresentation(h).coverage;
+  const covs = [['complete','Revisión completa'],['partial','Revisión parcial'],['unavailable','Sin datos suficientes'],['unknown','Cobertura no registrada']];
+  box.innerHTML = `<div class="ov-top"><div><div class="ov-label">${escapeHtml(period)}</div><h3 tabindex="-1">${n} de ${total} análisis</h3></div>
+    ${n ? `<div class="ov-part">Revisión parcial ${cifra('cobertura','partial', cuenta(h => cov(h) === 'partial'),'Revisión parcial')}</div>` : ''}</div>
+    ${filtros ? '<p class="hint">Con los filtros activos. <button type="button" class="btn ghost" data-ov="reset">Quitar filtros</button></p>' : ''}
+    ${n ? `<h4>Por resultado</h4><ul class="vg-bars">${HISTORY_CATEGORY_ORDER.filter(k => rc[k]).map(k => barra('nivel', k, HISTORY_CATEGORY_LABEL[k], rc[k])).join('')}</ul>
+    <p class="hint">Pulsa una cifra enmarcada para ver sus análisis.</p>
+    <p class="only-avanzado dash-mean hint">Media técnica: <b>${media}</b> (en documentos, solo el archivo), calculada con ${valid.length} de ${n} análisis${excluded ? ` (se excluyen ${excluded} no concluyentes o sin puntuación)` : ''}. Son puntos de la escala de Vigía, no un porcentaje ni una probabilidad.</p>
+    <div class="only-avanzado">
+      <table class="vg-table"><caption>Actividad por tipo</caption><thead><tr><th scope="col">Tipo</th><th scope="col">Análisis</th><th scope="col">Parciales</th><th scope="col">Sin puntuación</th></tr></thead>
+      <tbody>${kinds.map(k => `<tr><th scope="row">${kindLabel[k]}</th><td>${cifra('tipo', k, cuenta(h => historyType(h) === k), kindLabel[k])}</td><td>${cuenta(h => historyType(h) === k && cov(h) === 'partial')}</td><td>${cuenta(h => historyType(h) === k && !Number.isFinite(h.score))}</td></tr>`).join('')}</tbody></table>
+      <h4>Cobertura</h4><ul class="vg-bars">${covs.map(([v,t]) => barra('cobertura', v, t, cuenta(h => cov(h) === v))).join('')}</ul>
+    </div>` : '<p class="hint">Ningún análisis coincide con estos filtros.</p>'}`;
+}
+document.getElementById('history-overview').addEventListener('click', e => {
+  const b = e.target.closest('[data-ov]');
+  if(!b) return;
+  if(b.dataset.ov === 'reset'){ document.getElementById('history-reset').click(); document.querySelector('#history-overview h3')?.focus(); return; }
+  document.getElementById('history-filter-' + b.dataset.ov).value = b.dataset.val;
+  renderHistory();
+  document.getElementById('historial-tab-anteriores').click();
+  document.getElementById('history-count').focus();
+});
+const HISTORY_PAGE = 20;
+let historyPage = 0, historyPageFor = '';
 function renderHistory(){
   const el = document.getElementById('history-list');
   if(!el) return;
   let hist = [];
-  try{ hist = JSON.parse(localStorage.getItem('vigia_history')||'[]'); }catch(e){}
-  if(!Array.isArray(hist)) hist = [];
+  let unreadable = false;
+  try{ hist = JSON.parse(localStorage.getItem('vigia_history')||'[]'); }catch(e){ unreadable = true; }
+  if(!Array.isArray(hist)){ hist = []; unreadable = true; }
+  if(!unreadable) hist = hist.filter(h => h && typeof h === "object");
+  if(unreadable){
+    el.innerHTML = '<p class="hint" role="alert">No se puede leer el historial guardado. No se ha modificado.</p>';
+    ['history-count','history-summary'].forEach(id => { document.getElementById(id).textContent = ''; });
+    document.getElementById('history-overview').hidden = false;
+    document.getElementById('history-overview').innerHTML = el.innerHTML;
+    renderSelection([],false);
+    return;
+  }
   const countEl = document.getElementById('history-count');
   const sumEl = document.getElementById('history-summary');
   const offEl = document.getElementById('history-off-note');
   if(offEl){
     offEl.hidden = !isPrivateMode();
-    offEl.textContent = isPrivateMode() ? 'El historial está desactivado («No guardar historial»): los análisis nuevos no se guardan. Lo que ya había guardado sigue aquí hasta que lo borres.' : '';
+    offEl.textContent = isPrivateMode() ? 'Historial desactivado. Solo ves los análisis guardados antes.' : '';
   }
   if(!hist.length){
+    renderHistoryOverview([], 0, {}, false);
     el.innerHTML = '<p class="hint">Todavía no hay análisis guardados.' + (isPrivateMode() ? ' El historial está desactivado: puedes activarlo en Ajustes → «No guardar historial» (desmárcalo). Si lo activas, se guarda un resumen de cada análisis durante el tiempo y hasta el máximo que elijas.' : '') + '</p>';
     if(countEl) countEl.textContent = '';
     if(sumEl) sumEl.innerHTML = '';
     return;
   }
-  const kindLabel = {url:'URL', email:'Correo', app:'App', sms:'SMS/Tel', archivo:'Archivo'};
+  const kindLabel = {url:'URL', email:'Correo', app:'App', sms:'SMS/Tel', archivo:'Archivo', qr:'Código QR'};
   const fTipo = document.getElementById('history-filter-tipo');
   const fNivel = document.getElementById('history-filter-nivel');
   const fCob = document.getElementById('history-filter-cobertura');
@@ -1592,18 +1654,29 @@ function renderHistory(){
   const nivelVal = fNivel ? fNivel.value : '';
   const cobVal = fCob ? fCob.value : '';
   const fechaVal = fFecha ? fFecha.value : '';
+  const q = histNorm((document.getElementById('history-search') || {}).value);
+  document.querySelectorAll('[data-hist-fecha]').forEach(c => c.setAttribute('aria-pressed', String(c.dataset.histFecha === fechaVal)));
   const now = Date.now();
   const DAY = 24*60*60*1000;
+  const ayer = new Date(); ayer.setDate(ayer.getDate()-1);
   const filtered = hist.filter(h=>{
     if(!h) return false;
-    if(tipoVal && h.kind !== tipoVal) return false;
+    if(tipoVal && historyType(h) !== tipoVal) return false;
     if(!historyMatchesFilters(h, { nivel:nivelVal, cobertura:cobVal })) return false;   // v233: misma clasificación que la etiqueta
     if(fechaVal === 'hoy' && !isToday(h.ts)) return false;
     if(fechaVal === '7d' && (now - h.ts) > 7*DAY) return false;
     if(fechaVal === '30d' && (now - h.ts) > 30*DAY) return false;
+    if(fechaVal === 'ayer' && new Date(h.ts).toDateString() !== ayer.toDateString()) return false;
+    if(q && !histNorm([h.subject, kindLabel[historyType(h)], ...historyDomains(h)].join(' ')).includes(q)) return false;
     return true;
   });
-  const anyFilter = !!(tipoVal||nivelVal||cobVal||fechaVal);
+  const firma = JSON.stringify([tipoVal,nivelVal,cobVal,fechaVal,q]);
+  if(firma !== historyPageFor){ historyPage = 0; historyPageFor = firma; }
+  const nf = [tipoVal,nivelVal,cobVal,fechaVal].filter(Boolean).length;
+  document.getElementById('history-filter-n').textContent = nf ? ' (' + nf + ')' : '';
+  document.getElementById('history-reset').hidden = !(nf || q);
+  const anyFilter = !!(tipoVal||nivelVal||cobVal||fechaVal||q);
+  renderHistoryOverview(filtered, hist.length, kindLabel, anyFilter);
   if(countEl){
     countEl.textContent = anyFilter
       ? `Mostrando ${filtered.length} de ${hist.length} análisis`
@@ -1617,17 +1690,72 @@ function renderHistory(){
     el.innerHTML = '<p class="hint">Ningún análisis coincide con estos filtros.</p>';
     return;
   }
-  el.innerHTML = filtered.map(h => renderHistoryRow(h, kindLabel)).join('');
+  const seen = {};
+  const open = new Set([...el.querySelectorAll('details[open]')].map(x => x.dataset.key));
+  const days = new Map();
+  const pages = Math.ceil(filtered.length / HISTORY_PAGE);
+  historyPage = Math.min(historyPage, pages - 1);
+  [...filtered].sort((x,y) => (y.ts||0) - (x.ts||0)).slice(historyPage * HISTORY_PAGE, (historyPage + 1) * HISTORY_PAGE).forEach(h => {
+    const d = new Date(h.ts);
+    const name = isNaN(d) ? 'Fecha no registrada' : isToday(h.ts) ? 'Hoy' : d.toDateString() === ayer.toDateString() ? 'Ayer' : d.toLocaleDateString('es-ES',{day:'numeric',month:'long',year:'numeric'});
+    if(!days.has(name)) days.set(name, []);
+    days.get(name).push(h);
+  });
+  el.innerHTML = [...days].map(([name, list]) => `<h3 class="vg-day${name === 'Hoy' ? ' is-today' : ''}">${escapeHtml(name)}</h3><ul class="vg-line">${list.map(h => { const k = historyKey(h); seen[k] = (seen[k] || 0) + 1; return renderHistoryRow(h, kindLabel, seen[k]); }).join('')}</ul>`).join('');
+  el.querySelectorAll('details').forEach(x => { x.open = open.has(x.dataset.key); });
+  if(pages > 1) el.insertAdjacentHTML('beforeend', `<nav class="vg-pages" aria-label="Páginas del historial"><button type="button" class="btn ghost" data-page="-1"${historyPage ? '' : ' disabled'}>Anterior</button><span>Página ${historyPage + 1} de ${pages}</span><button type="button" class="btn ghost" data-page="1"${historyPage < pages - 1 ? '' : ' disabled'}>Siguiente</button></nav>`);
 }
+function histNorm(t){ return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim(); }
 document.addEventListener('DOMContentLoaded', renderHistory);
+document.getElementById('history-search').addEventListener('input', renderHistory);
+document.querySelectorAll('[data-hist-fecha]').forEach(c => c.addEventListener('click', () => { document.getElementById('history-filter-fecha').value = c.dataset.histFecha; renderHistory(); }));
+document.getElementById('history-reset').addEventListener('click', () => { ['search','filter-tipo','filter-nivel','filter-cobertura','filter-fecha'].forEach(n => { document.getElementById('history-'+n).value = ''; }); renderHistory(); });
 ['history-filter-tipo','history-filter-nivel','history-filter-cobertura','history-filter-fecha'].forEach(id=>{
   const sel = document.getElementById(id);
   if(sel) sel.addEventListener('change', renderHistory);
 });
-document.getElementById('history-clear-btn').addEventListener('click', ()=>{
-  localStorage.removeItem('vigia_history');
-  renderHistory();
-  renderDashboard();
+function historyAsk(title, text, onYes){
+  let snapshot;
+  try { snapshot = localStorage.getItem('vigia_history'); }
+  catch { return historyAfterDelete('No se puede acceder al historial.'); }
+  const d = document.getElementById('history-confirm');
+  document.getElementById('history-confirm-title').textContent = title;
+  document.getElementById('history-confirm-text').textContent = text;
+  document.getElementById('history-confirm-no').onclick = () => d.close();
+  document.getElementById('history-confirm-yes').onclick = () => { d.close();
+    try {
+      if(localStorage.getItem('vigia_history') !== snapshot) historyAfterDelete('El historial ha cambiado. Revisa la lista y vuelve a intentarlo. No se ha borrado nada.');
+      else onYes();
+    } catch { historyAfterDelete('No se ha podido completar el borrado.'); }
+    document.getElementById('history-count').focus(); };
+  d.showModal();
+}
+function historyAfterDelete(msg){
+  renderHistory(); renderDashboard();
+  const c = document.getElementById('history-count');
+  c.textContent = msg + (c.textContent ? ' ' + c.textContent : '');
+}
+/* Relee el almacenamiento en el momento de borrar: si no hay una coincidencia única, no se borra nada. */
+function historyDeleteOne(key){
+  try{
+    const list = JSON.parse(localStorage.getItem('vigia_history') || '[]');
+    const hits = list.map((h, i) => h && historyKey(h) === key ? i : -1).filter(i => i >= 0);
+    if(hits.length !== 1) return historyAfterDelete('No se ha borrado nada: el historial ha cambiado o hay registros idénticos.');
+    list.splice(hits[0], 1);
+    localStorage.setItem('vigia_history', JSON.stringify(list));
+    historyAfterDelete('Análisis borrado.');
+  }catch(e){ historyAfterDelete('No se ha podido borrar.'); }
+}
+document.getElementById('history-list').addEventListener('click', e => {
+  const p = e.target.closest('[data-page]');
+  if(p){ historyPage += Number(p.dataset.page); renderHistory(); const c = document.getElementById('history-count'); c.focus(); c.scrollIntoView({block:'start'}); return; }
+  const b = e.target.closest('[data-del]');
+  if(b) historyAsk('¿Borrar este análisis?', 'Se borrará solo este registro. No se puede deshacer.', () => historyDeleteOne(b.dataset.del));
+});
+document.getElementById('history-clear-btn').addEventListener('click', () => {
+  historyAsk('¿Borrar todo el historial?', 'Se borrarán todos los análisis guardados, también los que los filtros no muestran. No se puede deshacer.', () => {
+    localStorage.removeItem('vigia_history'); historyAfterDelete('Historial borrado.');
+  });
 });
 const privateModeToggle = document.getElementById('private-mode-toggle');
 function updatePrivateModeChip(){
@@ -1778,74 +1906,13 @@ function isToday(ts){
   return d.getFullYear()===now.getFullYear() && d.getMonth()===now.getMonth() && d.getDate()===now.getDate();
 }
 
-function renderDashboard(){
-  const countsEl = document.getElementById('dash-today-counts');
-  const threatsEl = document.getElementById('dash-threats-card');
-  const riskEl = document.getElementById('dash-risk-card');
-  const recentEl = document.getElementById('dash-recent-list');
-  if(!countsEl) return; // el panel aun no esta en el DOM (no deberia pasar, pero por seguridad)
-
-  const hist = getHistory();
-  const today = hist.filter(h => isToday(h.ts));
-
-  // Primera visita real (sin NINGÚN historial, no solo "sin actividad hoy" — eso último es
-  // normal en un usuario habitual y no debe disparar este mensaje): en vez de 3 tarjetas con
-  // ceros y guiones repetidos ("Hoy" a 0, "0 amenazas", "— nivel de riesgo"), un único mensaje
-  // de bienvenida con acción clara. Sugerencia de un experto UX consultado por el usuario.
-  const emptyStateEl = document.getElementById('dash-empty-state');
-  const todayBlockEl = document.getElementById('dash-today-block');
-  const statsBlockEl = document.getElementById('dash-stats-block');
-  const isFirstVisit = hist.length === 0;
-  emptyStateEl.style.display = isFirstVisit ? '' : 'none';
-  todayBlockEl.style.display = isFirstVisit ? 'none' : '';
-  statsBlockEl.style.display = isFirstVisit ? 'none' : '';
-  if(isFirstVisit){
-    recentEl.innerHTML = '';
-    renderIntelCenter(hist);
-    return;
-  }
-
-  // Contadores "Hoy" por tipo
-  countsEl.innerHTML = Object.entries(DASH_KIND_META).map(([kind, meta])=>{
-    const n = today.filter(h => h.kind === kind).length;
-    return `<div class="stat-row"><span><svg aria-hidden="true" style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;vertical-align:-2px;margin-right:6px;color:var(--text-dim);"><use href="#${meta.icon}"></use></svg>${escapeHtml(meta.label)}</span><span class="stat-value">${n}</span></div>`;
-  }).join('');
-
-  // v233: recuentos de hoy con categorías EXCLUYENTES (cada análisis cuenta en una sola; la suma es el total de hoy).
-  const todayCounts = historyCategoryCounts(today);
-  // Amenazas detectadas hoy (riesgo alto o crítico): una cobertura parcial no lo rebaja.
-  const threats = todayCounts.counts.alto + todayCounts.counts.critico;
-  const threatColor = threats > 0 ? 'var(--danger-fill)' : 'var(--safe-fill)';
-  threatsEl.innerHTML = `
-    <div style="font-family:var(--sans);font-size:calc(34px * var(--fs-scale));font-weight:700;color:${threatColor};line-height:1;">${threats}</div>
-    <div class="hint mt vg-mt-1-5">Amenazas detectadas hoy</div>`;
-
-  // Resultados de hoy: en modo Sencillo solo recuentos (sin porcentaje de «riesgo medio»); en modo Técnico, además, una media
-  // técnica con su denominador explicado. Los «no concluyentes» no entran en la media: su puntuación no representa lo comprobado.
-  const conclusive = today.filter(h => historyPresentation(h).category !== 'no_concluyente');
-  const meanPts = conclusive.length ? Math.round(conclusive.reduce((sum,h)=>sum + (Number.isFinite(h.score) ? h.score : 0), 0) / conclusive.length) : null;
-  const countRows = today.length
-    ? HISTORY_CATEGORY_ORDER.map(k => `<li class="dash-count-row" data-category="${k}"><span><span aria-hidden="true">${HISTORY_CATEGORY_MARK[k]} </span>${escapeHtml(HISTORY_CATEGORY_LABEL[k])}</span><b>${todayCounts.counts[k]}</b></li>`).join('')
-    : '';
-  const excluded = today.length - conclusive.length;
-  riskEl.innerHTML = today.length ? `
-    <h3 class="dash-card-title">Resultados de hoy</h3>
-    <ul class="dash-counts" aria-label="Análisis de hoy por resultado; cada análisis cuenta en un solo resultado">${countRows}<li class="dash-count-row dash-count-total"><span>Total de hoy</span><b>${todayCounts.total}</b></li></ul>
-    <p class="hint only-avanzado dash-mean vg-mt-2">Media técnica: <b>${meanPts == null ? '—' : meanPts + ' puntos sobre 100'}</b> <span class=\"hint\">(en documentos, solo el archivo)</span>, calculada con ${conclusive.length} de ${today.length} análisis de hoy${excluded ? ` (se excluyen ${excluded} no concluyente${excluded === 1 ? '' : 's'}, porque su puntuación no refleja lo que no se pudo comprobar)` : ''}. Son puntos de la escala de Vigía, no un porcentaje ni una probabilidad.</p>`
-    : `<h3 class="dash-card-title">Resultados de hoy</h3><div class="hint mt vg-mt-1-5">Sin análisis hoy.</div>`;
-
-  // Últimos análisis (los más recientes de todo el historial, no solo de hoy).
-  // El caso "sin historial" ya no llega aquí: isFirstVisit hace return antes.
-  const kindLabel = {url:'URL', email:'Correo', app:'App', sms:'SMS/Tel', archivo:'Archivo'};
-  recentEl.innerHTML = hist.slice(0,8).map(h => renderHistoryRow(h, kindLabel)).join('');
-
-  // "Accesos rápidos" vivía aquí antes de que existiera la pestaña "Analizar" dedicada a
-  // exactamente eso; se retiró de Mis análisis por redundante (dos caminos al mismo sitio
-  // dentro de una barra de 5 pestañas es ruido, no ayuda). El hueco que dejó el CTA en el
-  // primer uso (sin historial) ya lo cubre la propia pestaña "Inicio", que es la de entrada
-  // por defecto y no depende de que el usuario llegue primero a Mis análisis.
-
-  renderIntelCenter(hist);
+function renderDashboard(){ renderHistory(); }
+function renderSelection(rows, empty){
+  document.getElementById('dash-empty-state').style.display = empty ? '' : 'none';
+  for(const id of ['dash-recent-card','dash-intel-card']) document.getElementById(id).hidden = !rows.length;
+  const kindLabel = {url:'URL', email:'Correo', app:'App', sms:'SMS/Tel', archivo:'Archivo', qr:'Código QR'};
+  document.getElementById('dash-recent-list').innerHTML = rows.length ? '<ul class="vg-line">' + rows.slice(0,8).map(h => renderHistoryRow(h, kindLabel)).join('') + '</ul>' : '';
+  renderIntelCenter(rows);
 }
 
 /* ---------------- Patrones detectados (antes "Centro de Inteligencia" — mini-SIEM sobre el historial local, renombrado en la auditoría UX a un nombre que describe lo que hace, no el concepto técnico que lo inspira) ---------------- */

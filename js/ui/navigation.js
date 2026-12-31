@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('ui/navigation@v241');
+(self.__vigiaParts = self.__vigiaParts || []).push('ui/navigation@v242');
 /* ============ Navegación de pestañas ============ */
 const tabButtons = document.querySelectorAll('nav.tabs button');
 // Módulos que ya no tienen su propio botón en la barra principal (son "hijos" de Analizar o de
@@ -280,7 +280,10 @@ document.addEventListener('click', e=>{
   const t = e.target.closest && e.target.closest('.result-mode-quick-toggle');
   if(t) toggleResultMode();
 });
-document.querySelectorAll('.dash-goto-tab').forEach(b=>b.addEventListener('click', ()=>activateTab(b.dataset.tab, b.dataset.submode)));
+document.querySelectorAll('.dash-goto-tab').forEach(b=>b.addEventListener('click', ()=>{
+  activateTab(b.dataset.tab, b.dataset.submode);
+  if(b.closest('#dash-recent-card')) document.getElementById('historial-tab-anteriores')?.focus();
+}));
 
 /* ---------- Inicio y Analizar: enrutado directo a cada módulo (y, si aplica, sub-pestaña) ---------- */
 function goToModule(route, subMode){

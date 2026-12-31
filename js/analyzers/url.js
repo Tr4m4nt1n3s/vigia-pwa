@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/url@v241');
+(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/url@v242');
 /* =========================================================================
    MÓDULO 1 — Análisis de URLs, dominios e IPs
    ========================================================================= */
@@ -2381,7 +2381,12 @@ document.addEventListener('click', async e => {
   run.onCancel(() => {
     if(run.reason !== 'user' || !op?.fetchStarted || !wrap.isConnected || privSessionBlocked()) return;
     const qr = [...document.querySelectorAll('#archivos-results .card[data-report-uid]')].find(c => c.contains(wrap) && reportStore[c.dataset.reportUid]?.kind === 'qr');
-    if(!qr || Object.keys(ceStore[uid] || {}).length) return;
+    if(!qr) return;
+    if(Object.keys(ceStore[uid] || {}).length){
+      wrap.dataset.vgReintentoCancelado = '1';
+      btn.dispatchEvent(new CustomEvent('vigia-consulta-cambio',{bubbles:true}));
+      return;
+    }
     ceWriteCoverage(uid, {state:'failed', source:'consulta externa cancelada; la solicitud pudo enviarse'});
     btn.dispatchEvent(new CustomEvent('vigia-consulta-cambio',{bubbles:true}));
   });
@@ -2406,6 +2411,8 @@ document.addEventListener('click', async e => {
       return r;
     }));
     if(!run.alive() || !document.contains(wrap) || privSessionBlocked()) return;
+    const nuevoIntento = wrap.dataset.vgReintentoCancelado && op?.fetchStarted && results.some(r => r && !r.dropped && !r.reused);
+    if(nuevoIntento) delete wrap.dataset.vgReintentoCancelado;
     results.forEach(r => {
       if(r.dropped) return;
       let box = [...out.children].find(c => c.dataset && c.dataset.ceBox === r.key);
@@ -2413,6 +2420,7 @@ document.addEventListener('click', async e => {
       if(box) box.replaceWith(fresh); else out.appendChild(fresh);
       if(!r.reused) ceRemember(uid, r.evidence, r.key, r.findings);
     });
+    if(nuevoIntento) btn.dispatchEvent(new CustomEvent('vigia-consulta-cambio',{bubbles:true}));
   }finally{
     run.end();
   }

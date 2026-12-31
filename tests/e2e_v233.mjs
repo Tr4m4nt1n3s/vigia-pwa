@@ -55,7 +55,8 @@ const hist = () => ev(() => JSON.parse(localStorage.getItem('vigia_history')));
 let h = await hist();
 ok('se guardan 5 entradas', h.length === 5, h.length);
 // Metadatos mínimos
-const allowed = new Set(['kind', 'subject', 'score', 'ts', 'hash', 'coverage', 'limitations', 'status', 'level', 'unresolved', 'tags']);
+ok('Cada análisis nuevo tiene un identificador local único', new Set(h.map(e=>e.id)).size===h.length && h.every(e=>typeof e.id==='string' && /^[a-z0-9-]{8,64}$/i.test(e.id)));
+const allowed = new Set(['id', 'kind', 'subject', 'score', 'ts', 'hash', 'coverage', 'limitations', 'status', 'level', 'unresolved', 'tags']);
 ok('solo metadatos mínimos (sin hallazgos ni contenido)', h.every(e => Object.keys(e).every(k => allowed.has(k)) && !('findings' in e) && !('desc' in e)), h[0]);
 ok('estado, nivel, cobertura y destino se guardan por separado', h.every(e => ['signals', 'no_signals', 'indeterminate'].includes(e.status) && typeof e.level === 'string' && ['complete', 'partial', 'unavailable'].includes(e.coverage)), h.map(e => [e.status, e.level, e.coverage, !!e.unresolved]));
 const byDomain = d => h.find(e => e.tags && e.tags.domain === d);
@@ -66,7 +67,10 @@ ok('sin señales: estado sin señales con cobertura completa', byDomain('sin-sen
 // Pestaña de historial y filtros
 await ev(() => activateTab('historial', 'anteriores'));
 const rows = async () => p.$$eval('#history-list .history-item', els => els.map(e => ({ cat: e.dataset.category, cov: e.dataset.coverage, text: e.textContent.replace(/\s+/g, ' ').trim() })));
-const setFilter = async (id, v) => { await p.selectOption('#' + id, v); };
+const setFilter = async (id, v) => {
+  if(!(await p.locator('#history-filters').evaluate(el=>el.open))) await p.locator('#history-filters > summary').click();
+  await p.selectOption('#' + id, v);
+};
 const filterCount = async v => { await setFilter('history-filter-nivel', v); return (await rows()).length; };
 ok('filtro «Sin señales relevantes» devuelve 1', await filterCount('ninguno') === 1);
 ok('filtro «No concluyente» devuelve 3', await filterCount('no_concluyente') === 3);
@@ -98,18 +102,19 @@ await setFilter('history-filter-cobertura', ''); await setFilter('history-filter
 // 2 · Resumen diario: Sencillo sin porcentaje; Técnico con media y denominador
 // ------------------------------------------------------------------------------------------------
 await ev(() => { setResultMode('basico'); renderDashboard(); activateTab('historial', 'resumen'); });
-const dashRisk = async () => ({ text: (await p.textContent('#dash-risk-card')).replace(/\s+/g, ' '), meanVisible: await p.$eval('#dash-risk-card .dash-mean', e => getComputedStyle(e).display !== 'none') });
+const dashRisk = async () => ({ text: (await p.textContent('#history-overview')).replace(/\s+/g, ' '), meanVisible: await p.$eval('#history-overview .dash-mean', e => getComputedStyle(e).display !== 'none') });
 let d = await dashRisk();
 ok('Sencillo: sin porcentaje de riesgo medio', !/%/.test(d.text) && !/Nivel medio/i.test(d.text), d.text);
-ok('Sencillo: recuentos excluyentes que suman el total de hoy (5)', /No concluyente\s*3/.test(d.text) && /Riesgo medio\s*1/.test(d.text) && /Sin señales relevantes\s*1/.test(d.text) && /Total de hoy\s*5/.test(d.text), d.text);
+ok('Sencillo: recuentos excluyentes que suman el total de hoy (5)', /No concluyente\s*3/.test(d.text) && /Riesgo medio\s*1/.test(d.text) && /Sin señales relevantes\s*1/.test(d.text) && /5 de 5 análisis/.test(d.text), d.text);
 ok('Sencillo: la media técnica no se muestra', !d.meanVisible);
-const counts = await p.$$eval('#dash-risk-card .dash-count-row:not(.dash-count-total)', els => els.map(e => +e.querySelector('b').textContent));
+const counts = await p.$$eval('#history-overview > .vg-bars li', els => els.map(e => +e.querySelector('progress').value));
 ok('las categorías excluyentes suman 5', counts.reduce((a, c) => a + c, 0) === 5, counts);
 await ev(() => setResultMode('avanzado'));
 d = await dashRisk();
 ok('Técnico: la media se muestra con su denominador (2 de 5, 3 excluidos)', d.meanVisible && /2 de 5 análisis/.test(d.text) && /se excluyen 3 no concluyentes/.test(d.text) && /no un porcentaje ni una probabilidad/.test(d.text), d.text);
 ok('Técnico: media = (puntuación media + 0) / 2', new RegExp('Media técnica: ' + Math.round(seeded.midScore / 2) + ' puntos sobre 100').test(d.text), [d.text, seeded.midScore]);
-const threatsText = await p.textContent('#dash-threats-card');
+const sumHigh = () => String(Array.from(document.querySelectorAll('#history-overview > .vg-bars :is([data-tone="critico"],[data-tone="alto"]) progress')).reduce((n,e)=>n+e.value,0));
+const threatsText = await ev(sumHigh);
 ok('amenazas de hoy: 0 (el riesgo medio no cuenta)', /^\s*0/.test(threatsText), threatsText);
 const dist = await ev(() => computeIntel(getHistory()).risk);
 ok('distribución global usa la misma clasificación (suma 5)', dist.no_concluyente === 3 && dist.medio === 1 && dist.ninguno === 1 && Object.values(dist).reduce((a, c) => a + c, 0) === 5, dist);
@@ -159,7 +164,7 @@ ok('«No concluyente» NO incluye el riesgo alto parcial', (await rows()).length
 await setFilter('history-filter-nivel', ''); await setFilter('history-filter-cobertura', 'partial');
 ok('filtro de cobertura parcial lo devuelve (independiente del nivel)', (await rows()).length === 1);
 await setFilter('history-filter-cobertura', '');
-const dashHp = await ev(() => { renderDashboard(); return document.getElementById('dash-threats-card').textContent.trim(); });
+await ev(()=>renderDashboard()); const dashHp = await ev(sumHigh);
 ok('«amenazas de hoy» lo cuenta aunque la cobertura sea parcial', /^1/.test(dashHp), dashHp);
 const jsonHp = await ev(() => { const f = analyzeSingleUrl('https://example.com/' + 'a'.repeat(9000)).findings.concat([{ id: 'test.high_signal', sev: 'high', dim: 'threat', title: 'x', desc: 'x' }, { id: 'test.high_signal_2', sev: 'high', dim: 'authenticity', title: 'x', desc: 'x' }]); return VigiaExport.buildReport({ kind: 'url', title: 't', subject: 's', ts: Date.now(), score: computeHeadlineScore(f, 'url'), findings: f }, {}).assessment.presentation; });
 ok('exportación: riesgo alto con cobertura parcial', ['alto', 'critico'].includes(jsonHp.category) && jsonHp.coverage === 'partial', jsonHp);

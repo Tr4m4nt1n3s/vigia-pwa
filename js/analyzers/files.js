@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/files@v241');
+(self.__vigiaParts = self.__vigiaParts || []).push('analyzers/files@v242');
 /* =========================================================================
    MÓDULO 5 — Análisis de archivos: imágenes y documentos ofimáticos/PDF
    ========================================================================= */
@@ -2990,7 +2990,7 @@ function renderQrOutcome(decodedText, imgLabel){
   findings.coverageOrigin = { type:'qr', detail: subType };
   const score = computeHeadlineScore(findings, 'archivos');
   const shownText = qrDisplaySafe(decodedText); // v206: secretos 2FA / ID de eSIM nunca en pantalla, historial ni informe
-  saveHistory('archivo', 'QR: ' + shownText.slice(0,50), score, {unresolved: hasUnknownDestination(findings), findings, tags: findings.qrDominio ? {domain: findings.qrDominio} : undefined});
+  saveHistory('archivo', 'QR: ' + shownText.slice(0,50), score, {origin:'qr', unresolved: hasUnknownDestination(findings), findings, tags: findings.qrDominio ? {domain: findings.qrDominio} : undefined});
   const uid = 'qr' + Math.random().toString(36).slice(2,10);
   registerReport(uid, {
     kind:'qr', title:'Informe de análisis de código QR', subject:`${subType}: ${shownText.slice(0,100)}`,
@@ -5132,7 +5132,7 @@ async function analyzeArchiveFile(file, opts){   // v234: opts.signal cancela de
    liberación de datos temporales (URLs blob:, informes, cachés de correo) y PDF con datos enmascarados. Ver el bloque «v209» al inicio de los scripts. */
 /* v213 — Technical Consolidation: componentes de terceros autohospedados (vendor/) con respaldo a CDN bajo consentimiento, extracción de cadenas
    en Web Worker para binarios grandes, exportación JSON + indicadores observados (IOC) y pruebas/documentación en tests/ y docs/. Ver el bloque «v213». */
-const VIGIA_BUILD = 'v241'; // versión de esta compilación; el nombre de caché del Service Worker (vigia-shell-v241) debe coincidir
+const VIGIA_BUILD = 'v242'; // versión de esta compilación; el nombre de caché del Service Worker (vigia-shell-v241) debe coincidir
 try{ const vEl = document.getElementById('vigia-version'); if(vEl) vEl.textContent = 'Vigía ' + VIGIA_BUILD; }catch(_){ /* sin pie */ }
 const ARTIFACT_EXT_KINDS = Object.freeze({
   png:'image', jpg:'image', jpeg:'image', gif:'image', bmp:'image', webp:'image', svg:'image',

@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('ui/resultados@v241');
+(self.__vigiaParts = self.__vigiaParts || []).push('ui/resultados@v242');
 (function(){
   const el=(t,c,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h)e.textContent=h;return e;};
   const fold=(titulo,nodos)=>{const d=el('details','vg-fold only-avanzado');d.open=matchMedia('(min-width:1024px)').matches;d.append(el('summary','',titulo),...nodos);return d;};
@@ -63,7 +63,9 @@
           else if(fuentes.length===2) balance=['Ninguna de las dos fuentes dio una respuesta concluyente.','Solo respondió una de las dos fuentes.','Respondieron las dos fuentes.'][n];
           else if(run.state==='partial') balance='Respuesta parcial de las fuentes consultadas.';
         }
-        const texto=nombre+': '+(cancelada?anterior+(balance?' Resultados anteriores: ':''):'')+
+        const reintento=grid.querySelector('[data-ce-uid="'+uid+'"][data-vg-reintento-cancelado="1"]');
+        const aviso=reintento?'Cancelaste el último intento. El servicio pudo recibir la solicitud. Resultado anterior: ':'';
+        const texto=nombre+': '+aviso+(cancelada?anterior+(balance?' Resultados anteriores: ':''):'')+
           (balance||(!cancelada&&!lista.length?'sin consultas externas realizadas.':''))+
           (sinIP?' Organización de la IP: no aplicable.':'');
         const p=res.querySelector('p'); if(p.textContent!==texto)p.textContent=texto;
