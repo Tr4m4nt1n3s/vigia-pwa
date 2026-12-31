@@ -1868,9 +1868,19 @@ body:not(.mode-avanzado) .vg-side .vg-consultas:not(:has(.vg-consulta:not(.vg-va
 #history-filters>summary{box-sizing:border-box;min-height:44px;line-height:1.4;padding:10px 6px;font-size:calc(15px * var(--fs-scale))}
 #history-off-note,#history-count{margin:6px 0;font-size:calc(14px * var(--fs-scale));line-height:1.4}
 #history-list{position:relative;margin:10px 0 0;isolation:isolate}
-#history-list:has(.vg-day)::before{position:absolute;content:"";left:7px;top:13px;bottom:12px;width:2px;background:var(--bit-line);z-index:-1}
-#history-list .vg-day{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:calc(16px * var(--fs-scale))}
+#history-list:has(.vg-day)::before{position:absolute;content:"";left:7px;top:13px;bottom:12px;width:0;border-left:2px dashed var(--bit-line);z-index:-1}
+#history-list .vg-day{display:flex;align-items:center;gap:8px;margin:0 0 6px;font-size:calc(clamp(18px,2vw,21px) * var(--fs-scale))}
 #history-list .vg-day::before{content:"";width:12px;height:12px;border:2px solid var(--bit-line);border-radius:50%;background:var(--bit-card);box-sizing:content-box}
+#history-list .vg-day::before{flex:none}
+#history-list .vg-day.is-today{color:var(--bit-ink)}
+#history-list .vg-line>li{position:relative}
+#history-list .vg-line>li::before{content:"";position:absolute;box-sizing:border-box;left:-19px;top:50%;transform:translateY(-50%);width:12px;height:12px;border:2px solid var(--bit-line);border-radius:50%;background:var(--bit-card)}
+#panel-historial .bit-lock,#history-filters>summary svg{vertical-align:middle;margin-right:6px;color:var(--bit-ink)}
+#history-filters>summary{list-style:none}
+#history-filters>summary::-webkit-details-marker{display:none}
+#historial-lista-block .bit-search{position:absolute;margin:13px 0 0 12px;color:var(--bit-ink);pointer-events:none;z-index:1}
+#historial-lista-block.bit-no-data .bit-search{display:none}
+#historial-lista-block #history-search{padding-left:38px}
 #history-list .vg-day.is-today::before{background:var(--bit-ink);border-color:var(--bit-ink);box-shadow:inset 0 0 0 2px var(--bit-card)}
 #history-list .vg-line{padding:0 0 6px 21px;border:0}
 :is(#history-list,#dash-recent-list) .history-item{padding:0;background:var(--bit-card);border:1px solid var(--bit-line);border-radius:15px}

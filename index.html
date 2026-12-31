@@ -1220,7 +1220,7 @@
 <g transform="translate(39 86) rotate(-12)"><path fill="#fdf9ea" stroke="#255071" stroke-width="2" d="M0 0L42 -25L71 0Z"/><path fill="#ea9955" d="M10 0L40 -43L52 0Z"/><path fill="#277e78" d="M-8 -3L78 -3L57 16H11Z"/><path fill="#113e4c" d="M-8 -3L36 3L78 -3L57 16H11Z"/></g>
 <g transform="translate(297 106) rotate(-10)" stroke="#164752" stroke-width="3" stroke-linejoin="round"><path fill="#164752" d="M-113 -63Q-54 -77 0 -49Q55 -78 113 -63V72Q56 59 0 82Q-50 60 -113 72Z"/><path fill="#78afa0" d="M-109 -67Q-54 -81 0 -53Q55 -82 109 -67V63Q56 50 0 75Q-50 51 -109 63Z"/><path fill="#fffdf3" d="M-100 -75Q-50 -86 0 -58Q51 -86 100 -75V54Q50 44 0 69Q-52 44 -100 54Z"/><path fill="#f0e9ce" stroke="none" d="M0 -56L13 -63V61L0 67Z"/><path d="M0 -58V68" fill="none"/><path fill="#e08653" d="M61 51V84L72 74L81 84V50Z"/><g stroke="#91aaa6" stroke-width="2" fill="none"><path d="M-84 -23Q-50 -30 -18 -14M-84 -6Q-50 -13 -18 3M-84 11Q-50 4 -18 20M-84 28Q-62 24 -41 31"/></g><path fill="none" stroke="#2d7c74" d="M-83 -49Q-59 -54 -40 -48"/><path d="M28 34Q90 2 47 -8T75 -53" fill="none" stroke="#518687" stroke-dasharray="4 5"/><circle fill="#e19650" cx="28" cy="34" r="5"/><path d="M66 -61L83 -44M83 -61L66 -44"/></g>
 <g transform="translate(432 53) rotate(25)" stroke="#183e47" stroke-width="2"><path fill="#e5a450" d="M0 0H15V105L7 125L0 105Z"/><path fill="#fff4d7" d="M0 105H15L7 125Z"/><path fill="#20746f" d="M0 0Q7 -9 15 0V15H0Z"/></g><path d="M156 18v24m-12 -12h24M455 136v22m-11 -11h22" stroke="currentColor" stroke-width="3"/></svg><div class="vg-chips" role="group" aria-label="Periodo"><button type="button" data-hist-fecha="" aria-pressed="true">Todo</button><button type="button" data-hist-fecha="hoy" aria-pressed="false">Hoy</button><button type="button" data-hist-fecha="ayer" aria-pressed="false">Ayer</button><button type="button" data-hist-fecha="7d" aria-pressed="false">7 días</button></div></div>
-    <p class="panel-sub">Solo en este dispositivo<span class="only-avanzado"> (localStorage)</span>.</p>
+    <p class="panel-sub"><svg class="bit-lock" aria-hidden="true" focusable="false" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.45"><use href="#icon-lock"/></svg>Solo en este dispositivo<span class="only-avanzado"> (localStorage)</span>.</p>
 
     <div class="tabbtn-inline" role="tablist" aria-label="Vista de historial">
       <button role="tab" id="historial-tab-anteriores" aria-selected="false" aria-controls="historial-lista-block" tabindex="-1" data-mode="anteriores"><svg aria-hidden="true"><use href="#icon-clock"></use></svg>Análisis anteriores</button>
@@ -1258,13 +1258,14 @@
     </div>
 
     <div class="card" id="historial-lista-block" role="tabpanel" aria-labelledby="historial-tab-anteriores" style="display:none;">
+      <svg class="bit-search" aria-hidden="true" focusable="false" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.45"><use href="#icon-search"/></svg>
       <input type="search" id="history-search" placeholder="Buscar en el historial" aria-label="Buscar en el historial" autocomplete="off">
-<details id="history-filters"><summary>Filtros<span id="history-filter-n"></span></summary><div class="row mt"><select id="history-filter-tipo" aria-label="Filtrar por tipo de análisis" class="vg-grow-130">
+<details id="history-filters"><summary><svg width="17" height="17" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 6h16M8 12h12M4 18h16M8 4v4M16 10v4M9 16v4"/></svg>Filtros<span id="history-filter-n"></span></summary><div class="row mt"><select id="history-filter-tipo" aria-label="Filtrar por tipo de análisis" class="vg-grow-130">
           <option value="">Todos los tipos</option>
-          <option value="url">URL</option>
+          <option value="url">Enlace</option>
           <option value="email">Correo</option>
-          <option value="app">App</option>
-          <option value="sms">SMS/Tel</option>
+          <option value="app">Aplicación</option>
+          <option value="sms">SMS o teléfono</option>
           <option value="archivo">Archivo</option>
         <option value="qr">Código QR</option>
         </select><select id="history-filter-nivel" aria-label="Filtrar por resultado" class="vg-grow-130">

@@ -1737,7 +1737,7 @@ function renderHistory(){
     if(sumEl) sumEl.innerHTML = '';
     return;
   }
-  const kindLabel = {url:'URL', email:'Correo', app:'App', sms:'SMS/Tel', archivo:'Archivo', qr:'Código QR'};
+  const kindLabel = {url:'Enlace', email:'Correo', app:'Aplicación', sms:'SMS o teléfono', archivo:'Archivo', qr:'Código QR'};
   const fTipo = document.getElementById('history-filter-tipo');
   const fNivel = document.getElementById('history-filter-nivel');
   const fCob = document.getElementById('history-filter-cobertura');
@@ -2004,7 +2004,7 @@ function renderDashboard(){ renderHistory(); }
 function renderSelection(rows, empty){
   document.getElementById('dash-empty-state').style.display = empty ? '' : 'none';
   for(const id of ['dash-recent-card','dash-intel-card']) document.getElementById(id).hidden = !rows.length;
-  const kindLabel = {url:'URL', email:'Correo', app:'App', sms:'SMS/Tel', archivo:'Archivo', qr:'Código QR'};
+  const kindLabel = {url:'Enlace', email:'Correo', app:'Aplicación', sms:'SMS o teléfono', archivo:'Archivo', qr:'Código QR'};
   document.getElementById('dash-recent-list').innerHTML = rows.length ? '<ul class="vg-line">' + rows.slice(0,8).map(h => renderHistoryRow(h, kindLabel)).join('') + '</ul>' : '';
   renderIntelCenter(rows);
 }
