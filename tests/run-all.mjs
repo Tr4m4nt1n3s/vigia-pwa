@@ -67,6 +67,7 @@ const SUITE = [
   { f: 'e2e_update.mjs', label: 'e2e_update.mjs (v225 → actual)' },
   { f: 'e2e_update.mjs', label: 'e2e_update.mjs (v230 → actual)', env: { PREV_COMMIT: V230_COMMIT } },
   { f: 'e2e_update.mjs', label: 'e2e_update.mjs (v231 → actual)', env: { PREV_COMMIT: V231_COMMIT } },
+  { f: 'e2e_update.mjs', label: 'e2e_update.mjs (v241, build fe59e0ba9d6a → actual)', env: { PREV_COMMIT: '173c92f' } },
   { f: 'e2e_update.mjs', label: 'e2e_update.mjs (v237-3, build c98cc2d45958 → actual)', env: { PREV_COMMIT: 'efe77ed1b2b3b75210f8fb26fa8befc18ffc5484' } }
 ];
 let bad = 0;
