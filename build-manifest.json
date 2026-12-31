@@ -1,6 +1,6 @@
 {
   "build": "v241",
-  "buildId": "fe59e0ba9d6a",
+  "buildId": "cd8afa85b21c",
   "files": {
     "index.html": "sha384-bWa+93dN6nJ/m5JmdQTaaDDSw1EuJ+ruJCeUSrEry91EXUybWZUrXXSGzpaXzNCd",
     "assets/faro/mar-despejado-dia.svg": "sha384-7TrNchMFMp+KuWRdU5hJUCju4HAoKq/At+oAujHNnCzB+2FpLNxEIsu5mDDwfDnu",
@@ -74,7 +74,7 @@
     "js/analyzers/email.js": "sha384-4WJi5prG3bcDuu1vBPtYFrhVuScxS+/pmHwag07knjmzYDZcVCTnZUazMkxTSN0Q",
     "js/analyzers/files.js": "sha384-xG/srjRUp+k69qCtt6iwpqMJorHycgmNjIdF2kffDVeEvD7JH5EdnA+iUAS+9TDc",
     "js/analyzers/sms.js": "sha384-S61k1BhruN+VBYerGeCT4Pb+ljNhPS3hlZRnnJ3Kiq9JppPDajFwRGKKWqB12cl6",
-    "js/analyzers/url.js": "sha384-h419eKmYe+W/5A+wLgkL1nhpELmdH72yUg2vgvZzWMloGRuey/eqYKHhe6R+y61J",
+    "js/analyzers/url.js": "sha384-sT5Dz9BlMMvcNkLfS813Nx1kih+aIdtF08se5BHdrD/+JmQSu6Z05V+Yi4e6wLMj",
     "js/boot/antiframe.js": "sha384-SlKnjND1GLzVHxsWVaz5G7M4nh/gJhrbQ0sIPb0oiRjbzs869oMXtzx6AepB2MLF",
     "js/core/platform.js": "sha384-2q9cKy300MjK9O/caW2KpcwDj41wBpXxdeYx5Q8F87N01Oe4iX6faZEkzUoJE+0k",
     "js/core/runs.js": "sha384-Nlol/ZXvDjDMR3U4UH+HomQz/Aq0Lcvb9gAHBoZybLnF1T/aYs9n+9OD1xI2HDiC",
@@ -90,7 +90,7 @@
     "js/ui/navigation.js": "sha384-cZzt93OwfXrnzzIaLyASSE6WgPqC4jB/r14BHPlZGDiEOkq4LJxrbOYqTqqp2hcW",
     "js/ui/pwa.js": "sha384-6tIwJXA0LkXE5bJMTLQvIXV+wqnHdmsAxiYU+r5Eras2ItSoUdmFBxGVokhXrZps",
     "js/ui/pwned-passwords.js": "sha384-URIQFuC3bw66v3ZjIi64SUnjPLF0f6rgBjRKX68aYjOwSI/XqFN+1AfrrboEx8Oo",
-    "js/ui/resultados.js": "sha384-6Past6v/OiYk2YeOsQp1ZHpwchwiMgs/9a0/agCBdlAXUa+RzP8/Hn1Sd9WAbC8y",
+    "js/ui/resultados.js": "sha384-eFr76rFOeT5DxrSD7J1TYnQxk4yGtqdWzW5wp5L2BvfAI6mx0UzYvVvWTLFwY3UL",
     "manifest.json": "sha384-i1qtj/fdP1VL1qEBS5Za6Wgv5PjfpGcW/B7kUX9yieK//23/Ufr5jwMbweVVGm8s",
     "vendor/jsQR.js": "sha384-b5Ya4Bq3qCyz39m2ISh+4DxjAIljdeFwK/BsXLuj9gugaNwAcj/ia15fxNZL9Nlx",
     "vendor/jspdf-4.2.1.umd.min.js": "sha384-qovJwSBbRDPP5cEjCp8S0UP66wrvnjaa60XMOGzTNanrThcrGfXfnZkvgY8N1KT3",
