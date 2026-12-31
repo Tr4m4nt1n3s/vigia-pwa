@@ -22,6 +22,7 @@ check(JSON.stringify(h)===JSON.stringify(await history()),'historial tras cambio
 if(priv==='0'){
 await p.goto(base+'#historial')
 await p.click('#historial-tab-anteriores')
+await p.locator('#history-filters > summary').click()
 await p.selectOption('#history-filter-tipo','archivo')
 for(const k of ['','critico','ninguno']){
 await p.selectOption('#history-filter-nivel',k)
