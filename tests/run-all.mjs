@@ -43,6 +43,7 @@ const SUITE = [
   { f: 'documentos-salidas241.mjs' },
   { f: 'documentos241-visual.mjs' },
   { f: 'permisos241.mjs' },
+  { f: 'visual242.mjs' },
   { f: 'reintento22.mjs' },
   { f: 'faro5.mjs' },
   { f: 'sin-formatos5.mjs' },

@@ -1206,7 +1206,13 @@
   </section>
 
   <section class="panel" id="panel-historial" role="tabpanel" aria-labelledby="nav-tab-historial">
-    <h2 class="panel-title">Historial</h2>
+    <div class="vg-hero"><h2 class="panel-title">Historial</h2><p>Tus análisis, día a día.</p><svg class="vg-hero-art" viewBox="0 0 490 210" preserveAspectRatio="xMaxYMid meet" aria-hidden="true">
+<defs><pattern id="grid" width="22" height="22" patternUnits="userSpaceOnUse"><path d="M22 0H0V22" fill="none" stroke="currentColor" opacity=".095"/></pattern></defs>
+<path fill="url(#grid)" d="M40 0H490V210H40Z"/><circle cx="353" cy="111" r="95" fill="#efb855" opacity=".26"/><circle cx="353" cy="111" r="81" fill="none" stroke="currentColor" opacity=".24"/>
+<g fill="none" stroke="currentColor" stroke-width="2" opacity=".65"><path d="M1 170 Q70 148 127 171T266 169T490 165M84 190 Q150 175 220 190T400 189M382 195Q442 175 490 190"/><path stroke-dasharray="4 7" d="M-5 105C97 142 154 80 114 60S57 122 210 103"/></g>
+<g transform="translate(39 86) rotate(-12)"><path fill="#fdf9ea" stroke="#255071" stroke-width="2" d="M0 0L42 -25L71 0Z"/><path fill="#ea9955" d="M10 0L40 -43L52 0Z"/><path fill="#277e78" d="M-8 -3L78 -3L57 16H11Z"/><path fill="#113e4c" d="M-8 -3L36 3L78 -3L57 16H11Z"/></g>
+<g transform="translate(297 106) rotate(-10)" stroke="#164752" stroke-width="3" stroke-linejoin="round"><path fill="#164752" d="M-113 -63Q-54 -77 0 -49Q55 -78 113 -63V72Q56 59 0 82Q-50 60 -113 72Z"/><path fill="#78afa0" d="M-109 -67Q-54 -81 0 -53Q55 -82 109 -67V63Q56 50 0 75Q-50 51 -109 63Z"/><path fill="#fffdf3" d="M-100 -75Q-50 -86 0 -58Q51 -86 100 -75V54Q50 44 0 69Q-52 44 -100 54Z"/><path fill="#f0e9ce" stroke="none" d="M0 -56L13 -63V61L0 67Z"/><path d="M0 -58V68" fill="none"/><path fill="#e08653" d="M61 51V84L72 74L81 84V50Z"/><g stroke="#91aaa6" stroke-width="2" fill="none"><path d="M-84 -23Q-50 -30 -18 -14M-84 -6Q-50 -13 -18 3M-84 11Q-50 4 -18 20M-84 28Q-62 24 -41 31"/></g><path fill="none" stroke="#2d7c74" d="M-83 -49Q-59 -54 -40 -48"/><path d="M28 34Q90 2 47 -8T75 -53" fill="none" stroke="#518687" stroke-dasharray="4 5"/><circle fill="#e19650" cx="28" cy="34" r="5"/><path d="M66 -61L83 -44M83 -61L66 -44"/></g>
+<g transform="translate(432 53) rotate(25)" stroke="#183e47" stroke-width="2"><path fill="#e5a450" d="M0 0H15V105L7 125L0 105Z"/><path fill="#fff4d7" d="M0 105H15L7 125Z"/><path fill="#20746f" d="M0 0Q7 -9 15 0V15H0Z"/></g><path d="M156 18v24m-12 -12h24M455 136v22m-11 -11h22" stroke="currentColor" stroke-width="3"/></svg><div class="vg-chips" role="group" aria-label="Periodo"><button type="button" data-hist-fecha="" aria-pressed="true">Todo</button><button type="button" data-hist-fecha="hoy" aria-pressed="false">Hoy</button><button type="button" data-hist-fecha="ayer" aria-pressed="false">Ayer</button><button type="button" data-hist-fecha="7d" aria-pressed="false">7 días</button></div></div>
     <p class="panel-sub">Todo se calcula y se guarda únicamente en este dispositivo <span class="only-avanzado">(localStorage)</span>. Nada de esto sale de tu dispositivo. El modo privado se gestiona desde Ajustes → Privacidad.</p>
 
     <div class="tabbtn-inline" role="tablist" aria-label="Vista de historial">
@@ -1258,6 +1264,8 @@
         <button class="btn ghost" id="history-clear-btn">Borrar historial</button>
       </div>
       <div class="row mt">
+        <input type="search" id="history-search" class="vg-grow-130" placeholder="Buscar en el historial" aria-label="Buscar en el historial" autocomplete="off">
+        <button type="button" class="btn ghost" id="history-reset">Limpiar filtros</button>
         <select id="history-filter-tipo" aria-label="Filtrar por tipo de análisis" class="vg-grow-130">
           <option value="">Todos los tipos</option>
           <option value="url">URL</option>
@@ -1285,6 +1293,7 @@
         <select id="history-filter-fecha" aria-label="Filtrar por fecha" class="vg-grow-130">
           <option value="">Cualquier fecha</option>
           <option value="hoy">Hoy</option>
+          <option value="ayer">Ayer</option>
           <option value="7d">Últimos 7 días</option>
           <option value="30d">Últimos 30 días</option>
         </select>

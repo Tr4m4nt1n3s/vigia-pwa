@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('core/utils-scoring@v241');
+(self.__vigiaParts = self.__vigiaParts || []).push('core/utils-scoring@v242');
 /* =========================================================================
    VIGÍA — utilidades compartidas
    ========================================================================= */
@@ -1548,15 +1548,19 @@ function extractTrackerTags(findings){
 /* v233 — una fila de historial: etiqueta, marca que se entiende sin color, puntuación y cobertura (todo desde la clasificación central). */
 function renderHistoryRow(h, kindLabel){
   const v = historyVerdict(h), pr = v.presentation;
-  const d = new Date(h.ts);
-  const cov = pr.coverage === 'complete' ? '' : ' · ' + pr.coverageLabel;
-  const dest = pr.destinationUnknown ? ' · Destino sin comprobar' : '';
-  return `<div class="history-item" data-category="${pr.category}" data-coverage="${pr.coverage}">
-      <div><b>${kindLabel[h.kind]||escapeHtml(String(h.kind))}</b>: ${escapeHtml(h.subject)}${h.enlaces && (h.enlaces.level === 'critico' || h.enlaces.level === 'alto') ? ' <strong>· Aviso: contiene un enlace peligroso</strong>' : ''}
-        <div class="h-meta">${d.toLocaleString('es-ES')}${escapeHtml(cov + dest)}</div>
-      </div>
-      <div class="h-verdict" style="color:${v.color};"><span aria-hidden="true">${v.mark} </span>${escapeHtml(v.label)}${h.enlaces && h.enlaces.score > h.score && ['critico','alto','medio'].includes(h.enlaces.level) ? ` por un enlace <span class="h-score only-avanzado">(Archivo ${h.score}/100 · Enlace ${h.enlaces.score}/100)</span>` : ` <span class="h-score">(${Number.isFinite(h.score) ? h.score : 0})</span>`}</div>
-    </div>`;
+  const d = new Date(h.ts), ok = !isNaN(d);
+  const link = !!(h.enlaces && ['critico','alto'].includes(h.enlaces.level));
+  const key = escapeHtml(JSON.stringify([h.ts, h.kind, h.subject]));
+  const notes = (pr.coverage === 'complete' ? '' : ' · ' + pr.coverageLabel) + (pr.destinationUnknown ? ' · Destino sin comprobar' : '');
+  const dato = (t, x) => `<div><dt>${t}</dt><dd>${escapeHtml(String(x))}</dd></div>`;
+  return `<li><details class="history-item" data-key="${key}" data-category="${pr.category}" data-coverage="${pr.coverage}">
+    <summary><span><b>${escapeHtml(h.subject)}</b>
+      <span class="h-meta">${escapeHtml((kindLabel[h.kind] || String(h.kind)) + (ok ? ' · ' + d.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'}) : '') + notes)}</span>
+      <span class="h-verdict" style="color:${v.color};"><span aria-hidden="true">${v.mark} </span>${escapeHtml(v.label)}</span>${link ? '<strong>Aviso: contiene un enlace peligroso</strong>' : ''}</span></summary>
+    <dl>${dato('Analizado el', ok ? d.toLocaleString('es-ES') : 'Fecha no registrada')}${dato('Cobertura', pr.coverageLabel || 'Revisión completa')}
+    <div class="only-avanzado"><dt>Puntuación</dt><dd>${Number.isFinite(h.score) ? escapeHtml(String(h.score)) : 'No registrada'}</dd></div>
+    ${Number.isFinite(h.limitations) ? `<div class="only-avanzado"><dt>Limitaciones</dt><dd>${h.limitations}</dd></div>` : ''}</dl>
+  </details></li>`;
 }
 /* Recuentos en lenguaje llano para el modo Sencillo: categorías excluyentes, siempre suman el total mostrado. */
 function renderHistoryCounts(list){
@@ -1592,8 +1596,11 @@ function renderHistory(){
   const nivelVal = fNivel ? fNivel.value : '';
   const cobVal = fCob ? fCob.value : '';
   const fechaVal = fFecha ? fFecha.value : '';
+  const q = histNorm((document.getElementById('history-search') || {}).value);
+  document.querySelectorAll('[data-hist-fecha]').forEach(c => c.setAttribute('aria-pressed', String(c.dataset.histFecha === fechaVal)));
   const now = Date.now();
   const DAY = 24*60*60*1000;
+  const ayer = new Date(); ayer.setDate(ayer.getDate()-1);
   const filtered = hist.filter(h=>{
     if(!h) return false;
     if(tipoVal && h.kind !== tipoVal) return false;
@@ -1601,9 +1608,11 @@ function renderHistory(){
     if(fechaVal === 'hoy' && !isToday(h.ts)) return false;
     if(fechaVal === '7d' && (now - h.ts) > 7*DAY) return false;
     if(fechaVal === '30d' && (now - h.ts) > 30*DAY) return false;
+    if(fechaVal === 'ayer' && new Date(h.ts).toDateString() !== ayer.toDateString()) return false;
+    if(q && !histNorm([h.subject, kindLabel[h.kind], ...historyDomains(h)].join(' ')).includes(q)) return false;
     return true;
   });
-  const anyFilter = !!(tipoVal||nivelVal||cobVal||fechaVal);
+  const anyFilter = !!(tipoVal||nivelVal||cobVal||fechaVal||q);
   if(countEl){
     countEl.textContent = anyFilter
       ? `Mostrando ${filtered.length} de ${hist.length} análisis`
@@ -1617,9 +1626,22 @@ function renderHistory(){
     el.innerHTML = '<p class="hint">Ningún análisis coincide con estos filtros.</p>';
     return;
   }
-  el.innerHTML = filtered.map(h => renderHistoryRow(h, kindLabel)).join('');
+  const open = new Set([...el.querySelectorAll('details[open]')].map(x => x.dataset.key));
+  const days = new Map();
+  [...filtered].sort((x,y) => (y.ts||0) - (x.ts||0)).forEach(h => {
+    const d = new Date(h.ts);
+    const name = isNaN(d) ? 'Fecha no registrada' : isToday(h.ts) ? 'Hoy' : d.toDateString() === ayer.toDateString() ? 'Ayer' : d.toLocaleDateString('es-ES',{day:'numeric',month:'long',year:'numeric'});
+    if(!days.has(name)) days.set(name, []);
+    days.get(name).push(h);
+  });
+  el.innerHTML = [...days].map(([name, list]) => `<h3 class="vg-day${name === 'Hoy' ? ' is-today' : ''}">${escapeHtml(name)}</h3><ul class="vg-line">${list.map(h => renderHistoryRow(h, kindLabel)).join('')}</ul>`).join('');
+  el.querySelectorAll('details').forEach(x => { x.open = open.has(x.dataset.key); });
 }
+function histNorm(t){ return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim(); }
 document.addEventListener('DOMContentLoaded', renderHistory);
+document.getElementById('history-search').addEventListener('input', renderHistory);
+document.querySelectorAll('[data-hist-fecha]').forEach(c => c.addEventListener('click', () => { document.getElementById('history-filter-fecha').value = c.dataset.histFecha; renderHistory(); }));
+document.getElementById('history-reset').addEventListener('click', () => { ['search','filter-tipo','filter-nivel','filter-cobertura','filter-fecha'].forEach(n => { document.getElementById('history-'+n).value = ''; }); renderHistory(); });
 ['history-filter-tipo','history-filter-nivel','history-filter-cobertura','history-filter-fecha'].forEach(id=>{
   const sel = document.getElementById(id);
   if(sel) sel.addEventListener('change', renderHistory);

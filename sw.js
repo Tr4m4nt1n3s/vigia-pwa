@@ -121,16 +121,16 @@
      consulta, peticiones a otros orígenes, ni respuestas con Cache-Control: no-store.
    - Cada ámbito (scope) usa su propia caché; limpiar una no toca las de otras apps del
      mismo origen. */
-const CACHE_VERSION = 'vigia-shell-v241';
+const CACHE_VERSION = 'vigia-shell-v242';
 const CACHE_PREFIX  = 'vigia-shell-';
 
 const SCOPE_URL  = new URL(self.registration.scope);      // p. ej. https://host/vigia-pwa/
 const SCOPE_PATH = SCOPE_URL.pathname;                    // p. ej. /vigia-pwa/
 
 /* BEGIN INTEGRITY (generado por tools/build.mjs --write; no editar a mano). '' es el documento (index.html). */
-const BUILD_ID = '4103fa0bdb6e';
+const BUILD_ID = '3eb3e2b51370';
 const INTEGRITY = {
-  '': 'sha384-7gpkV07jDFtHPWj/GsMxofg7wDIJFvP9q0pHJvpERqoMVfgzHwoZdMt1b/jhY18f',
+  '': 'sha384-dk5LGvY5oW0im2bXbBsMFbOmypLcrSnUwCF4uIRyjnT7foyQnAqHoqqrb1VTFlHR',
   'assets/faro/mar-despejado-dia.svg': 'sha384-7TrNchMFMp+KuWRdU5hJUCju4HAoKq/At+oAujHNnCzB+2FpLNxEIsu5mDDwfDnu',
   'assets/faro/mar-despejado-noche.svg': 'sha384-7TrNchMFMp+KuWRdU5hJUCju4HAoKq/At+oAujHNnCzB+2FpLNxEIsu5mDDwfDnu',
   'assets/faro/mar-escritorio-sencillo-dia.svg': 'sha384-976poza89KZSCMLfrXLJy1Sczzf5Q9c/ckOU/izslHRzpZhOT41AIdSz09aRhjfX',
@@ -179,7 +179,7 @@ const INTEGRITY = {
   'assets/faro/torre-precaucion-noche.svg': 'sha384-UO5Fr/o7yJww7AyfhFhn8/k7pfrJgN/HDEbcjB4Tpx8PZWORHXkRJ7gMzFhXWiQb',
   'assets/faro/torre-sin-datos-dia.svg': 'sha384-AhFpDTGcclUAnnOWDA9UAq9I/GVCiQka5Xg5O1taieqz9aU1dcpRZwwqwJazsNg5',
   'assets/faro/torre-sin-datos-noche.svg': 'sha384-ZsUlIbBJCUgk/dXGGBtKU/qdsmSjaKN09fvES4TwXHmgG9LeaAT0Op34vLlQaAbr',
-  'css/vigia.css': 'sha384-keUtvbxhw/pmGljuv+Hh1GvRLQgYfbspKQ+gA7frHBpkTfzdw/cdIvho1rIvyjRW',
+  'css/vigia.css': 'sha384-l3IQg5PSK62eUdZzvTLVuf7Pejl7CTfpJF6fb7CoahIHc/mnMKJ5gvPo5NGwERq1',
   'fonts/AtkinsonHyperlegibleNext-Bold.woff2': 'sha384-4YtkyjfcbUUO+dCpRDsbCnMpuLCUt9Hdahp2Z4VdSCCejWKCtuN2Ye7Yrh61y4uj',
   'fonts/AtkinsonHyperlegibleNext-Medium.woff2': 'sha384-7g6VM/qWDSN/I5daEcVS+NCXXZjViNrWgcOdym0+dFd2eFfRz33Zw1Y6WeBXuXia',
   'fonts/AtkinsonHyperlegibleNext-Regular.woff2': 'sha384-0J8+eAfhx4Z/cBoKjOO8SNmABU9Vk25s4WPqv9etTJq6YVmPo4k+SJpEyfkhtsoM',
@@ -198,27 +198,27 @@ const INTEGRITY = {
   'icons/shortcut-enlace-96.png': 'sha384-dtGBAKPFLszcvOMVR+45Mn1UdT9I1P1OEAnncomEEUTKrYE8IAjU3ShYhyo53th/',
   'icons/shortcut-sms-192.png': 'sha384-T17jGDCQJfXxO+MWwhVMPNuAyEAxEwqa55Wwwx63AheCHOLfoqE3PD7J2vi0L6xS',
   'icons/shortcut-sms-96.png': 'sha384-KkLmHTx9emp7WRqpERV/z/7Dwl9X1/7Ja0Z534Qh7fcj+ADzpZmZWSEaPAL/A5Ys',
-  'js/analyzers/app.js': 'sha384-NKIYeVKFw0sdBYP4Q46SpGVX//uxfJiB2qrhMGpBZJRm8KEGN/JMLgZj7aM3sGXo',
-  'js/analyzers/email.js': 'sha384-4WJi5prG3bcDuu1vBPtYFrhVuScxS+/pmHwag07knjmzYDZcVCTnZUazMkxTSN0Q',
-  'js/analyzers/files.js': 'sha384-xG/srjRUp+k69qCtt6iwpqMJorHycgmNjIdF2kffDVeEvD7JH5EdnA+iUAS+9TDc',
-  'js/analyzers/sms.js': 'sha384-S61k1BhruN+VBYerGeCT4Pb+ljNhPS3hlZRnnJ3Kiq9JppPDajFwRGKKWqB12cl6',
-  'js/analyzers/url.js': 'sha384-sT5Dz9BlMMvcNkLfS813Nx1kih+aIdtF08se5BHdrD/+JmQSu6Z05V+Yi4e6wLMj',
-  'js/boot/antiframe.js': 'sha384-SlKnjND1GLzVHxsWVaz5G7M4nh/gJhrbQ0sIPb0oiRjbzs869oMXtzx6AepB2MLF',
-  'js/core/platform.js': 'sha384-2q9cKy300MjK9O/caW2KpcwDj41wBpXxdeYx5Q8F87N01Oe4iX6faZEkzUoJE+0k',
-  'js/core/runs.js': 'sha384-Nlol/ZXvDjDMR3U4UH+HomQz/Aq0Lcvb9gAHBoZybLnF1T/aYs9n+9OD1xI2HDiC',
-  'js/core/utils-scoring.js': 'sha384-w06CV5PR2janMbXh141vsEYptdzeb0J88y/MQd0eKyn3hcOidZp82K46UInPaMzJ',
-  'js/modules/export.js': 'sha384-zQeLTuI2WubVCqfPTNDcP/iZat/3j6PN7qhYaDqzZ/exj0VTeBkwFrQMsztHnLx0',
-  'js/privacy/privacy-center.js': 'sha384-34r1z7L+CufEhjOGznksGIPLq7uwRh5/dD3qRsD2RzjXQ7Dfvg3+JZeXaNLxzBNG',
-  'js/ui/contact.js': 'sha384-dY3Wz1MYYvDikD8gv2Z19t2nfmehZMVBI5OaU3sOGCDvrYm9FNQa6EWR2K2LEipF',
-  'js/ui/guide.js': 'sha384-oM3rtEAJ/3p8CI0kMO9MOc85RvxqiK2VjjDIHGrLf/pjH98R4jtqZwnA/XK8O7Dt',
-  'js/ui/horizonte.js': 'sha384-GWc6O1wEMo1w6Yefcf9pieTXkWfebMOAmN5BAjslzvHwKh2fDLpupXkMtUHgu6sE',
-  'js/ui/incident-response.js': 'sha384-lksixa99ykdiGcnhqsGLchO4KasnYh9MZL01IlDLhE0FRWCXcLoDreXE6KlPLlD9',
-  'js/ui/install-guide.js': 'sha384-otB+Ga+cTsDE8aPoP2pHve+yoz+10szB+/459izPYvleO6x1lm6lfsuoygU7CXKw',
-  'js/ui/keyboard.js': 'sha384-h/eXszP7mss3MmmTslp0P6rTjqKQilUCXRfGC9bY3EplE4/n5N2wBR6qzfXLiKVr',
-  'js/ui/navigation.js': 'sha384-cZzt93OwfXrnzzIaLyASSE6WgPqC4jB/r14BHPlZGDiEOkq4LJxrbOYqTqqp2hcW',
-  'js/ui/pwa.js': 'sha384-6tIwJXA0LkXE5bJMTLQvIXV+wqnHdmsAxiYU+r5Eras2ItSoUdmFBxGVokhXrZps',
-  'js/ui/pwned-passwords.js': 'sha384-URIQFuC3bw66v3ZjIi64SUnjPLF0f6rgBjRKX68aYjOwSI/XqFN+1AfrrboEx8Oo',
-  'js/ui/resultados.js': 'sha384-eFr76rFOeT5DxrSD7J1TYnQxk4yGtqdWzW5wp5L2BvfAI6mx0UzYvVvWTLFwY3UL',
+  'js/analyzers/app.js': 'sha384-/coFCIM4o5S7t7h/P5CYtF56TZ6LEAzOzNM7JLl0gE4jWTGHbhjP4SKoFJq+TkTp',
+  'js/analyzers/email.js': 'sha384-KPG011nzfnp5bORA4Xiwb2TC4aYEtYra2rpiE/V47EN2mYaAT++QZhFSB0RZgGRy',
+  'js/analyzers/files.js': 'sha384-4JniXU4O6M9SxKA7tacug5sFh3kq7KIBoTxEwfQHOCCiZ+WIlGd9vfDRc8OpmtMw',
+  'js/analyzers/sms.js': 'sha384-js5Fhrc+FzpUwOed5nra+xSM94LnhDzQ9mnQ/sA3WDCrOEFZShrHuDFmc7GzuUgj',
+  'js/analyzers/url.js': 'sha384-fgR4gEz7Ye6QJ+8CNIpnbfpvlj39seLCcBYkTdfRA+/CAbexYsShgzF3Ur+ORoff',
+  'js/boot/antiframe.js': 'sha384-RKgXjUVPZyEINTkmBl1XovWJdjR32UKSnDk9bTmN7LCQcEsjVMLguXWhAu614PCk',
+  'js/core/platform.js': 'sha384-Ld8Kv0qy0gGono8J3iEXK3k3qiJ2/XpNgfzlZTob5tjE++XqxarAksuGlRpRu/5L',
+  'js/core/runs.js': 'sha384-joy0czife8r4YDIYaV2Ur6pO+bZjWExjO5PVccvZSw4PdCjACP6WHWHiy6BFN+LL',
+  'js/core/utils-scoring.js': 'sha384-o3U+Yxwz97gTZCnG7cQrH0hk1nRDFyzfEjOYaoWrMLimY+tl8Oh6eRhiG7D0gY7j',
+  'js/modules/export.js': 'sha384-/tKakcmG0POr7uye13J3E8Va0xPSACWEzV+arcNgxxr859A894DhFLJ9WQQeoQcf',
+  'js/privacy/privacy-center.js': 'sha384-q54Fp0+wTIHOHSmaX7Sfu8vdqWvQYlQeC0cj2joT/Q9bCMIBktIiScS03cO5OwVW',
+  'js/ui/contact.js': 'sha384-ietZOQ9fkMEyRreDeJ97O9PdX/m+HbKMhl3BjgXud6V8iQofdL5qF8FXOerrq4qv',
+  'js/ui/guide.js': 'sha384-vohkJe5G5T47rE8yGNV8LEXtMzhxk3Y12vpfMhxmGt4PahjNY/wZJ+dz0KaI7jiZ',
+  'js/ui/horizonte.js': 'sha384-PD4Aog2nRUYAAG9AZEfVj/o1zvo+yz07Rq2uAGvr6vnaUUj7ZYXl7p308DkLKBSk',
+  'js/ui/incident-response.js': 'sha384-x6yC4Me2zTAO/17vo9uduqPkqDz4O/x789Ut6gWHWcabjJ0rUECNhULdvrFUSKgN',
+  'js/ui/install-guide.js': 'sha384-SoQEDKExFTV2/YZkgttWssm1qiQgshYpUrHccUHZ4NTpd+/SMB8kcJPhKpYhbo6P',
+  'js/ui/keyboard.js': 'sha384-9LnoyUIwi03Vc3gtYkLBh0bs07V3fpoAXd/rKL/tD6CH3ufXhpIG9Xlbu7vLrvMY',
+  'js/ui/navigation.js': 'sha384-2BNxzXPMmRnH+CEeOsGfriBsHV0vXNcYe3VhT3/E4piouF31Aj0bnKj5broHryto',
+  'js/ui/pwa.js': 'sha384-W/clVty+dyyWWIOWDv/HOGMqGq/3I7kN6U1m4/JIFDoxJXUazcll8RrNyGlrC9xX',
+  'js/ui/pwned-passwords.js': 'sha384-uQbAwo/Sh4REKHNo6L697ndtOcG74J/JiMJn/XFgGio58KvfteVN2I4tnsSiXLxh',
+  'js/ui/resultados.js': 'sha384-S7PKgxvRRH8SHTvrZCMbLzZaO6uupq52i9O84M9oZGnqo1N807qvBGBipZ68Ty3q',
   'manifest.json': 'sha384-i1qtj/fdP1VL1qEBS5Za6Wgv5PjfpGcW/B7kUX9yieK//23/Ufr5jwMbweVVGm8s',
   'vendor/jsQR.js': 'sha384-b5Ya4Bq3qCyz39m2ISh+4DxjAIljdeFwK/BsXLuj9gugaNwAcj/ia15fxNZL9Nlx',
   'vendor/jspdf-4.2.1.umd.min.js': 'sha384-qovJwSBbRDPP5cEjCp8S0UP66wrvnjaa60XMOGzTNanrThcrGfXfnZkvgY8N1KT3',

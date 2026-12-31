@@ -1791,4 +1791,15 @@ body:not(.mode-avanzado) .vg-side .vg-consultas:not(:has(.vg-consulta:not(.vg-va
 .vg-hero .panel-title{color:inherit;margin:0;max-width:62%}
 .vg-hero p{margin:4px 0 0;max-width:55%}
 .vg-hero-art{position:absolute;right:0;top:0;width:38%;height:100%;max-height:130px}
+.vg-chips{position:relative;display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.vg-chips button{min-height:44px;padding:0 14px;border-radius:999px;border:1px solid #9bbbd6;background:#fff;color:#173a5e;font:inherit}
+.vg-chips button[aria-pressed="true"]{background:#24557a;color:#fff}
+.vg-day::before{content:"○ ";color:var(--text-dim)}
+.vg-day.is-today::before{content:"◉ ";color:#12805c}
+.vg-line{list-style:none;margin:0;padding:0 0 0 14px;border-left:2px dotted var(--text-dim)}
+.vg-line details.history-item{display:block;margin-bottom:8px}
+.vg-line summary{cursor:pointer;overflow-wrap:anywhere}
+.vg-line summary>span{display:inline-flex;flex-direction:column;gap:3px;vertical-align:top;max-width:92%}
+.vg-line dt{font-weight:700}.vg-line dd{margin:0 0 6px}
 .theme-dark .vg-hero{background:linear-gradient(110deg,#12304a,#1a4060);color:#e8f3ff}
+#history-search{min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--text-dim);background:transparent;color:inherit;font:inherit}
