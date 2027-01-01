@@ -1566,7 +1566,14 @@ function renderHistoryRow(h, kindLabel, n){
   const detail = ({partial:'Parte de la comprobación quedó pendiente.', unavailable:'Faltaba información para obtener un resultado.', unknown:'Este registro antiguo no indica el alcance.'})[pr.coverage] || '';
   const score = Number.isFinite(h.score) ? h.score+'/100' : 'Sin puntuación';
   const scoreText = h.enlaces && Number.isFinite(h.enlaces.score) ? 'Archivo '+score+' · Enlace '+h.enlaces.score+'/100' : score;
-  const advice = link ? 'No abras el enlace señalado.' : ({
+  const domains = h.enlaces && Array.isArray(h.enlaces.domains)
+    ? [...new Set(h.enlaces.domains.filter(d => typeof d === 'string' && d.trim()))] : [];
+  // El texto del QR puede haberse recortado antes del guardado. No reconstruir la ruta.
+  const qr = historyType(h) === 'qr';
+  const qrDomain = qr && h.tags && typeof h.tags.domain === 'string' && h.tags.domain.trim();
+  const title = qrDomain ? 'QR · Dominio: ' + qrDomain
+    : qr ? 'Vista previa del QR · ' + String(h.subject || '').replace(/^QR:\s*/i, '') : h.subject;
+  const advice = link ? 'No abras los enlaces de este documento. Confirma su origen por otra vía.' : ({
     critico:'Confirma el origen por otra vía antes de continuar.',
     alto:'Confirma el origen por otra vía antes de continuar.',
     medio:'Comprueba quién te lo ha enviado antes de usarlo.',
@@ -1576,13 +1583,15 @@ function renderHistoryRow(h, kindLabel, n){
   })[pr.category] || '';
   return `<li><details class="history-item" data-key="${key}" data-category="${pr.category}" data-coverage="${pr.coverage}">
     <summary><span class="vg-kind">${HISTORY_ICONS[historyType(h)] || HISTORY_ICONS.archivo}</span>
-      <span class="bit-name"><b>${escapeHtml(h.subject)}</b>
+      <span class="bit-name"><b>${escapeHtml(title)}</b>
       <span class="h-meta">${label} · ${time}${pr.coverage==='complete' ? '' : '<span class="only-basico"> · '+coverage+'</span>'}${pr.destinationUnknown ? ' · Destino sin comprobar' : ''}</span></span>
       <span class="h-verdict" style="color:${v.color};"><span aria-hidden="true">${v.mark} </span>${escapeHtml(v.label)}${link ? '<strong>Aviso: contiene un enlace peligroso</strong>' : ''}</span>
       <span class="bit-coverage only-avanzado">${coverage}<small>${scoreText}</small></span></summary>
     <div class="bit-detail">
       <strong>Ficha guardada · ${date}</strong>
-      <p>${coverage}. ${detail}</p>
+      <p class="only-basico">${coverage}. ${detail}</p>
+      ${detail ? '<p class="only-avanzado">'+detail+'</p>' : ''}
+      ${domains.length ? '<div class="only-avanzado"><strong>Dominios guardados</strong><ul>'+domains.map(d => '<li><bdi>'+escapeHtml(d)+'</bdi></li>').join('')+'</ul><p>La puntuación del enlace es la más alta de las revisadas. El historial no conserva cada dirección completa.</p></div>' : ''}
       ${Number.isFinite(h.limitations) ? '<p class="only-avanzado">Limitaciones: '+h.limitations+'</p>' : ''}
       ${advice ? '<p>'+advice+'</p>' : ''}
       <p class="bit-foot">Es un resultado anterior. Abrir la ficha no repite el análisis.</p>
@@ -1772,7 +1781,7 @@ function renderHistory(){
   if(countEl){
     countEl.textContent = anyFilter
       ? `Mostrando ${filtered.length} de ${hist.length} análisis`
-      : `${hist.length} análisis guardados`;
+      : (hist.length === 1 ? '1 análisis guardado' : `${hist.length} análisis guardados`);
   }
   if(sumEl){
     const rc = renderHistoryCounts(filtered);
