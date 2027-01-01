@@ -1573,7 +1573,9 @@ function renderHistoryRow(h, kindLabel, n){
   const qrDomain = qr && h.tags && typeof h.tags.domain === 'string' && h.tags.domain.trim();
   const title = qrDomain ? 'QR · Dominio: ' + qrDomain
     : qr ? 'Vista previa del QR · ' + String(h.subject || '').replace(/^QR:\s*/i, '') : h.subject;
-  const advice = link ? 'No abras los enlaces de este documento. Confirma su origen por otra vía.' : ({
+  const advice = qrDomain && ['critico','alto'].includes(pr.category)
+    ? 'No abras esta dirección. Si necesitas acceder al servicio, usa su aplicación o su web oficial.'
+    : link ? 'No abras los enlaces de este documento. Confirma su origen por otra vía.' : ({
     critico:'Confirma el origen por otra vía antes de continuar.',
     alto:'Confirma el origen por otra vía antes de continuar.',
     medio:'Comprueba quién te lo ha enviado antes de usarlo.',
