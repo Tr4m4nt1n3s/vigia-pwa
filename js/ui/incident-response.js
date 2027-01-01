@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('ui/incident-response@v242');
+(self.__vigiaParts = self.__vigiaParts || []).push('ui/incident-response@v243');
 /* =========================================================================
    v213 — Technical Consolidation: ver el bloque «v213» (VIGIA_VENDOR, VigiaWorkers, exportación JSON/IOC) y docs/.
    v212 — Incident Response (VIGIA_ROADMAP.md): asistente para quien YA ha hecho clic, dado datos,
@@ -113,21 +113,46 @@ const E = s => (typeof escapeHtml==='function' ? escapeHtml(s) : String(s).repla
 const $ = id => document.getElementById(id);
 const st = { active:false, keep:false };
 
+// v243 — Sencillo: un tema cada vez. Técnico: los seis grupos. Son las mismas casillas, así que la selección se conserva.
+const THEMES = [...new Set(ACTIONS.map(a=>a.g))];
+let theme = -1;
+const icon = i => `<i class="sv-icon sv-i${i+1}" aria-hidden="true"></i>`;
+const svTitles = ['Enlace o página web','Dinero y banca','Códigos de acceso','Archivos y dispositivos','Datos y llamadas','No lo sé'];
+const svHints = ['Abrí un enlace o escribí una contraseña','Tarjeta, claves bancarias o pagos','Compartí un código o acepté un aviso','Descarga, instalación o acceso remoto','Documentos o una llamada sospechosa','No recuerdo exactamente qué hice'];
+const svLabel = i => '<span>'+E(svTitles[i])+'<span class="sv-hint">'+E(svHints[i])+'</span></span>';
 function renderForm(){
-  let h = '', last = '';
-  ACTIONS.forEach(a=>{
-    if(a.g!==last){ if(last) h += '</div>'; h += `<div class="ir-group"><div class="ir-group-title">${E(a.g)}</div>`; last = a.g; }
-    h += `<label class="ir-opt"><input type="checkbox" name="ir-act" value="${a.id}"><span>${E(a.t)}</span></label>`;
-  });
-  $('ir-options').innerHTML = h + '</div>';
+  $('ir-options').innerHTML = THEMES.map((g,i)=>`<details class="sv-group"><summary>${icon(i)}${svLabel(i)}<small></small></summary>${ACTIONS.filter(a=>a.g===g).map(a=>`<label class="ir-opt"><input type="checkbox" name="ir-act" value="${a.id}"><span>${E(a.t)}</span></label>`).join('')}</details>`).join('');
   $('ir-device-options').innerHTML = DEVICES.map(d=>`<label class="ir-opt"><input type="radio" name="ir-dev" value="${d[0]}"><span>${E(d[1])}</span></label>`).join('');
+}
+const guided = () => !document.body.classList.contains('mode-avanzado');
+function draw(){
+  const start = guided() && theme < 0, groups = [...$('ir-options').children];
+  groups.forEach((d,i)=>{ d.hidden = guided() && i!==theme; d.open = !guided() || i===theme; });
+  $('sv-tiles').hidden = !start; $('sv-back').hidden = !guided() || start;
+  $('sv-lead').textContent = !guided() ? 'Marca todo lo que recuerdes. También puedes elegir «No lo sé».' : start ? 'Elige lo que más te preocupa. Después puedes añadir otras situaciones.' : 'Marca todo lo que corresponda. Puedes ver tu plan cuando quieras.';
+  $('sv-stage').textContent = !guided() ? '' : start ? '1 · Elige un tema' : '2 · Marca lo que hiciste';
+  $('sv-title').textContent = start ? '¿Por dónde empezamos?' : '¿Qué ha pasado?';
+  const order = [1,0,2,3,4,5];
+  $('sv-tiles').innerHTML = order.map(i=>{ const n = groups[i].querySelectorAll(':checked').length; return `<button type="button" class="sv-tile" data-theme="${i}">${icon(i)}${svLabel(i)}<small>${n?'✓ '+n:'<svg class="vg-arrow vg-arrow--text" aria-hidden="true" focusable="false"><use href="#icon-arrow-right"></use></svg>'}</small></button>`; }).join('');
+  syncDevice();
+}
+function goTheme(i){
+  const prev = theme; theme = i; draw();
+  const el = i<0 ? $('sv-tiles').querySelector(`[data-theme="${prev}"]`) : $('ir-options').children[i].querySelector('summary');
+  if(el) el.focus();
 }
 const selected = () => [...document.querySelectorAll('input[name="ir-act"]:checked')].map(i=>i.value);
 const device = () => (document.querySelector('input[name="ir-dev"]:checked')||{}).value || 'unknown';
-function syncDevice(){ $('ir-device').hidden = !needsDevice(selected()); }
+function syncDevice(){
+  const sel = selected();
+  $('ir-show-btn').disabled = !sel.length;
+  [...$('ir-options').children].forEach(d=>{ const n = d.querySelectorAll(':checked').length; d.querySelector('small').textContent = n?'✓ '+n:''; });
+  $('sv-count').textContent = sel.length ? (sel.length===1 ? '1 opción marcada' : sel.length+' opciones marcadas') : '';
+  $('ir-device').hidden = !needsDevice(sel) || (guided() && theme>=0 && theme!==THEMES.indexOf(ACTIONS.find(a=>a.id==='install').g));
+}
 function stepHtml(s){
   const li = s.list.length ? `<ul>${s.list.map(x=>`<li>${E(x)}</li>`).join('')}</ul>` : '';
-  const te = s.tech.length ? `<div class="only-avanzado ir-tech"><b>Detalle técnico</b><ul>${s.tech.map(x=>`<li>${E(x)}</li>`).join('')}</ul></div>` : '';
+  const te = s.tech.length ? `<details class="only-avanzado ir-tech"><summary>Detalle técnico</summary><ul>${s.tech.map(x=>`<li>${E(x)}</li>`).join('')}</ul></details>` : '';
   const rf = s.refs.length ? `<div class="ir-refs">${s.refs.map(r=>`<a href="${E(r.href)}" target="_blank" rel="noopener noreferrer" data-vg-nav="info">${E(r.label)} ↗</a>`).join('')}</div>` : '';
   const tl = s.tools.length ? `<div class="ir-tools">${s.tools.map(t=>`<button type="button" class="btn ghost ir-tool" data-tab="${t.tab}"${t.submode?` data-submode="${t.submode}"`:''}>${E(t.label)}</button>`).join('')}</div>` : '';
   return `<li class="ir-step"><div class="ir-step-title">${E(s.title)}</div><p>${E(s.basic)}</p>${li}${te}${tl}${rf}</li>`;
@@ -136,27 +161,39 @@ function renderPlan(){
   const sel = selected(), out = $('ir-results');
   if(!sel.length){ out.innerHTML = '<p class="hint ir-warn" role="alert">Marca al menos una opción (aunque no estés seguro) para ver tu plan.</p>'; return; }
   const p = buildPlan(sel, device());
+  $('sv-work').hidden = true;
   const mine = p.selection.map(id=>ACTIONS.find(a=>a.id===id).t);
-  out.innerHTML = `<div class="card"><h3 id="ir-plan-title" tabindex="-1" class="ir-h">Tu plan, por orden de urgencia</h3>
+  out.innerHTML = `<div class="sv-plan"><div class="sv-actions"><button type="button" class="btn ghost" id="sv-edit"><svg class="vg-arrow vg-arrow--text" aria-hidden="true" focusable="false"><use href="#icon-arrow-left"></use></svg>Cambiar respuestas</button><button type="button" class="btn ghost" id="ir-reset-btn">Empezar de nuevo</button></div><h3 id="ir-plan-title" tabindex="-1" class="ir-h">Tu plan, por orden de urgencia</h3>
     <p class="hint">Es una guía general basada solo en lo que has marcado. Vigía no sabe qué ha ocurrido en realidad: este plan no confirma ni descarta que haya habido daño y no sustituye a tu banco, a la policía ni a un profesional. Contactos y enlaces comprobados en las webs oficiales el ${CHECKED}; pueden cambiar.</p>
     <p class="hint"><b>Has marcado:</b> ${mine.map(E).join(' · ')}</p>
     ${p.phases.map(ph=>`<h4 class="ir-phase">${E(ph.title)}</h4><ol class="ir-steps">${ph.steps.map(stepHtml).join('')}</ol>`).join('')}
-    <div class="row mt"><button type="button" class="btn ghost" id="ir-reset-btn">Empezar de nuevo</button></div></div>`;
-  const t = $('ir-plan-title'); if(t){ t.focus({preventScroll:true}); t.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth', block:'start'}); }
+    </div>`;
+  $('sv-edit').addEventListener('click', ()=>{
+    $('sv-work').hidden = false;
+    out.replaceChildren();
+    const focus = guided() && theme<0 ? $('sv-tiles').querySelector('button') : $('ir-options').querySelector('details:not([hidden]) summary');
+    if(focus) focus.focus();
+  });
+  const t = $('ir-plan-title'); if(t){ t.focus({preventScroll:true}); out.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth', block:'start'}); }
 }
 function reset(){
+  $('sv-work').hidden = false;
   document.querySelectorAll('input[name="ir-act"],input[name="ir-dev"]').forEach(i=>{ i.checked = false; });
   const r = $('ir-results'); if(r) r.innerHTML = '';
-  syncDevice();
+  theme = -1; draw();
 }
 function init(){
   if(!$('ir-options')) return;
-  renderForm(); syncDevice();
+  renderForm(); draw();
+  $('sv-tiles').addEventListener('click', e=>{ const b = e.target.closest('.sv-tile'); if(b) goTheme(+b.dataset.theme); });
+  $('sv-back').addEventListener('click', ()=>goTheme(-1));
+  let was = guided();
+  new MutationObserver(()=>{ if(guided()!==was){ was = guided(); theme = -1; draw(); } }).observe(document.body, { attributes:true, attributeFilter:['class'] });
   $('ir-options').addEventListener('change', syncDevice);
   $('ir-show-btn').addEventListener('click', renderPlan);
   $('ir-clear-btn').addEventListener('click', reset);
   document.addEventListener('click', e=>{
-    if(e.target.closest('#ir-reset-btn')){ reset(); const f = $('ir-options').querySelector('input'); if(f) f.focus(); return; }
+    if(e.target.closest('#ir-reset-btn')){ reset(); const f = (guided() ? $('sv-tiles') : $('ir-options')).querySelector('button,summary'); if(f) f.focus(); return; }
     const tool = e.target.closest('.ir-tool');
     if(tool){ st.keep = true; activateTab(tool.dataset.tab, tool.dataset.submode); return; }
     if(e.target.closest('.ir-open-from-result')) activateTab('incidente');

@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('ui/horizonte@v242');
+(self.__vigiaParts = self.__vigiaParts || []).push('ui/horizonte@v243');
 /* v238: Comprobar y formularios Horizonte. Solo presentación y entrada de datos: no analiza, no consulta ni pide cámara.
    HELP es la única fuente de «¿Qué se revisa?» para móvil y escritorio. */
 (function vgHorizonte(){
@@ -67,14 +67,6 @@
     new MutationObserver(sync).observe(list, { subtree:true, attributes:true, attributeFilter:['aria-selected'] });
     sync();
   });
-
-  /* «¿Mensaje o enlace?»: cerrado al entrar. El foco no se mueve. */
-  const doubt = document.getElementById('hz-doubt-btn'), doubtText = document.getElementById('hz-doubt-text');
-  const setDoubt = open => { doubt.setAttribute('aria-expanded', open); doubtText.hidden = !open; };
-  doubt.addEventListener('click', ()=>setDoubt(doubtText.hidden));
-  const choose = document.getElementById('panel-analizar');
-  let wasActive = choose.classList.contains('active');
-  new MutationObserver(()=>{ const on = choose.classList.contains('active'); if(on && !wasActive) setDoubt(false); wasActive = on; }).observe(choose, { attributes:true, attributeFilter:['class'] });
 
   /* Errores de validación junto al campo. El análisis y sus mensajes los siguen decidiendo los motores.
      Solo se añade y se quita nuestro identificador en aria-describedby: lo que ya hubiera se conserva. */

@@ -1,4 +1,4 @@
-(self.__vigiaParts = self.__vigiaParts || []).push('ui/resultados@v242');
+(self.__vigiaParts = self.__vigiaParts || []).push('ui/resultados@v243');
 (function(){
   const el=(t,c,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h)e.textContent=h;return e;};
   const fold=(titulo,nodos)=>{const d=el('details','vg-fold only-avanzado');d.open=matchMedia('(min-width:1024px)').matches;d.append(el('summary','',titulo),...nodos);return d;};

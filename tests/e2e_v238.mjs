@@ -63,11 +63,17 @@ for(const k of ROUTES) await t(`destino ${k}, atrás y retorno del foco`, async 
   await p.click(`#panel-${r} .contextual-back-btn`); await onPanel(p, 'panel-analizar');
   assert.equal(await p.evaluate(s => document.activeElement === document.querySelector(s), sel(k)), true); await done(p);
 });
-await t('ayuda «¿Mensaje o enlace?»: cerrada al entrar, teclado, foco estable', async () => {
-  const p = await open(390, 844); assert.equal(await p.isVisible('#hz-doubt-text'), false);
-  await p.focus('#hz-doubt-btn'); await p.keyboard.press('Enter'); assert.equal(await p.isVisible('#hz-doubt-text'), true);
-  assert.equal(await p.getAttribute('#hz-doubt-btn','aria-expanded'), 'true'); assert.equal(await p.evaluate(() => document.activeElement.id), 'hz-doubt-btn');
-  await p.click(sel('url')); await p.click('#panel-url .contextual-back-btn'); await onPanel(p, 'panel-analizar'); assert.equal(await p.isVisible('#hz-doubt-text'), false); await done(p);
+await t('Salvavidas desde Comprobar con teclado', async () => {
+  const p = await open(390,844);
+  assert.equal(await p.locator('#hz-doubt-btn,#hz-doubt-text').count(),0);
+  assert.equal(await p.locator('#analizar-grid > :first-child').getAttribute('data-route'),'incidente');
+  await p.focus(sel('incidente')); await p.keyboard.press('Enter'); await onPanel(p,'panel-incidente');
+  assert.equal(await p.locator('.sv-tile:visible').count(),6);
+  await p.focus('.sv-tile[data-theme="1"]'); await p.keyboard.press('Enter');
+  assert.equal(await p.evaluate(()=>document.activeElement.matches('.sv-group summary')),true);
+  await p.focus('#sv-back'); await p.keyboard.press('Enter');
+  assert.equal(await p.evaluate(()=>document.activeElement.dataset.theme),'1');
+  await p.click('#panel-incidente .contextual-back-btn'); await onPanel(p,'panel-analizar'); await done(p);
 });
 await t('selector de método: cambia bloque, ayuda y ruta; conserva lo escrito', async () => {
   const p = await open(1280, 850, { hash:'#email' });
@@ -175,7 +181,7 @@ await t('sin conexión: recarga con Service Worker y recursos v238 en caché', a
 if(shots){
   for(const [w,h,d] of [[390,844,'movil'],[1280,850,'escritorio']]) for(const theme of ['claro','oscuro']) for(const mode of ['basico','avanzado']){
     const p = await open(w, h, { theme, mode }); const tag = `${d}-${theme}-${mode === 'basico' ? 'sencillo' : 'tecnico'}`;
-    await shot(p, `01-comprobar-cerrada-${tag}`); await p.click('#hz-doubt-btn'); await shot(p, `02-comprobar-abierta-${tag}`);
+    await shot(p, `01-comprobar-${tag}`); await p.click(sel('incidente')); await onPanel(p,'panel-incidente'); await shot(p, `02-salvavidas-${tag}`); await go(p,'analizar');
     for(const v of ['sms','sms/phone','email','url','archivos/qr','archivos/doc','apps']){ await go(p, v); await animated(p); await p.evaluate(() => document.activeElement.blur()); await shot(p, `10-${v.replace('/','-')}-${tag}`); }
     await done(p); }
   for(const [w,h,size,n] of [[320,640,'text-xlarge','30-320-muy-grande'],[844,390,undefined,'31-horizontal'],[640,425,undefined,'32-equivalente-zoom-200'],[1912,1000,undefined,'33-1912']]){

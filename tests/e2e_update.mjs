@@ -192,6 +192,13 @@ const acceptUpdate = async p => { await p.click('#update-banner .btn'); await p.
 "assets/faro/mar-sin-datos-dia.svg",
 "assets/faro/torre-sin-datos-dia.svg",
 "assets/faro/mar-sin-datos-noche.svg",
+"assets/salvavidas/salvavidas.svg",
+"assets/salvavidas/tema-1.svg",
+"assets/salvavidas/tema-2.svg",
+"assets/salvavidas/tema-3.svg",
+"assets/salvavidas/tema-4.svg",
+"assets/salvavidas/tema-5.svg",
+"assets/salvavidas/tema-6.svg",
 "assets/faro/torre-sin-datos-noche.svg",
 
     "manifest.json",

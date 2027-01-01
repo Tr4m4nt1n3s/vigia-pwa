@@ -411,22 +411,23 @@
 <path d="M108 18v6m0 60v6M72 54h6m60 0h6M83 29l4 4m42 42 4 4m0-50-4 4M87 75l-4 4"/>
 <g transform="rotate(32 108 54)"><path d="M108 20l10 34h-20z" fill="#efa347"/><path d="M108 88l-10-34h20z" fill="currentColor"/></g>
 <circle cx="108" cy="54" r="4.3" fill="#fff"/><circle cx="108" cy="54" r="1.5" fill="#24557a" stroke="none"/></svg></div>
-    <div class="hz-doubt">
-      <button type="button" id="hz-doubt-btn" aria-expanded="false" aria-controls="hz-doubt-text"><svg aria-hidden="true"><use href="#icon-help"></use></svg><span>¿Mensaje o enlace?</span><b aria-hidden="true"></b></button>
-      <p id="hz-doubt-text" hidden>Si tienes un SMS o un correo, elige su opción. Si solo tienes la dirección web, elige «Enlace».</p>
-    </div>
     <div class="hz-groups" id="analizar-grid">
+      <button type="button" class="symptom-card ir-grid-card" data-route="incidente">
+        <svg class="symptom-icon" aria-hidden="true"><use href="#icon-alert-circle"></use></svg>
+        <span class="symptom-title">Ya hice clic o di datos</span><span class="symptom-sub">Ver qué hacer ahora</span>
+        <svg class="hz-chev" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>
+      </button>
       <section class="hz-group" aria-labelledby="hz-g1">
         <h3 id="hz-g1">Mensajes y llamadas</h3>
         <ul>
           <li><button type="button" class="symptom-card" data-route="sms" data-submode="text" data-short="SMS o teléfono">
             <svg class="symptom-icon" aria-hidden="true"><use href="#icon-chat"></use></svg>
-            <span class="symptom-title">SMS o teléfono</span><span class="symptom-sub">Mensaje completo o número</span>
+            <span class="symptom-title">SMS o teléfono</span><span class="symptom-sub">Un SMS completo o solo el número</span>
             <svg class="hz-chev" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>
           </button></li>
           <li><button type="button" class="symptom-card" data-route="email" data-short="Correo">
             <svg class="symptom-icon" aria-hidden="true"><use href="#icon-mail"></use></svg>
-            <span class="symptom-title">Correo</span><span class="symptom-sub">Archivo, captura o remitente</span>
+            <span class="symptom-title">Correo</span><span class="symptom-sub">Correo guardado, captura o remitente</span>
             <svg class="hz-chev" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>
           </button></li>
         </ul>
@@ -461,11 +462,6 @@
           </button></li>
         </ul>
       </section>
-      <button type="button" class="symptom-card ir-grid-card" data-route="incidente">
-        <svg class="symptom-icon" aria-hidden="true"><use href="#icon-alert-circle"></use></svg>
-        <span class="symptom-title">Ya hice clic o di datos</span><span class="symptom-sub">Ver qué hacer ahora</span>
-        <svg class="hz-chev" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>
-      </button>
     </div>
     <p class="hz-privacy"><svg aria-hidden="true"><use href="#icon-lock"></use></svg><span class="p-ext">Tú decides si se consulta algún servicio externo.</span><span class="p-local">Modo solo local: no se consultan servicios externos.</span></p>
   </section>
@@ -1195,21 +1191,27 @@
 
   <section class="panel" id="panel-incidente">
     <button type="button" class="contextual-back-btn" data-back-to="analizar"><svg aria-hidden="true"><use href="#icon-arrow-left"/></svg>Comprobar</button>
-    <h2 class="panel-title">Ya he hecho clic o he dado datos</h2>
-    <p class="panel-sub">Marca lo que hiciste, aunque no estés seguro. Vigía te da un plan por orden de urgencia. <span class="only-avanzado">Reglas fijas, sin IA ni texto libre.</span> Todo ocurre en tu dispositivo: lo que marques no se envía, no se guarda y no queda en el historial; se borra al salir de aquí o con «Empezar de nuevo».</p>
-    <div class="ir-urgent" role="note"><b>Si ya has movido dinero o dado claves bancarias, llama primero a tu banco</b> y vuelve después. Si te amenazan o estás en peligro, llama al 112.</div>
-    <div class="card">
+    <div class="sv-banner"><div><h2 class="panel-title">Vamos paso a paso</h2><p>Si ya hiciste clic o diste datos, te ayudamos a decidir qué hacer ahora.</p></div><img src="assets/salvavidas/salvavidas.svg" alt="" width="380" height="205"></div>
+    <div class="ir-urgent" role="note"><p><b>¿Has pagado o dado datos bancarios?</b> Llama ya a tu banco desde un número oficial.</p><p><b>¿Estás en peligro inmediato?</b> En España, llama al 112.</p></div>
+    <div id="sv-work">
+    <div class="sv-form">
       <fieldset style="border:0;margin:0;padding:0;min-width:0;">
-        <legend class="field-label" style="padding:0;margin:0 0 10px;">¿Qué hiciste? (marca todo lo que corresponda)</legend>
+        <legend class="field-label" style="padding:0;margin:0 0 10px;"><span id="sv-stage"></span><span id="sv-title"></span></legend>
+        <p class="sv-lead" id="sv-lead"></p>
+        <div id="sv-tiles" class="sv-tiles"></div>
+        <button type="button" class="btn ghost" id="sv-back" hidden>Volver a los temas</button>
         <div id="ir-options"></div>
+        <p class="hint" id="sv-count" role="status"></p>
       </fieldset>
       <fieldset id="ir-device" style="border:0;margin:6px 0 0;padding:0;min-width:0;" hidden>
         <legend class="field-label" style="padding:0;margin:0 0 10px;">¿En qué dispositivo?</legend>
         <div id="ir-device-options"></div>
       </fieldset>
-      <div class="row mt"><button type="button" class="btn" id="ir-show-btn">Ver mi plan</button><button type="button" class="btn ghost" id="ir-clear-btn">Limpiar</button></div>
+      <div class="sv-actions"><button type="button" class="btn ghost" id="ir-clear-btn">Limpiar</button><button type="button" class="btn" id="ir-show-btn">Ver mi plan <svg class="vg-arrow vg-arrow--text" aria-hidden="true" focusable="false"><use href="#icon-arrow-right"></use></svg></button></div>
     </div>
-    <div id="ir-results" aria-live="polite" aria-atomic="false"></div>
+    <aside class="sv-note"><b>No necesitas escribir ningún dato</b><p>Vigía prepara el plan en tu dispositivo. Tus respuestas no se envían ni quedan en el historial.</p><p>Si abres una herramienta desde el plan, conservamos tus respuestas para que puedas volver. Al recargar se borran.</p><p>En España puedes llamar al <strong>017 de INCIBE</strong> para pedir orientación.</p></aside>
+    </div>
+    <div id="ir-results"></div>
   </section>
 
   <section class="panel" id="panel-historial" role="tabpanel" aria-labelledby="nav-tab-historial">
