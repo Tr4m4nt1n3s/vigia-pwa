@@ -8,11 +8,11 @@ const abrir=async d=>{await p.evaluate(d=>Object.assign(localStorage,{vigia_onbo
 const lista=()=>p.innerText('#history-list')
 try{
  await p.goto(base)
- await abrir({priv:'0',h:[]});ok('vacío',(await lista()).includes('Todavía no hay'))
+ await abrir({priv:'0',h:[]});ok('vacío',(await lista()).includes('Aún no hay análisis guardados'))
  await abrir({priv:'1',h:[]});ok('desactivado sin registros',(await lista()).includes('desactivado'))
  const t=Date.now(),h=Array.from({length:300},(_,i)=>({id:'e'+i,kind:'url',subject:'d'+(i%30)+'.example',score:i%90,ts:t-i*1000,tags:{domain:'d'+(i%30)+'.example'}}))
  await abrir({priv:'1',h});ok('desactivado con anteriores',await p.isVisible('#history-off-note'))
- await abrir({priv:'0',h});await p.fill('#history-search','nada-coincide');ok('sin coincidencias',(await lista()).includes('Ningún análisis coincide'))
+ await abrir({priv:'0',h});await p.fill('#history-search','nada-coincide');ok('sin coincidencias',(await lista()).includes('No hay coincidencias'))
  await p.locator('#history-reset').press('Enter');ok('limpiar con teclado',await p.locator('#history-list details').count()===20)
  await p.locator('#history-filters > summary').press('Enter');ok('filtros con teclado',await p.isVisible('#history-filter-tipo'))
  await p.locator('#history-list summary').first().press('Enter');ok('ficha con teclado',await p.locator('#history-list details').first().getAttribute('open')!==null)

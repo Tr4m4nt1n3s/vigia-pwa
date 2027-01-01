@@ -43,6 +43,7 @@ const SUITE = [
   { f: 'documentos-salidas241.mjs' },
   { f: 'documentos241-visual.mjs' },
   { f: 'permisos241.mjs' },
+  { f: 'fichas305.mjs' },
   { f: 'estados242.mjs' },
   { f: 'qr242.mjs' },
   { f: 'resumen242.mjs' },
@@ -50,6 +51,8 @@ const SUITE = [
   { f: 'simultaneo242.mjs' },
   { f: 'lista242.mjs' },
   { f: 'historial242.mjs' },
+  { f: 'cifras242.mjs' },
+  { f: 'vacio242.mjs' },
   { f: 'duplicados242.mjs' },
   { f: 'banners242.mjs' },
   { f: 'visual242.mjs' },
@@ -67,6 +70,7 @@ const SUITE = [
   { f: 'e2e_update.mjs', label: 'e2e_update.mjs (v225 → actual)' },
   { f: 'e2e_update.mjs', label: 'e2e_update.mjs (v230 → actual)', env: { PREV_COMMIT: V230_COMMIT } },
   { f: 'e2e_update.mjs', label: 'e2e_update.mjs (v231 → actual)', env: { PREV_COMMIT: V231_COMMIT } },
+  { f: 'e2e_update.mjs', label: 'e2e_update.mjs (v241, build fe59e0ba9d6a → actual)', env: { PREV_COMMIT: '173c92f' } },
   { f: 'e2e_update.mjs', label: 'e2e_update.mjs (v237-3, build c98cc2d45958 → actual)', env: { PREV_COMMIT: 'efe77ed1b2b3b75210f8fb26fa8befc18ffc5484' } }
 ];
 let bad = 0;
