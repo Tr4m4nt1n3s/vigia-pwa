@@ -2012,6 +2012,16 @@ body:not(.mode-avanzado) .vg-side .vg-consultas:not(:has(.vg-consulta:not(.vg-va
 .bit-detail{border-top:1px solid var(--bit-line);padding:16px 22px 18px;font:400 calc(16px * var(--fs-scale))/1.45 var(--sans);overflow-wrap:anywhere}
 .bit-detail p{max-width:66ch;margin:12px 0}
 .bit-detail .bit-foot{font-size:.92em;color:var(--text-dim)}
+/* Bitácora · misma acción destructiva en la ficha y al pie de la lista. */
+#panel-historial #history-clear-btn{
+  display:block;width:fit-content;max-width:100%;margin:22px 0 22px auto;
+  padding:8px 13px;border:1px solid #cbd9d5;border-radius:12px;
+  min-height:44px;background:var(--bit-card);color:#a32e2e;
+  font:700 calc(17px * var(--fs-scale))/1.4 var(--sans);white-space:normal;
+}
+.theme-dark #panel-historial #history-clear-btn{color:#ffb1a7;border-color:#39565b}
+#panel-historial #history-clear-btn:hover{border-color:var(--bit-ink);background:var(--bit-soft)}
+#panel-historial #history-clear-btn[hidden]{display:none}
 #history-list .bit-detail .history-del{color:#a32e2e;background:var(--bit-card);margin:0;padding:8px 13px;border:1px solid var(--bit-line);border-radius:12px;max-width:100%;white-space:normal;min-height:44px;font:700 1em/1.35 var(--sans)}
 .theme-dark #history-list .bit-detail .history-del{color:#ffb1a7}
 #history-list .bit-detail .history-del:hover{border-color:currentColor}
